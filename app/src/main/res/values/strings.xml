@@ -136,6 +136,7 @@
     <string name="unit_seconds">Seconds</string>
     <string name="unit_minutes">Minutes</string>
     <string name="unit_hours">Hours</string>
+    <string name="unit_days">Days</string>
     <string name="target_home">Home Screen</string>
     <string name="target_lock">Lock Screen</string>
     <string name="target_both">Home &amp; Lock (Same)</string>
@@ -144,7 +145,7 @@
     <string name="toggle_shuffle_bag_desc">Plays every photo in your album once before reshuffling the deck.</string>
     <string name="label_scrim_dim">Wallpaper Dimming</string>
     <string name="label_scrim_dim_desc">Subtly darken photos so home screen icons and clock stay crisp.</string>
-    <string name="engine_battery_saver_note">Intervals of 15 minutes or longer use Android WorkManager for maximum battery efficiency.</string>
+    <string name="engine_battery_saver_note">Intervals of 15 minutes or longer run on Android WorkManager with no background service, so hourly, daily or weekly changes use almost no battery.</string>
 
     <!-- Notification -->
     <string name="notif_channel_name">Wallpaper Rotation Timer</string>
@@ -165,9 +166,13 @@
     <string name="interval_suffix_seconds">sec</string>
     <string name="interval_suffix_minutes">min</string>
     <string name="interval_suffix_hours">hr</string>
+    <string name="interval_suffix_days">days</string>
     <string name="interval_preset_seconds">%1$ds</string>
     <string name="interval_preset_minutes">%1$dm</string>
     <string name="interval_preset_hours">%1$dh</string>
+    <string name="interval_preset_days">%1$dd</string>
+    <string name="interval_preset_week">1w</string>
+    <string name="cd_interval_preset">Change every %1$s</string>
     <string name="engine_live_timer_note">Screen-aware live timer: pauses completely while screen is off so battery stays protected.</string>
     <string name="target_lock_desc">Updates ONLY the lock screen; your home wallpaper stays untouched.</string>
     <string name="target_home_desc">Updates ONLY the home screen; your lock screen stays untouched.</string>
@@ -229,6 +234,10 @@
     <plurals name="interval_hours_short">
         <item quantity="one">%1$d hr</item>
         <item quantity="other">%1$d hrs</item>
+    </plurals>
+    <plurals name="interval_days_short">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
     </plurals>
     <string name="default_album_name_generic">Wallpaper Album</string>
     <string name="default_album_name_local_folder">Local Phone Album</string>

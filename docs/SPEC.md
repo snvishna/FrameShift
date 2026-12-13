@@ -21,7 +21,7 @@
 ### FR-2: Rotation Schedule & Playback
 | ID | Requirement | Status |
 |---|---|---|
-| FR-2.1 | Configurable switch interval in **Seconds** (min 5s), **Minutes**, or **Hours**, via quick presets, steppers, or custom numeric entry. | Implemented |
+| FR-2.1 | Configurable switch interval in **Seconds** (min 5s), **Minutes**, **Hours** or **Days** (max 7 days), via quick picks spanning 30s to 1 week, steppers, or custom numeric entry. | Implemented |
 | FR-2.2 | No-repeat shuffle deck (Fisher-Yates) persisted across restarts so every photo cycles once before reshuffling; newly synced photos weave into the active deck. | Implemented |
 | FR-2.3 | Sequential playback mode toggleable as an alternative to shuffle. | Implemented |
 | FR-2.4 | Immediate manual **Shuffle Now** action from both Studio UI and foreground timer notification. | Implemented |

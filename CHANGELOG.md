@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [2.1.0] - Unreleased
 
 ### Added
+- **Longer intervals.** Change wallpaper every few hours, daily or weekly: a new *Days* unit (up to 7 days) and one-tap picks from 30 seconds to 1 week (30s, 5m, 15m, 1h, 4h, 12h, 1d, 1w) that work whichever unit is selected. Intervals of 15 minutes or more already run on WorkManager with no background service.
 - **On This Day.** On a photo's anniversary, the rotation shows photos taken on that date in earlier years, using each photo's EXIF date (or the date in its file name). The shuffle deck is untouched, so normal rotation resumes the next day. Toggle it under *Schedule → Battery, Auto-Sync & Playback*; on by default.
 - **Face-aware cropping.** When a photo is cropped to fill the screen (*Smart Fit* portraits and *Fill Crop*), on-device face detection (ML Kit via Google Play services) keeps faces, with hair and chin, in frame instead of using a fixed focus point. Photos never leave the phone; without Play services it falls back to the previous framing.
 

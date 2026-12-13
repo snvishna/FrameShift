@@ -68,11 +68,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.snvishna.frameshift.R
+import io.github.snvishna.frameshift.intervalText
 import io.github.snvishna.frameshift.data.preferences.IntervalUnit
 import io.github.snvishna.frameshift.data.preferences.RotationSettings
 import io.github.snvishna.frameshift.data.preferences.SystemThemeMode
@@ -100,12 +103,6 @@ fun ScheduleScreen(
     val scrollState = rememberScrollState()
     var customInputText by remember(settings.intervalValue, settings.intervalUnit) {
         mutableStateOf(settings.intervalValue.toString())
-    }
-
-    val presets = when (settings.intervalUnit) {
-        IntervalUnit.SECONDS -> listOf(10, 15, 30, 45, 60)
-        IntervalUnit.MINUTES -> listOf(1, 5, 15, 30, 60)
-        IntervalUnit.HOURS -> listOf(1, 2, 6, 12, 24)
     }
 
     val minVal = if (settings.intervalUnit == IntervalUnit.SECONDS) 5 else 1
@@ -166,6 +163,7 @@ fun ScheduleScreen(
                                 IntervalUnit.SECONDS -> stringResource(R.string.unit_seconds)
                                 IntervalUnit.MINUTES -> stringResource(R.string.unit_minutes)
                                 IntervalUnit.HOURS -> stringResource(R.string.unit_hours)
+                                IntervalUnit.DAYS -> stringResource(R.string.unit_days)
                             }
                             Surface(
                                 onClick = {
@@ -173,6 +171,7 @@ fun ScheduleScreen(
                                         IntervalUnit.SECONDS -> 30
                                         IntervalUnit.MINUTES -> 5
                                         IntervalUnit.HOURS -> 1
+                                        IntervalUnit.DAYS -> 1
                                     }
                                     onUpdateInterval(defaultVal, unit)
                                 },
@@ -232,6 +231,7 @@ fun ScheduleScreen(
                                         IntervalUnit.SECONDS -> stringResource(R.string.interval_suffix_seconds)
                                         IntervalUnit.MINUTES -> stringResource(R.string.interval_suffix_minutes)
                                         IntervalUnit.HOURS -> stringResource(R.string.interval_suffix_hours)
+                                        IntervalUnit.DAYS -> stringResource(R.string.interval_suffix_days)
                                     },
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -256,31 +256,28 @@ fun ScheduleScreen(
                         }
                     }
 
+                    // Quick picks span every unit, so long intervals are one tap away whichever
+                    // unit is selected. A pick is highlighted when it equals the current interval
+                    // (60 min counts as 1 h).
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        presets.forEach { preset ->
-                            val suffix = when (settings.intervalUnit) {
-                                IntervalUnit.SECONDS -> "s"
-                                IntervalUnit.MINUTES -> "m"
-                                IntervalUnit.HOURS -> "h"
-                            }
-                            val presetLabelRes = when (settings.intervalUnit) {
-                                IntervalUnit.SECONDS -> R.string.interval_preset_seconds
-                                IntervalUnit.MINUTES -> R.string.interval_preset_minutes
-                                IntervalUnit.HOURS -> R.string.interval_preset_hours
-                            }
+                        INTERVAL_QUICK_PICKS.forEach { pick ->
+                            val label = intervalPickLabel(pick)
+                            val description = stringResource(R.string.cd_interval_preset, intervalText(pick.value, pick.unit).asString())
                             FilterChip(
-                                selected = settings.intervalValue == preset,
-                                onClick = { onUpdateInterval(preset, settings.intervalUnit) },
+                                selected = settings.intervalMillis == pick.millis,
+                                onClick = { onUpdateInterval(pick.value, pick.unit) },
                                 label = {
                                     Text(
-                                        text = stringResource(presetLabelRes, preset),
+                                        text = label,
                                         style = MaterialTheme.typography.labelMedium.copy(fontFamily = TimerMonoFamily)
                                     )
                                 },
-                                modifier = Modifier.testTag("preset_${preset}$suffix")
+                                modifier = Modifier
+                                    .semantics { contentDescription = description }
+                                    .testTag("preset_${pick.tag}")
                             )
                         }
                     }
@@ -555,6 +552,35 @@ fun ScheduleScreen(
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
+}
+
+private data class IntervalPick(val value: Int, val unit: IntervalUnit, val tag: String) {
+    val millis: Long get() = value * unit.secondsMultiplier * 1000L
+}
+
+private val INTERVAL_QUICK_PICKS = listOf(
+    IntervalPick(30, IntervalUnit.SECONDS, "30s"),
+    IntervalPick(5, IntervalUnit.MINUTES, "5m"),
+    IntervalPick(15, IntervalUnit.MINUTES, "15m"),
+    IntervalPick(1, IntervalUnit.HOURS, "1h"),
+    IntervalPick(4, IntervalUnit.HOURS, "4h"),
+    IntervalPick(12, IntervalUnit.HOURS, "12h"),
+    IntervalPick(1, IntervalUnit.DAYS, "1d"),
+    IntervalPick(7, IntervalUnit.DAYS, "1w")
+)
+
+@Composable
+private fun intervalPickLabel(pick: IntervalPick): String = when {
+    pick.unit == IntervalUnit.DAYS && pick.value == 7 -> stringResource(R.string.interval_preset_week)
+    else -> stringResource(
+        when (pick.unit) {
+            IntervalUnit.SECONDS -> R.string.interval_preset_seconds
+            IntervalUnit.MINUTES -> R.string.interval_preset_minutes
+            IntervalUnit.HOURS -> R.string.interval_preset_hours
+            IntervalUnit.DAYS -> R.string.interval_preset_days
+        },
+        pick.value
+    )
 }
 
 @Composable

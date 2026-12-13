@@ -24,7 +24,7 @@
 - **Auto-syncing folders.** Link any folder on your phone; photos you add later join the rotation automatically. Uses the Storage Access Framework, so FrameShift never asks for broad storage permission.
 - **Google Photos.** Pick photos and albums with Android's built-in photo picker (no setup), or the Google Photos Picker API.
 - **Home, lock, or both.** Rotate one screen and leave the other untouched, or rotate both with the same or different photos.
-- **Any interval** from 5 seconds to 24 hours, with a no-repeat shuffle that shows every photo once before reshuffling.
+- **Any interval** from 5 seconds to a week, with one-tap picks like 1 hour, 12 hours, 1 day and 1 week, with a no-repeat shuffle that shows every photo once before reshuffling.
 - **On This Day.** On anniversaries, the rotation switches to photos taken on today's date in earlier years, using the date stored in each photo. Normal rotation resumes the next day.
 - **Smart framing.** Landscape photos are shown whole over a blurred backdrop instead of being cropped into a portrait screen; portraits fill the screen, and on-device face detection keeps heads from being cut off.
 - **Theme aware.** Optionally softens highlights in dark mode and harmonizes with Material You colors on Android 12+.

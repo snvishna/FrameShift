@@ -46,5 +46,15 @@ class RotationSettingsTest {
         assertEquals("5 min", RotationSettings(intervalValue = 5, intervalUnit = IntervalUnit.MINUTES).formattedInterval())
         assertEquals("1 hr", RotationSettings(intervalValue = 1, intervalUnit = IntervalUnit.HOURS).formattedInterval())
         assertEquals("6 hrs", RotationSettings(intervalValue = 6, intervalUnit = IntervalUnit.HOURS).formattedInterval())
+        assertEquals("1 day", RotationSettings(intervalValue = 1, intervalUnit = IntervalUnit.DAYS).formattedInterval())
+        assertEquals("7 days", RotationSettings(intervalValue = 7, intervalUnit = IntervalUnit.DAYS).formattedInterval())
+    }
+
+    @Test
+    fun `day intervals run on WorkManager and a week is the longest interval`() {
+        val week = RotationSettings(intervalValue = 7, intervalUnit = IntervalUnit.DAYS)
+        assertFalse(week.usesForegroundTimer)
+        assertEquals(7L * 24L * 60L * 60L * 1000L, week.intervalMillis)
+        assertEquals(RotationSettings(intervalValue = 168, intervalUnit = IntervalUnit.HOURS).intervalMillis, week.intervalMillis)
     }
 }
