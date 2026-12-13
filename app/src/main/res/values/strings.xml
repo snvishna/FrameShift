@@ -338,4 +338,24 @@
     <string name="error_google_auth_failed_code">Google Photos authorization failed (code %1$d).</string>
     <string name="error_google_auth_sign_in_failed">Unable to complete Google Photos sign-in.</string>
 
+    <!-- Import worker notification -->
+    <string name="notif_import_channel_name">Photo Imports</string>
+    <string name="notif_import_channel_desc">Shows progress while photos are imported into your albums.</string>
+    <string name="notif_import_google_title">Importing from Google Photos</string>
+    <string name="notif_import_photos_title">Importing photos</string>
+    <string name="notif_import_folder_title">Syncing local folder</string>
+    <string name="notif_import_starting">Starting…</string>
+    <string name="default_album_name_google">Google Photos Album</string>
+    <string name="default_album_name_selection">Google Photos Selection</string>
+    <string name="progress_waiting_google_selection">Waiting for your Google Photos selection…</string>
+    <plurals name="progress_downloading_photos">
+        <item quantity="one">Downloading %1$d / %2$d photo…</item>
+        <item quantity="other">Downloading %1$d / %2$d photos…</item>
+    </plurals>
+    <string name="progress_importing_photos">Importing photos…</string>
+    <string name="error_google_session_missing">Google Photos session is missing. Please try again.</string>
+    <string name="error_import_selection_unavailable">Failed to import photos: selection is no longer available.</string>
+    <string name="error_app_not_initialized">FrameShift is not initialized.</string>
+    <string name="error_import_failed">Import failed.</string>
+    <string name="error_folder_access_not_kept">Could not keep access to that folder. Please choose it again.</string>
 </resources>

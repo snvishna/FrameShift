@@ -18,15 +18,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - *Home & Lock (Different)* no longer records a photo as shown on a screen where applying it failed.
 
 ### Changed
+- **Imports keep running in the background.** Google Photos Picker sessions (polling while you pick in the browser, then downloading), linking a local folder and importing a photo-picker selection now run in WorkManager as foreground work with a progress notification, so leaving the app or the system killing it no longer loses the import. Re-linking an already linked folder now syncs its existing album instead of creating a duplicate.
 - **Release APK is 85% smaller** (16.4 MB → 2.5 MB): R8 code and resource shrinking enabled, reflective Moshi adapter (and `kotlin-reflect`) removed in favor of the generated adapters, images converted to WebP.
 - Application ID is now `io.github.snvishna.frameshift` (debug builds add `.debug` and can be installed alongside releases).
 - Auto Backup is disabled: restored databases pointed at cached files and folder grants that no longer exist.
+- **Ready for translation.** All user-facing text (screens, snackbars, notifications, error messages) now lives in string resources with proper plurals, so the app can be localized without code changes.
 - Room schema is exported to `app/schemas/` so future schema changes can ship tested migrations.
 - Removed unused AI Studio scaffolding (Gemini secrets plugin, google-services plugin, commented-out Firebase/CameraX dependencies).
 
 ### Build & release
 - CI runs on JDK 21 (Robolectric requires it for SDK 36; every CI run had been failing), runs lint, and builds the minified release APK on every change.
 - Releases are published only from `v*` tags, are always signed with the project key, verify the tag matches the app version, and use the matching CHANGELOG section as release notes.
+- Toolchain and libraries upgraded to current stable releases (AGP 9.5, Kotlin 2.5, Gradle 9.9, Compose BOM 2026.12, Room 2.8, WorkManager 2.12, and others); compiles against SDK 37.
 - Dependabot keeps Gradle dependencies and GitHub Actions current.
 
 ## [2.0.0] - 2026-12-12

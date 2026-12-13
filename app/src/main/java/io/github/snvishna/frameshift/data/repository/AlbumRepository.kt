@@ -137,7 +137,16 @@ class AlbumRepository(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
-            val albumId = if (existingAlbumId != null) {
+            // Re-linking a folder that is already linked (e.g. a repeated tap) syncs that album
+            // instead of creating a duplicate.
+            val alreadyLinkedId = if (existingAlbumId == null) {
+                albumDao.getLocalSyncedAlbums().firstOrNull { it.localTreeUri == treeUri.toString() }?.id
+            } else {
+                null
+            }
+            val albumId = if (alreadyLinkedId != null) {
+                alreadyLinkedId
+            } else if (existingAlbumId != null) {
                 albumDao.attachLocalTreeUri(
                     albumId = existingAlbumId,
                     treeUri = treeUri.toString(),
@@ -327,6 +336,35 @@ class AlbumRepository(
             val docId = DocumentsContract.getTreeDocumentId(treeUri)
             docId.substringAfterLast('/').substringAfterLast(':').takeIf { it.isNotBlank() }
         }.getOrNull()
+    }
+
+    /**
+     * Takes persistable read access to [uris] so they stay readable after the activity that
+     * received them is gone (e.g. from a background import worker). All-or-nothing: if any URI
+     * cannot be persisted, grants taken so far are released and `false` is returned.
+     */
+    fun takePersistableReadAccess(uris: List<Uri>): Boolean {
+        val taken = mutableListOf<Uri>()
+        for (uri in uris) {
+            val ok = runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }.isSuccess
+            if (!ok) {
+                releasePersistableReadAccess(taken)
+                return false
+            }
+            taken.add(uri)
+        }
+        return true
+    }
+
+    /** Releases grants taken with [takePersistableReadAccess] (the per-app grant count is capped). */
+    fun releasePersistableReadAccess(uris: List<Uri>) {
+        uris.forEach { uri ->
+            runCatching {
+                context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
     }
 
     /**

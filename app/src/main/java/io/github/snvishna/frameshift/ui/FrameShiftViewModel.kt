@@ -7,9 +7,8 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.work.WorkInfo
 import io.github.snvishna.frameshift.AppContainer
-import io.github.snvishna.frameshift.R
-import io.github.snvishna.frameshift.UiText
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.local.PhotoEntity
 import io.github.snvishna.frameshift.data.photos.GoogleAuthOutcome
@@ -22,9 +21,15 @@ import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperTarget
 import io.github.snvishna.frameshift.data.repository.AlbumRepository
 import io.github.snvishna.frameshift.data.repository.PickerSessionProgress
+import io.github.snvishna.frameshift.R
+import io.github.snvishna.frameshift.UiText
+import io.github.snvishna.frameshift.data.work.ImportWork
 import io.github.snvishna.frameshift.intervalText
+import io.github.snvishna.frameshift.data.work.ImportWorkScheduler
 import io.github.snvishna.frameshift.wallpaper.RotationScheduler
 import io.github.snvishna.frameshift.wallpaper.WallpaperRotator
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -39,6 +44,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
 
 sealed class UiEvent {
     data class LaunchGoogleConsent(val intentSenderRequest: IntentSenderRequest) : UiEvent()
@@ -65,12 +72,27 @@ class FrameShiftViewModel(
     private val settingsRepository: SettingsRepository,
     private val googlePhotosAuthManager: GooglePhotosAuthManager,
     private val wallpaperRotator: WallpaperRotator,
-    private val rotationScheduler: RotationScheduler
+    private val rotationScheduler: RotationScheduler,
+    private val importWorkScheduler: ImportWorkScheduler
 ) : ViewModel() {
 
     private val _pickerProgress = MutableStateFlow<PickerSessionProgress>(PickerSessionProgress.Idle)
-    private val _isImportingLocal = MutableStateFlow(false)
-    private val _localImportText = MutableStateFlow<UiText?>(null)
+
+    /** Progress text of an in-process (non-WorkManager) local import, or null when idle. */
+    private val _inlineImportText = MutableStateFlow<UiText?>(null)
+
+    /** Progress text of the active background system-picker import, or null when idle. */
+    private val _systemPickerWorkText = MutableStateFlow<UiText?>(null)
+
+    /** Progress text of the active background folder link, or null when idle. */
+    private val _folderWorkText = MutableStateFlow<UiText?>(null)
+
+    private val localImportTextFlow: Flow<UiText?> = combine(
+        _inlineImportText,
+        _systemPickerWorkText,
+        _folderWorkText
+    ) { inline, picker, folder -> inline ?: picker ?: folder }
+
     private val _syncingAlbumId = MutableStateFlow<Long?>(null)
     private val _isRotatingNow = MutableStateFlow(false)
 
@@ -79,7 +101,16 @@ class FrameShiftViewModel(
 
     private var pendingGoogleAlbumId: Long? = null
     private var pendingGoogleAlbumName: String = "Google Photos Album"
-    private var pickerPollingJob: Job? = null
+    private var pickerSessionJob: Job? = null
+    private var pickerWorkId: UUID? = null
+
+    /**
+     * Import work observed in a non-finished state by this ViewModel (or enqueued by it). Completion
+     * snackbars are only shown for these, so finished work from an earlier session is not replayed.
+     */
+    private val seenActiveWorkIds = mutableSetOf<UUID>()
+    private val handledFinishedWorkIds = mutableSetOf<UUID>()
+    private val cancelledWorkIds = mutableSetOf<UUID>()
 
     private val currentHomePhotoFlow: Flow<PhotoEntity?> = settingsRepository.settingsFlow
         .flatMapLatest { settings ->
@@ -103,12 +134,11 @@ class FrameShiftViewModel(
 
     private val busyStateFlow: Flow<BusyState> = combine(
         _pickerProgress,
-        _isImportingLocal,
-        _localImportText,
+        localImportTextFlow,
         _syncingAlbumId,
         _isRotatingNow
-    ) { picker, importing, importText, syncingId, rotating ->
-        BusyState(picker, importing, importText, syncingId, rotating)
+    ) { picker, importText, syncingId, rotating ->
+        BusyState(picker, importText != null, importText, syncingId, rotating)
     }
 
     val uiState: StateFlow<FrameShiftUiState> = combine(
@@ -136,6 +166,114 @@ class FrameShiftViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = FrameShiftUiState()
     )
+
+    init {
+        observeImportWork(ImportWork.GOOGLE_PHOTOS_PICKER, ::onPickerWorkActive, ::onPickerWorkFinished)
+        observeImportWork(
+            ImportWork.SYSTEM_PICKER,
+            onActive = { info ->
+                _systemPickerWorkText.value = info?.let { it.progressText() ?: UiText.Resource(R.string.progress_importing_photos) }
+            },
+            onFinished = { info ->
+                val message = if (info.state == WorkInfo.State.SUCCEEDED) {
+                    val count = info.outputData.getInt(ImportWork.KEY_IMPORTED_COUNT, 0)
+                    UiText.Plural(R.plurals.snackbar_photos_added, count, count)
+                } else {
+                    info.outputData.getString(ImportWork.KEY_ERROR)?.let { UiText.Dynamic(it) }
+                        ?: UiText.Resource(R.string.error_import_failed)
+                }
+                if (info.state != WorkInfo.State.CANCELLED) _events.tryEmit(UiEvent.ShowSnackbar(message))
+            }
+        )
+        observeImportWork(
+            ImportWork.LOCAL_FOLDER,
+            onActive = { info ->
+                _folderWorkText.value = info?.let { it.progressText() ?: UiText.Resource(R.string.progress_scanning_folder) }
+            },
+            onFinished = { info ->
+                val message = when (info.state) {
+                    WorkInfo.State.SUCCEEDED -> {
+                        val total = info.outputData.getInt(ImportWork.KEY_TOTAL_COUNT, 0)
+                        if (total > 0) {
+                            UiText.Plural(R.plurals.snackbar_folder_linked_count, total, total)
+                        } else {
+                            UiText.Resource(R.string.snackbar_folder_linked_empty)
+                        }
+                    }
+                    else -> info.outputData.getString(ImportWork.KEY_ERROR)?.let { UiText.Dynamic(it) }
+                        ?: UiText.Resource(R.string.snackbar_folder_link_failed)
+                }
+                if (info.state != WorkInfo.State.CANCELLED) _events.tryEmit(UiEvent.ShowSnackbar(message))
+            }
+        )
+    }
+
+    /**
+     * Mirrors a unique import work chain into UI state. [onFinished] runs once per finished work
+     * that this ViewModel saw active; [onActive] then receives the running (or queued) work, or
+     * null when nothing is in flight.
+     */
+    private fun observeImportWork(
+        uniqueWorkName: String,
+        onActive: (WorkInfo?) -> Unit,
+        onFinished: (WorkInfo) -> Unit
+    ) {
+        viewModelScope.launch {
+            importWorkScheduler.observe(uniqueWorkName).collect { infos ->
+                infos.filterNot { it.state.isFinished }.forEach { seenActiveWorkIds += it.id }
+                infos.filter { it.state.isFinished && it.id in seenActiveWorkIds && handledFinishedWorkIds.add(it.id) }
+                    .forEach(onFinished)
+                val active = infos.filter { !it.state.isFinished && it.id !in cancelledWorkIds }
+                onActive(active.firstOrNull { it.state == WorkInfo.State.RUNNING } ?: active.firstOrNull())
+            }
+        }
+    }
+
+    // Workers localize their own progress text (they have a Context), so it is shown verbatim.
+    private fun WorkInfo.progressText(): UiText? =
+        progress.getString(ImportWork.KEY_PROGRESS_TEXT)?.takeIf { it.isNotBlank() }?.let { UiText.Dynamic(it) }
+
+    private fun onPickerWorkActive(info: WorkInfo?) {
+        if (info == null) return
+        pickerWorkId = info.id
+        val progress = info.progress
+        if (progress.getString(ImportWork.KEY_PHASE) == ImportWork.PHASE_DOWNLOADING) {
+            _pickerProgress.value = PickerSessionProgress.DownloadingPhotos(
+                completed = progress.getInt(ImportWork.KEY_PROGRESS_DONE, 0),
+                total = progress.getInt(ImportWork.KEY_PROGRESS_TOTAL, 0)
+            )
+        } else if (_pickerProgress.value !is PickerSessionProgress.AwaitingUserSelection) {
+            // E.g. the app was restarted while the user was still picking.
+            _pickerProgress.value = PickerSessionProgress.AwaitingUserSelection(
+                sessionId = progress.getString(ImportWork.KEY_SESSION_ID).orEmpty(),
+                pickerUri = progress.getString(ImportWork.KEY_PICKER_URI).orEmpty()
+            )
+        }
+    }
+
+    private fun onPickerWorkFinished(info: WorkInfo) {
+        when (info.state) {
+            WorkInfo.State.SUCCEEDED -> {
+                val albumId = info.outputData.getLong(ImportWork.KEY_ALBUM_ID, ImportWork.NO_ALBUM)
+                val count = info.outputData.getInt(ImportWork.KEY_IMPORTED_COUNT, 0)
+                _pickerProgress.value = PickerSessionProgress.Completed(albumId, count)
+                val message = if (count > 0) {
+                    UiText.Plural(R.plurals.snackbar_google_synced, count, count)
+                } else {
+                    UiText.Resource(R.string.snackbar_google_up_to_date)
+                }
+                _events.tryEmit(UiEvent.ShowSnackbar(message))
+            }
+            WorkInfo.State.FAILED -> {
+                val msg = info.outputData.getString(ImportWork.KEY_ERROR)?.let { UiText.Dynamic(it) }
+                    ?: UiText.Resource(R.string.snackbar_google_import_failed)
+                _pickerProgress.value = PickerSessionProgress.Failed(msg)
+                _events.tryEmit(UiEvent.ShowSnackbar(msg))
+            }
+            // Cancelled by the user (state already reset) or replaced by a newer session.
+            else -> Unit
+        }
+    }
 
     fun observePhotosForAlbum(albumId: Long): Flow<List<PhotoEntity>> =
         albumRepository.observePhotosInAlbum(albumId)
@@ -205,8 +343,8 @@ class FrameShiftViewModel(
     }
 
     private fun launchPickerSessionWithToken(accessToken: String) {
-        pickerPollingJob?.cancel()
-        pickerPollingJob = viewModelScope.launch {
+        pickerSessionJob?.cancel()
+        pickerSessionJob = viewModelScope.launch {
             _pickerProgress.value = PickerSessionProgress.CreatingSession
             val sessionResult = albumRepository.createGooglePhotosPickerSession(accessToken)
             if (sessionResult.isFailure) {
@@ -219,39 +357,26 @@ class FrameShiftViewModel(
 
             val session = sessionResult.getOrThrow()
             val pickerUri = session.pickerUri.orEmpty()
-            _pickerProgress.value = PickerSessionProgress.AwaitingUserSelection(session.id, pickerUri)
-            _events.tryEmit(UiEvent.OpenPickerUri(pickerUri))
-
-            val importResult = albumRepository.pollAndImportPickerSession(
+            // Polling (up to 5 minutes while the user is in the Custom Tab) and downloading run in
+            // WorkManager so they survive FrameShift being backgrounded or killed meanwhile.
+            val workId = importWorkScheduler.enqueueGooglePhotosImport(
                 accessToken = accessToken,
                 session = session,
                 targetAlbumId = pendingGoogleAlbumId,
-                newAlbumName = pendingGoogleAlbumName,
-                onProgress = { progress -> _pickerProgress.value = progress }
+                newAlbumName = pendingGoogleAlbumName
             )
-
-            importResult.onSuccess { (albumId, count) ->
-                _pickerProgress.value = PickerSessionProgress.Completed(albumId, count)
-                if (uiState.value.settings.activeAlbumId == null) {
-                    settingsRepository.setActiveAlbum(albumId)
-                }
-                val message = if (count > 0) {
-                    UiText.Plural(R.plurals.snackbar_google_synced, count, count)
-                } else {
-                    UiText.Resource(R.string.snackbar_google_up_to_date)
-                }
-                _events.tryEmit(UiEvent.ShowSnackbar(message))
-            }.onFailure { err ->
-                val msg = err.localizedMessage?.let { UiText.Dynamic(it) }
-                    ?: UiText.Resource(R.string.snackbar_google_import_failed)
-                _pickerProgress.value = PickerSessionProgress.Failed(msg)
-                _events.tryEmit(UiEvent.ShowSnackbar(msg))
-            }
+            seenActiveWorkIds += workId
+            pickerWorkId = workId
+            _pickerProgress.value = PickerSessionProgress.AwaitingUserSelection(session.id, pickerUri)
+            _events.tryEmit(UiEvent.OpenPickerUri(pickerUri))
         }
     }
 
     fun cancelPickerSession() {
-        pickerPollingJob?.cancel()
+        pickerSessionJob?.cancel()
+        pickerWorkId?.let { cancelledWorkIds += it }
+        pickerWorkId = null
+        importWorkScheduler.cancelGooglePhotosImport()
         _pickerProgress.value = PickerSessionProgress.Idle
     }
 
@@ -268,29 +393,52 @@ class FrameShiftViewModel(
     ) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
-            _isImportingLocal.value = true
-            _localImportText.value = UiText.Resource(R.string.progress_importing, 0, uris.size)
-            try {
-                val (albumId, count) = albumRepository.importFromSystemPhotoPicker(
-                    targetAlbumId = targetAlbumId,
-                    newAlbumName = newAlbumName,
-                    uris = uris,
-                    onProgress = { done, total ->
-                        _localImportText.value = UiText.Plural(R.plurals.progress_caching_photos, total, done, total)
-                    }
-                )
-                if (albumId > 0L && uiState.value.settings.activeAlbumId == null) {
-                    settingsRepository.setActiveAlbum(albumId)
+            // Picker URIs are only guaranteed readable while the receiving activity holds its
+            // temporary grant. Hand the copy to WorkManager only if every URI could be persisted;
+            // otherwise copy in-process as before.
+            val workId = withContext(Dispatchers.IO) {
+                if (!albumRepository.takePersistableReadAccess(uris)) return@withContext null
+                runCatching {
+                    importWorkScheduler.enqueueSystemPickerImport(uris, targetAlbumId, newAlbumName)
+                }.getOrElse {
+                    albumRepository.releasePersistableReadAccess(uris)
+                    null
                 }
-                _events.tryEmit(UiEvent.ShowSnackbar(UiText.Plural(R.plurals.snackbar_photos_added, count, count)))
-            } catch (e: Exception) {
-                _events.tryEmit(
-                    UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_import_failed, e.localizedMessage.toString()))
-                )
-            } finally {
-                _isImportingLocal.value = false
-                _localImportText.value = null
             }
+            if (workId != null) {
+                seenActiveWorkIds += workId
+                _systemPickerWorkText.value = UiText.Resource(R.string.progress_importing, 0, uris.size)
+            } else {
+                importFromSystemPickerInProcess(uris, targetAlbumId, newAlbumName)
+            }
+        }
+    }
+
+    private suspend fun importFromSystemPickerInProcess(
+        uris: List<Uri>,
+        targetAlbumId: Long?,
+        newAlbumName: String
+    ) {
+        _inlineImportText.value = UiText.Resource(R.string.progress_importing, 0, uris.size)
+        try {
+            val (albumId, count) = albumRepository.importFromSystemPhotoPicker(
+                targetAlbumId = targetAlbumId,
+                newAlbumName = newAlbumName,
+                uris = uris,
+                onProgress = { done, total ->
+                    _inlineImportText.value = UiText.Plural(R.plurals.progress_caching_photos, total, done, total)
+                }
+            )
+            if (albumId > 0L && settingsRepository.getCurrentSettings().activeAlbumId == null) {
+                settingsRepository.setActiveAlbum(albumId)
+            }
+            _events.tryEmit(UiEvent.ShowSnackbar(UiText.Plural(R.plurals.snackbar_photos_added, count, count)))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_import_failed, e.localizedMessage.orEmpty())))
+        } finally {
+            _inlineImportText.value = null
         }
     }
 
@@ -302,41 +450,18 @@ class FrameShiftViewModel(
         existingAlbumId: Long? = null
     ) {
         viewModelScope.launch {
-            _isImportingLocal.value = true
-            _localImportText.value = UiText.Resource(R.string.progress_scanning_folder)
-            val result = albumRepository.linkAndSyncLocalFolder(
-                treeUri = treeUri,
-                customAlbumName = customAlbumName,
-                existingAlbumId = existingAlbumId,
-                onProgress = { done, total ->
-                    _localImportText.value = UiText.Plural(R.plurals.progress_syncing_local_photos, total, done, total)
-                }
-            )
-            _isImportingLocal.value = false
-            _localImportText.value = null
-
-            result.onSuccess { sync ->
-                settingsRepository.recordFolderSyncTimestamp(System.currentTimeMillis())
-                if (uiState.value.settings.autoSyncLocalFolders) {
-                    rotationScheduler.ensurePeriodicLocalFolderSync()
-                }
-                if (uiState.value.settings.activeAlbumId == null) {
-                    settingsRepository.setActiveAlbum(sync.albumId)
-                }
-                val msg = if (sync.totalCount > 0) {
-                    UiText.Plural(R.plurals.snackbar_folder_linked_count, sync.totalCount, sync.totalCount)
-                } else {
-                    UiText.Resource(R.string.snackbar_folder_linked_empty)
-                }
-                _events.tryEmit(UiEvent.ShowSnackbar(msg))
-            }.onFailure { err ->
-                _events.tryEmit(
-                    UiEvent.ShowSnackbar(
-                        err.localizedMessage?.let { UiText.Dynamic(it) }
-                            ?: UiText.Resource(R.string.snackbar_folder_link_failed)
-                    )
-                )
+            // Persist the tree grant up front: the link and initial sync run in WorkManager, which
+            // may outlive the activity that received the temporary grant.
+            val persisted = withContext(Dispatchers.IO) {
+                albumRepository.takePersistableReadAccess(listOf(treeUri))
             }
+            if (!persisted) {
+                _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.error_folder_access_not_kept)))
+                return@launch
+            }
+            val workId = importWorkScheduler.enqueueLocalFolderLink(treeUri, customAlbumName, existingAlbumId)
+            seenActiveWorkIds += workId
+            _folderWorkText.value = UiText.Resource(R.string.progress_scanning_folder)
         }
     }
 
@@ -356,12 +481,10 @@ class FrameShiftViewModel(
                 )
                 _events.tryEmit(UiEvent.ShowSnackbar(summary))
             }.onFailure { err ->
-                _events.tryEmit(
-                    UiEvent.ShowSnackbar(
-                        err.localizedMessage?.let { UiText.Dynamic(it) }
-                            ?: UiText.Resource(R.string.snackbar_sync_failed)
-                    )
-                )
+                _events.tryEmit(UiEvent.ShowSnackbar(
+                    err.localizedMessage?.let { UiText.Dynamic(it) }
+                        ?: UiText.Resource(R.string.snackbar_sync_failed)
+                ))
             }
         }
     }
@@ -533,7 +656,8 @@ class FrameShiftViewModel(
                         settingsRepository = container.settingsRepository,
                         googlePhotosAuthManager = container.googlePhotosAuthManager,
                         wallpaperRotator = container.wallpaperRotator,
-                        rotationScheduler = container.rotationScheduler
+                        rotationScheduler = container.rotationScheduler,
+                        importWorkScheduler = container.importWorkScheduler
                     ) as T
                 }
             }
