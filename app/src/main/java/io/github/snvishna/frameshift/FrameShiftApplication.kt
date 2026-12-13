@@ -1,0 +1,70 @@
+package io.github.snvishna.frameshift
+
+import android.app.Application
+import android.util.Log
+import io.github.snvishna.frameshift.data.local.AppDatabase
+import io.github.snvishna.frameshift.data.photos.GooglePhotosApiFactory
+import io.github.snvishna.frameshift.data.photos.GooglePhotosAuthManager
+import io.github.snvishna.frameshift.data.preferences.SettingsRepository
+import io.github.snvishna.frameshift.data.repository.AlbumRepository
+import io.github.snvishna.frameshift.data.work.ImportWorkScheduler
+import io.github.snvishna.frameshift.wallpaper.RotationScheduler
+import io.github.snvishna.frameshift.wallpaper.WallpaperApplier
+import io.github.snvishna.frameshift.wallpaper.WallpaperRotator
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+/**
+ * Manual dependency container. One instance lives for the lifetime of the process.
+ */
+class AppContainer(application: Application) {
+    /**
+     * Process-lifetime scope for work that must outlive a single component (e.g. a notification
+     * action that stops the service, or restoring rotation after boot). Failures are logged instead
+     * of crashing the process.
+     */
+    val applicationScope: CoroutineScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, error ->
+            Log.e(TAG, "Unhandled error in application scope", error)
+        }
+    )
+
+    private val okHttpClient = GooglePhotosApiFactory.createOkHttpClient()
+    private val pickerApi = GooglePhotosApiFactory.createPickerApi(okHttpClient)
+    private val database = AppDatabase.getInstance(application)
+
+    val settingsRepository = SettingsRepository(application)
+    val albumRepository = AlbumRepository(
+        context = application,
+        albumDao = database.albumDao(),
+        pickerApi = pickerApi,
+        okHttpClient = okHttpClient
+    )
+    val googlePhotosAuthManager = GooglePhotosAuthManager()
+    val importWorkScheduler = ImportWorkScheduler(application)
+    val wallpaperApplier = WallpaperApplier(application)
+    val wallpaperRotator = WallpaperRotator(
+        albumRepository = albumRepository,
+        settingsRepository = settingsRepository,
+        wallpaperApplier = wallpaperApplier
+    )
+    val rotationScheduler = RotationScheduler(
+        context = application,
+        settingsRepository = settingsRepository,
+        wallpaperRotator = wallpaperRotator
+    )
+}
+
+private const val TAG = "FrameShift"
+
+class FrameShiftApplication : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+    }
+}

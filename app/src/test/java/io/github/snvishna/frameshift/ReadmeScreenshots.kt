@@ -1,0 +1,131 @@
+package io.github.snvishna.frameshift
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import io.github.snvishna.frameshift.data.local.AlbumSourceType
+import io.github.snvishna.frameshift.data.local.AlbumWithCount
+import io.github.snvishna.frameshift.data.preferences.IntervalUnit
+import io.github.snvishna.frameshift.data.preferences.RotationSettings
+import io.github.snvishna.frameshift.data.preferences.WallpaperTarget
+import io.github.snvishna.frameshift.ui.FrameShiftUiState
+import io.github.snvishna.frameshift.ui.screens.AlbumsScreen
+import io.github.snvishna.frameshift.ui.screens.ScheduleScreen
+import io.github.snvishna.frameshift.ui.screens.StudioScreen
+import io.github.snvishna.frameshift.ui.theme.FrameShiftTheme
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * Renders the README screenshots in docs/screenshots. Skipped in normal test runs; regenerate with:
+ *
+ *   ./gradlew :app:testDebugUnitTest --tests '*ReadmeScreenshots*' -PscreenshotDir="$PWD/docs/screenshots"
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
+class ReadmeScreenshots {
+
+    @get:Rule
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val outputDir: File? = System.getProperty("frameshift.screenshotDir")?.let(::File)
+
+    private val sampleAlbums = listOf(
+        AlbumWithCount(1, "Camera Roll", AlbumSourceType.LOCAL_FOLDER_SYNC.name, "content://tree", 0, System.currentTimeMillis(), null, 248),
+        AlbumWithCount(2, "Kyoto Trip", AlbumSourceType.CLOUD_PHOTO_PICKER.name, null, 0, System.currentTimeMillis() - 86_400_000, null, 64),
+        AlbumWithCount(3, "Landscapes", AlbumSourceType.GOOGLE_PHOTOS_API.name, null, 0, System.currentTimeMillis() - 7 * 86_400_000, null, 112),
+    )
+
+    private val sampleState = FrameShiftUiState(
+        settings = RotationSettings(
+            isRotationEnabled = true,
+            activeAlbumId = 1,
+            intervalValue = 30,
+            intervalUnit = IntervalUnit.MINUTES,
+            wallpaperTarget = WallpaperTarget.INDEPENDENT_BOTH,
+            totalSwitchesCount = 1284,
+            lastRotatedAtMillis = System.currentTimeMillis() - 12 * 60_000,
+            nextRotationAtMillis = System.currentTimeMillis() + 18 * 60_000,
+        ),
+        albums = sampleAlbums,
+        activeAlbum = sampleAlbums.first(),
+    )
+
+    private fun capture(name: String, content: @Composable () -> Unit) {
+        assumeTrue("Set -PscreenshotDir to render README screenshots", outputDir != null)
+        // Screens contain infinite animations (live countdown, pulse), so never wait for idle:
+        // drive the clock manually far enough for entry animations to settle.
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.setContent {
+            FrameShiftTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Box(Modifier.fillMaxSize()) { content() }
+                }
+            }
+        }
+        composeTestRule.mainClock.advanceTimeBy(2_000)
+        val root = composeTestRule.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        composeTestRule.runOnUiThread { root.draw(Canvas(bitmap)) }
+        // Half resolution WebP keeps the README light (~50 KB per screen) while staying sharp.
+        val scaled = Bitmap.createScaledBitmap(bitmap, bitmap.width / 2, bitmap.height / 2, true)
+        outputDir!!.mkdirs()
+        File(outputDir, "$name.webp").outputStream().use {
+            scaled.compress(Bitmap.CompressFormat.WEBP_LOSSY, 88, it)
+        }
+    }
+
+    @Test
+    fun studio() = capture("studio") {
+        StudioScreen(
+            uiState = sampleState,
+            onToggleRotation = {}, onShuffleNow = {}, onNavigateToAlbums = {},
+            onNavigateToSchedule = {}, onQuickConnectGoogle = {}, onQuickLinkLocalFolder = {},
+        )
+    }
+
+    @Test
+    fun albums() = capture("albums") {
+        AlbumsScreen(
+            uiState = sampleState,
+            onConnectGooglePhotosApi = { _, _ -> }, onOpenSystemPhotoPicker = { _, _ -> },
+            onLinkLocalFolder = { _, _ -> }, onSyncLocalFolder = {}, onSetActiveAlbum = {},
+            onOpenAlbumDetail = {}, onDeleteAlbum = {}, onCancelGoogleSession = {},
+            onDismissGoogleStatus = {},
+        )
+    }
+
+    @Test
+    fun schedule() = capture("schedule") {
+        ScheduleScreen(
+            settings = sampleState.settings,
+            onUpdateInterval = { _, _ -> }, onUpdateTarget = {}, onUpdateScaleMode = {},
+            onUpdateSystemThemeMode = {}, onToggleShuffle = {}, onUpdateDimAmount = {},
+            onTogglePauseWhenScreenOff = {}, onToggleRespectBatterySaver = {},
+            onToggleAutoSyncLocalFolders = {},
+        )
+    }
+
+    @Test
+    fun empty_state() = capture("empty-state") {
+        StudioScreen(
+            uiState = FrameShiftUiState(),
+            onToggleRotation = {}, onShuffleNow = {}, onNavigateToAlbums = {},
+            onNavigateToSchedule = {}, onQuickConnectGoogle = {}, onQuickLinkLocalFolder = {},
+        )
+    }
+}

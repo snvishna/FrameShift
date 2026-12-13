@@ -17,3 +17,11 @@ local.properties
 .env
 debug.keystore
 .android-preview/
+
+# Signing material: never commit
+*.jks
+*.keystore
+/dist/
+
+# Local agent worktrees
+/.claude/worktrees/

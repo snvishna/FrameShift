@@ -1,6 +1,11 @@
 # Contributing to FrameShift
 
-Thank you for contributing to **FrameShift**! We hold this codebase to high engineering, privacy, and UX standards.
+Thanks for helping improve FrameShift.
+
+## Setup
+
+- **JDK 21** (required by Robolectric for Android SDK 36) and the Android SDK with platform 36.
+- Open the project in Android Studio, or use the Gradle wrapper from the command line.
 
 ## Development Workflow
 
@@ -10,9 +15,13 @@ Thank you for contributing to **FrameShift**! We hold this codebase to high engi
 4. Run the full verification suite locally before opening a PR:
 
 ```bash
-./gradlew :app:testDebugUnitTest
-./gradlew :app:lintVitalRelease
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
+
+`assembleRelease` runs R8; it catches shrinker problems that debug builds hide. CI runs the same commands on every pull request.
+
+5. If you changed a screen, regenerate the README screenshots (see [docs/TESTING.md](docs/TESTING.md)).
+6. Add a line under *Unreleased* in [CHANGELOG.md](CHANGELOG.md) for user-visible changes.
 
 ## Coding & Play Policy Standards
 
