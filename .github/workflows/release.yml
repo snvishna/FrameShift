@@ -54,28 +54,26 @@ jobs:
           fi
           echo "value=$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Build Signed Release APK & AAB (when signing secrets are configured)
-        id: build_signed
-        if: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' }}
+      - name: Build APK (Signed Release if secrets set, otherwise Installable Debug APK)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
-          export KEYSTORE_PATH="$PWD/my-upload-key.jks"
-          ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
           mkdir -p release-artifacts
-          cp app/build/outputs/apk/release/*.apk "release-artifacts/FrameShift-${{ steps.tag.outputs.value }}-release.apk"
-          cp app/build/outputs/bundle/release/*.aab "release-artifacts/FrameShift-${{ steps.tag.outputs.value }}-release.aab"
-          rm -f my-upload-key.jks
-
-      - name: Build Installable Debug APK (fallback when release signing secrets are not configured)
-        if: ${{ steps.build_signed.outcome != 'success' }}
-        run: |
-          ./gradlew :app:assembleDebug --stacktrace
-          mkdir -p release-artifacts
-          cp app/build/outputs/apk/debug/*.apk "release-artifacts/FrameShift-${{ steps.tag.outputs.value }}-debug.apk"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "Signing secrets detected — building signed Release APK & AAB..."
+            echo "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+            export KEYSTORE_PATH="$PWD/my-upload-key.jks"
+            ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
+            cp app/build/outputs/apk/release/*.apk "release-artifacts/FrameShift-${{ steps.tag.outputs.value }}-release.apk"
+            cp app/build/outputs/bundle/release/*.aab "release-artifacts/FrameShift-${{ steps.tag.outputs.value }}-release.aab"
+            rm -f my-upload-key.jks
+          else
+            echo "No release signing secrets configured — building installable Debug APK..."
+            ./gradlew :app:assembleDebug --stacktrace
+            cp app/build/outputs/apk/debug/*.apk "release-artifacts/FrameShift-${{ steps.tag.outputs.value }}.apk"
+          fi
 
       - name: Generate SHA-256 Checksums
         run: |

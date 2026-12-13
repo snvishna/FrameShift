@@ -11,6 +11,28 @@ FrameShift connects to your **local phone folders** (with automatic background &
 
 ---
 
+## Install on Your Android Phone (No Coding Required)
+
+You do not need Android Studio or any technical tools to use FrameShift—just download and install the `.apk` file right on your phone:
+
+1. **Open the Releases page** on your Android phone by tapping **[Releases](../../releases/latest)** (on desktop or mobile, look for **Releases** in the repository sidebar/menu).
+2. **Download the app file:** Scroll down to **Assets** and tap the file ending in **`.apk`** (for example, `FrameShift-v2.0.0.apk` or `FrameShift-v2.0.0-release.apk`).
+3. **Open the downloaded file:** Once the download finishes, tap the download notification at the top of your screen (or open your phone's **Files** app → **Downloads** folder and tap the `.apk` file).
+4. **Allow installation if prompted:**
+   - Android blocks installs from browsers by default. If you see a prompt like *"For your security, your phone isn't allowed to install unknown apps from this source"*, tap **Settings**, switch on **Allow from this source**, and tap **Back**.
+   - Tap **Install**.
+5. **If Google Play Protect asks:** Because FrameShift is installed directly from GitHub instead of the Play Store, you may see a Play Protect check. Tap **More details** → **Install anyway** (every release APK is built transparently from this open-source code by GitHub Actions).
+6. **Set up your first wallpaper shuffle:**
+   - Open **FrameShift** from your home screen.
+   - Go to **Albums** → tap **Link Local Folder** to pick any photo folder on your phone (new photos you add to that folder later will sync automatically!), or pick photos from **Google Photos**.
+   - Go to **Schedule** to choose **Lock Screen Only**, **Home Screen Only**, or **Both**, pick how often to switch, and tap **Start Rotation** in **Studio**.
+
+> **Updating later:** Whenever a new version is posted on the **[Releases](../../releases)** page, download and install the new `.apk` the same way—your linked folders, albums, and settings stay intact.
+>
+> **Don't see a Release yet? (For the repository owner):** Open the **Actions** tab on GitHub → click **Release APK & GitHub Release** → click **Run workflow** (with tag `v2.0.0`). In ~2 minutes, GitHub will automatically test, build, and publish the downloadable `.apk` file on the **Releases** page.
+
+---
+
 ## Key Features
 
 - **Automatic Local Folder Sync (Zero Storage Permissions):** Link any folder on your phone via Android's Storage Access Framework (`OpenDocumentTree`). New photos added to the folder (and immediate subfolders) are automatically detected via `ContentObserver`, `ON_RESUME` sync, and a battery-friendly periodic `WorkManager` job, then woven directly into your active shuffle deck.
@@ -92,8 +114,8 @@ Android's built-in Cloud Photo Picker works out of the box with no configuration
 
 ## Automated Releases & APK Downloads
 
-Pushing a semantic version tag (e.g., `v2.0.0`) automatically triggers the [Release GitHub Action](.github/workflows/release.yml), which:
-1. Runs the complete unit + Robolectric test suite as a required gate.
+To publish an installable `.apk` on GitHub Releases, either push a semantic version tag (e.g., `v2.0.0`) **or** go to your GitHub repo's **Actions** tab → **Release APK & GitHub Release** → **Run workflow**. The [Release GitHub Action](.github/workflows/release.yml) automatically:
+1. Runs the complete unit + Robolectric test suite and release vital lint as a required gate.
 2. Builds the APK (signed release APK + AAB when keystore secrets are configured, or ready-to-install debug APK otherwise).
 3. Computes SHA-256 checksums (`SHA256SUMS.txt`).
 4. Publishes a **GitHub Release** with attached installable `.apk` artifacts.
