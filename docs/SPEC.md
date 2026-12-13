@@ -24,13 +24,13 @@
 | FR-2.1 | Configurable switch interval in **Seconds** (min 5s), **Minutes**, **Hours** or **Days** (max 7 days), via quick picks spanning 30s to 1 week, steppers, or custom numeric entry. | Implemented |
 | FR-2.2 | No-repeat shuffle deck (Fisher-Yates) persisted across restarts so every photo cycles once before reshuffling; newly synced photos weave into the active deck. | Implemented |
 | FR-2.3 | Sequential playback mode toggleable as an alternative to shuffle. | Implemented |
-| FR-2.4 | Immediate manual **Shuffle Now** action from both Studio UI and foreground timer notification. | Implemented |
+| FR-2.4 | Immediate manual **Next photo** action from both the Home screen and foreground timer notification. | Implemented |
 
 ### FR-3: Display Targeting
 | ID | Requirement | Status |
 |---|---|---|
 | FR-3.1 | Support **Lock Screen Only**, **Home Screen Only**, **Both (Same Photo)**, and **Both (Independent Different Photos)**. | Implemented |
-| FR-3.2 | When Lock Screen Only or Home Screen Only is active, strictly pass only the single target flag (`FLAG_LOCK` or `FLAG_SYSTEM`) to `WallpaperManager.setStream()` and reflect the untouched screen clearly in the Studio preview. | Implemented |
+| FR-3.2 | When Lock Screen Only or Home Screen Only is active, strictly pass only the single target flag (`FLAG_LOCK` or `FLAG_SYSTEM`) to `WallpaperManager.setStream()` and reflect the untouched screen clearly in the Home screen preview. | Implemented |
 
 ### FR-4: Smart Framing & System Theme Adaptation
 | ID | Requirement | Status |

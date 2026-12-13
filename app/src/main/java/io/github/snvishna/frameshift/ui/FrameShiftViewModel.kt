@@ -183,6 +183,7 @@ class FrameShiftViewModel(
                         ?: UiText.Resource(R.string.error_import_failed)
                 }
                 if (info.state != WorkInfo.State.CANCELLED) _events.tryEmit(UiEvent.ShowSnackbar(message))
+                if (info.state == WorkInfo.State.SUCCEEDED) startFirstRotationIfNeeded()
             }
         )
         observeImportWork(
@@ -204,6 +205,7 @@ class FrameShiftViewModel(
                         ?: UiText.Resource(R.string.snackbar_folder_link_failed)
                 }
                 if (info.state != WorkInfo.State.CANCELLED) _events.tryEmit(UiEvent.ShowSnackbar(message))
+                if (info.state == WorkInfo.State.SUCCEEDED) startFirstRotationIfNeeded()
             }
         )
     }
@@ -263,6 +265,7 @@ class FrameShiftViewModel(
                     UiText.Resource(R.string.snackbar_google_up_to_date)
                 }
                 _events.tryEmit(UiEvent.ShowSnackbar(message))
+                startFirstRotationIfNeeded()
             }
             WorkInfo.State.FAILED -> {
                 val msg = info.outputData.getString(ImportWork.KEY_ERROR)?.let { UiText.Dynamic(it) }
@@ -433,6 +436,7 @@ class FrameShiftViewModel(
                 settingsRepository.setActiveAlbum(albumId)
             }
             _events.tryEmit(UiEvent.ShowSnackbar(UiText.Plural(R.plurals.snackbar_photos_added, count, count)))
+            startFirstRotationIfNeeded()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -526,6 +530,38 @@ class FrameShiftViewModel(
     }
 
     // --- Wallpaper Rotation Controls ---
+
+    /**
+     * First run: as soon as the first album has photos, start changing the wallpaper without
+     * asking for another tap. Never overrides a choice: once rotation has run (or been paused),
+     * adding albums leaves it alone.
+     */
+    private fun startFirstRotationIfNeeded() {
+        viewModelScope.launch {
+            val settings = settingsRepository.getCurrentSettings()
+            val albumId = settings.activeAlbumId ?: return@launch
+            val photoCount = albumRepository.getPhotosInAlbum(albumId).size
+            if (!shouldAutoStartFirstRotation(settings, photoCount)) return@launch
+            _isRotatingNow.value = true
+            val outcome = try {
+                rotationScheduler.startOrUpdateRotation(applyImmediately = true)
+            } finally {
+                _isRotatingNow.value = false
+            }
+            if (outcome == null || outcome.success) {
+                _events.tryEmit(
+                    UiEvent.ShowSnackbar(
+                        UiText.Resource(
+                            R.string.snackbar_first_rotation_started,
+                            intervalText(settings.intervalValue, settings.intervalUnit)
+                        )
+                    )
+                )
+            } else {
+                _events.tryEmit(UiEvent.ShowSnackbar(outcome.message))
+            }
+        }
+    }
 
     fun toggleRotation() {
         viewModelScope.launch {
@@ -653,6 +689,13 @@ class FrameShiftViewModel(
     }
 
     companion object {
+        /** See [startFirstRotationIfNeeded]: only before the wallpaper has ever been changed. */
+        internal fun shouldAutoStartFirstRotation(settings: RotationSettings, activeAlbumPhotoCount: Int): Boolean =
+            !settings.isRotationEnabled &&
+                settings.totalSwitchesCount == 0 &&
+                settings.activeAlbumId != null &&
+                activeAlbumPhotoCount > 0
+
         fun factory(container: AppContainer): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")

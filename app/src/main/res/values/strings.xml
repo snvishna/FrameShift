@@ -2,51 +2,51 @@
     <string name="app_name">FrameShift</string>
 
     <!-- Navigation -->
-    <string name="nav_studio">Studio</string>
+    <string name="nav_studio">Home</string>
     <string name="nav_albums">Albums</string>
-    <string name="nav_schedule">Timer</string>
+    <string name="nav_schedule">Settings</string>
 
     <!-- Studio / Home Screen -->
-    <string name="studio_tagline">Google Photos Wallpaper Rotator</string>
-    <string name="status_paused">Rotation Paused</string>
-    <string name="status_no_album">Select an Album</string>
-    <string name="action_start_shuffle">Start Rotation</string>
-    <string name="action_pause_shuffle">Pause Rotation</string>
-    <string name="action_shuffle_now">Shuffle Now</string>
+    <string name="studio_tagline">Your photos, as your wallpaper</string>
+    <string name="status_paused">Paused</string>
+    <string name="status_no_album">No photos yet</string>
+    <string name="action_start_shuffle">Start</string>
+    <string name="action_pause_shuffle">Pause</string>
+    <string name="action_shuffle_now">Next photo</string>
     <string name="preview_home_tab">Home</string>
     <string name="preview_lock_tab">Lock</string>
-    <string name="label_active_album">Reference Album</string>
-    <string name="label_interval">Interval</string>
-    <string name="label_target_screen">Applies To</string>
-    <string name="label_total_shifts">Shifts</string>
-    <string name="empty_studio_title">Your Gallery Awaits</string>
+    <string name="label_active_album">Album</string>
+    <string name="label_interval">Changes every</string>
+    <string name="label_target_screen">Screens</string>
+    <string name="label_total_shifts">Changes</string>
+    <string name="empty_studio_title">Add your photos</string>
 
     <!-- Studio / Home Screen (continued) -->
-    <string name="empty_studio_body">Link an auto-syncing local phone folder or browse your Google Photos albums to start shuffling your wallpapers automatically.</string>
+    <string name="empty_studio_body">Choose a folder on your phone (new photos join automatically) or pick specific photos. Your wallpaper starts changing right away.</string>
     <string name="studio_home_untouched">Home Screen Untouched</string>
     <string name="studio_lock_untouched">Lock Screen Untouched</string>
-    <string name="studio_only_home_rotates">Only your Home screen wallpaper rotates.</string>
-    <string name="studio_only_lock_rotates">Only your Lock screen wallpaper rotates.</string>
+    <string name="studio_only_home_rotates">Only your Home screen wallpaper changes.</string>
+    <string name="studio_only_lock_rotates">Only your Lock screen wallpaper changes.</string>
     <string name="studio_protected_caption">Protected — only %1$s updates</string>
     <plurals name="studio_ready_to_shuffle">
-        <item quantity="one">Ready to shuffle \"%1$s\" (%2$d photo)</item>
-        <item quantity="other">Ready to shuffle \"%1$s\" (%2$d photos)</item>
+        <item quantity="one">Using \"%1$s\" (%2$d photo)</item>
+        <item quantity="other">Using \"%1$s\" (%2$d photos)</item>
     </plurals>
-    <string name="studio_preview_placeholder_caption">Preview — Twilight Horizon</string>
-    <string name="action_local_folder">Local Folder</string>
+    <string name="studio_preview_placeholder_caption">Preview — your photos will appear here</string>
+    <string name="action_local_folder">Choose folder</string>
     <string name="summary_no_album_selected">None selected</string>
     <plurals name="summary_album_photos_source">
         <item quantity="one">%1$d photo • %2$s</item>
         <item quantity="other">%1$d photos • %2$s</item>
     </plurals>
     <string name="summary_tap_to_choose">Tap to choose</string>
-    <string name="summary_interval_supporting">Battery-smart timer</string>
+    <string name="summary_interval_supporting">Change it in Settings</string>
     <string name="summary_scale_theme">%1$s • %2$s</string>
-    <string name="summary_shifts_supporting">Wallpapers cycled</string>
+    <string name="summary_shifts_supporting">Wallpapers changed</string>
     <string name="target_short_home">Home Only</string>
     <string name="target_short_lock">Lock Only</string>
     <string name="target_short_both">Home &amp; Lock</string>
-    <string name="target_short_independent">Split Shuffle</string>
+    <string name="target_short_independent">Different photos</string>
     <string name="scale_short_smart_fit">Smart Fit</string>
     <string name="scale_short_fill_crop">Fill Crop</string>
     <string name="scale_short_fit_blur">Fit + Blur</string>
@@ -56,43 +56,27 @@
     <string name="theme_short_original">Original</string>
 
     <!-- Albums & Google Photos Connection -->
-    <string name="albums_title">Reference Albums</string>
+    <string name="albums_title">Albums</string>
     <string name="action_add_photos">Add Photos</string>
-    <string name="action_set_active">Use for Shuffle</string>
-    <string name="label_active_badge">Active</string>
     <string name="action_delete_album">Delete Album</string>
-    <string name="dialog_album_name_title">Name Reference Album</string>
-    <string name="dialog_album_name_hint">e.g. Kyoto Trip, Landscapes, Favorites</string>
-    <string name="action_confirm">Continue</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_rename">Rename</string>
     <string name="picker_waiting_title">Waiting for Google Photos…</string>
     <string name="picker_waiting_body">Select an album or photos in Google Photos, then tap Done to import them into FrameShift.</string>
 
     <!-- Albums Screen -->
-    <string name="albums_header_body">Link an auto-syncing local phone folder so new photos join your shuffle automatically, or pick from Google Photos.</string>
+    <string name="albums_header_body">Choose which photos become your wallpaper.</string>
     <string name="albums_syncing_album">Syncing album…</string>
-    <string name="albums_connected_count">Connected Albums (%1$d)</string>
-    <string name="albums_tap_to_inspect">Tap an album to inspect photos</string>
-    <string name="albums_empty_title">No Reference Albums Yet</string>
-    <string name="albums_empty_body">Link a local folder on your phone for automatic syncing, or pick photos from Google Photos above.</string>
+    <string name="albums_connected_count">Your albums (%1$d)</string>
+    <string name="albums_tap_to_inspect">Tap an album to use it</string>
+    <string name="albums_empty_title">No albums yet</string>
+    <string name="albums_empty_body">Tap Add photos to choose a folder or pick photos.</string>
     <string name="default_album_name_google_photos">Google Photos Album</string>
-    <string name="default_album_name_google_selection">Google Photos Selection</string>
-    <string name="dialog_local_folder_name_body">Give this synced folder a label (or leave blank to use the folder\'s own name). Any new pictures added to this folder will automatically enter the shuffle.</string>
-    <string name="dialog_album_name_body">Label this Google Photos collection so you can switch albums anytime.</string>
-    <string name="dialog_local_folder_name_hint">Optional (defaults to folder name)</string>
+    <string name="default_album_name_google_selection">My photos</string>
     <string name="dialog_delete_album_title">Delete \"%1$s\"?</string>
-    <string name="dialog_delete_album_body">This removes the reference album and its local FrameShift cache. Your original phone files and Google Photos are never deleted.</string>
+    <string name="dialog_delete_album_body">This removes the album and its copies in FrameShift. Your original photos on your phone and in Google Photos are never deleted.</string>
     <string name="action_delete">Delete</string>
-    <string name="source_tab_local_folder">Local Phone Folder</string>
     <string name="source_google_photos">Google Photos</string>
-    <string name="source_local_body_auto_sync">Link any folder on your phone (e.g., Pictures, Wallpapers, DCIM). FrameShift watches the folder and automatically adds new pictures to your shuffle.</string>
-    <string name="source_local_body_manual">Link any folder on your phone to import and sync its photos on demand.</string>
-    <string name="action_link_auto_sync_folder">Link Auto-Sync Local Folder</string>
-    <string name="action_pick_photos_manually">Pick Specific Photos Manually</string>
-    <string name="source_google_body">Browse your Google Photos albums directly using Android\'s built-in Cloud Photo Picker — no extra account configuration required.</string>
-    <string name="action_browse_google_photos">Browse Google Photos Albums</string>
-    <string name="action_cloud_picker_api">Cloud Picker API (OAuth Setup)</string>
     <string name="picker_connecting">Connecting to Google Photos Picker…</string>
     <string name="action_cancel_session">Cancel Session</string>
     <plurals name="picker_downloading_progress">
@@ -105,14 +89,13 @@
     </plurals>
     <string name="action_done">Done</string>
     <string name="action_dismiss">Dismiss</string>
-    <string name="source_badge_auto_sync_folder">Auto-Sync Folder</string>
-    <string name="source_badge_linked_folder">Linked Local Folder</string>
-    <string name="source_badge_google_photos_api">Google Photos API</string>
-    <string name="source_badge_manual_selection">Manual Photo Selection</string>
-    <string name="action_syncing">Syncing…</string>
+    <string name="source_badge_auto_sync_folder">Auto-syncing folder</string>
+    <string name="source_badge_linked_folder">Phone folder</string>
+    <string name="source_badge_google_photos_api">Google Photos</string>
+    <string name="source_badge_manual_selection">Picked photos</string>
     <string name="action_sync_now">Sync Now</string>
-    <string name="action_sync_google">Sync Google</string>
-    <string name="action_auto_sync">Auto-Sync</string>
+    <string name="action_sync_google">Get new photos</string>
+    <string name="action_auto_sync">Link a folder</string>
 
     <!-- Album Detail Screen -->
     <string name="album_detail_fallback_title">Album</string>
@@ -129,10 +112,10 @@
     <string name="action_save">Save</string>
 
     <!-- Schedule / Timer Screen -->
-    <string name="schedule_title">Rotation Timer</string>
-    <string name="schedule_subtitle">Fine-tune how often your wallpaper switches and where each frame appears.</string>
-    <string name="section_frequency">Switch Frequency</string>
-    <string name="section_target">Target Display</string>
+    <string name="schedule_title">Settings</string>
+    <string name="schedule_subtitle">How often your wallpaper changes, and on which screens.</string>
+    <string name="section_frequency">Change every</string>
+    <string name="section_target">Screens</string>
     <string name="unit_seconds">Seconds</string>
     <string name="unit_minutes">Minutes</string>
     <string name="unit_hours">Hours</string>
@@ -141,17 +124,17 @@
     <string name="target_lock">Lock Screen</string>
     <string name="target_both">Home &amp; Lock (Same)</string>
     <string name="target_independent">Home &amp; Lock (Different)</string>
-    <string name="toggle_shuffle_bag">Smart No-Repeat Shuffle</string>
-    <string name="toggle_shuffle_bag_desc">Plays every photo in your album once before reshuffling the deck.</string>
+    <string name="toggle_shuffle_bag">No repeats</string>
+    <string name="toggle_shuffle_bag_desc">Shows every photo in your album once before any repeats.</string>
     <string name="label_scrim_dim">Wallpaper Dimming</string>
     <string name="label_scrim_dim_desc">Subtly darken photos so home screen icons and clock stay crisp.</string>
-    <string name="engine_battery_saver_note">Intervals of 15 minutes or longer run on Android WorkManager with no background service, so hourly, daily or weekly changes use almost no battery.</string>
+    <string name="engine_battery_saver_note">At 15 minutes or longer, Android changes your wallpaper in the background without keeping the app running, so hourly, daily or weekly changes use almost no battery.</string>
 
     <!-- Notification -->
-    <string name="notif_channel_name">Wallpaper Rotation Timer</string>
-    <string name="notif_channel_desc">Shows live status and quick skip controls during fast wallpaper rotation.</string>
+    <string name="notif_channel_name">Wallpaper changes</string>
+    <string name="notif_channel_desc">Shows while your wallpaper changes more often than every 15 minutes, with a button for the next photo.</string>
     <string name="notif_title">FrameShift Active</string>
-    <string name="notif_action_next">Shuffle Now</string>
+    <string name="notif_action_next">Next photo</string>
     <string name="notif_action_stop">Pause</string>
     <string name="notif_status_active">Active wallpaper shuffle</string>
     <string name="notif_status_shuffling_next">Shuffling next wallpaper…</string>
@@ -174,11 +157,11 @@
     <string name="interval_preset_week">1w</string>
     <string name="cd_interval_preset">Change every %1$s</string>
     <string name="engine_live_timer_note">Screen-aware live timer: pauses completely while screen is off so battery stays protected.</string>
-    <string name="target_lock_desc">Updates ONLY the lock screen; your home wallpaper stays untouched.</string>
-    <string name="target_home_desc">Updates ONLY the home screen; your lock screen stays untouched.</string>
-    <string name="target_both_desc">Apply the same shuffled photo to both Home and Lock screens.</string>
-    <string name="target_independent_desc">Pick two different shuffled photos — one for Home, one for Lock.</string>
-    <string name="section_framing">Image Framing &amp; Scaling</string>
+    <string name="target_lock_desc">Changes only the lock screen. Your home screen stays as it is.</string>
+    <string name="target_home_desc">Changes only the home screen. Your lock screen stays as it is.</string>
+    <string name="target_both_desc">The same photo on both screens.</string>
+    <string name="target_independent_desc">A different photo on each screen.</string>
+    <string name="section_framing">Photo fit</string>
     <string name="scale_smart_fit">Smart Fit (Recommended)</string>
     <string name="scale_smart_fit_desc">Auto-detects each photo\'s aspect ratio: frames wide shots over a soft ambient blur so nothing zooms in, and fills the screen with portrait shots, keeping faces in frame.</string>
     <string name="scale_fit_blur">Fit Entire Photo (Blur Backdrop)</string>
@@ -187,14 +170,14 @@
     <string name="scale_fit_solid_desc">Shows 100% of each photo centered on a clean system-themed solid canvas.</string>
     <string name="scale_fill_crop">Fill Screen (Smart Crop)</string>
     <string name="scale_fill_crop_desc">Edge-to-edge fill that keeps faces in frame, using on-device face detection.</string>
-    <string name="section_theme">System Theme Styling</string>
+    <string name="section_theme">Colors</string>
     <string name="theme_adapt_system">Adapt to System Dark / Light</string>
     <string name="theme_adapt_system_desc">Automatically tones down harsh highlights in Dark Mode and brightens shadows in Light Mode.</string>
-    <string name="theme_accent_harmony">System Dynamic Accent Harmony</string>
+    <string name="theme_accent_harmony">Match Material You colors</string>
     <string name="theme_accent_harmony_desc">Adapts to Dark/Light AND subtly harmonizes photos and app colors with your phone\'s Material You theme.</string>
     <string name="theme_original">Original Photo Colors</string>
     <string name="theme_original_desc">Keep original colors untouched regardless of system theme.</string>
-    <string name="section_battery_playback">Battery, Auto-Sync &amp; Playback</string>
+    <string name="section_battery_playback">Battery &amp; extras</string>
     <string name="toggle_pause_screen_off">Pause When Screen Is Off</string>
     <string name="toggle_pause_screen_off_desc">Zero wakeups or decoding in your pocket. Resumes cleanly when your screen turns on.</string>
     <string name="toggle_respect_battery_saver">Respect Battery Saver</string>
@@ -256,8 +239,8 @@
     <string name="snackbar_google_up_to_date">Google Photos album is already up to date.</string>
     <string name="snackbar_google_import_failed">Google Photos import failed.</string>
     <plurals name="snackbar_photos_added">
-        <item quantity="one">Added %1$d photo to your reference album.</item>
-        <item quantity="other">Added %1$d photos to your reference album.</item>
+        <item quantity="one">Added %1$d photo.</item>
+        <item quantity="other">Added %1$d photos.</item>
     </plurals>
     <string name="snackbar_import_failed">Failed to import photos: %1$s</string>
     <plurals name="snackbar_folder_linked_count">
@@ -279,10 +262,10 @@
         <item quantity="other">" (-%1$d removed)"</item>
     </plurals>
     <string name="snackbar_sync_failed">Sync failed.</string>
-    <string name="snackbar_active_album_updated">Reference album updated.</string>
+    <string name="snackbar_active_album_updated">Now using this album.</string>
     <string name="snackbar_album_removed">Album removed.</string>
     <string name="snackbar_photo_removed">Removed photo from album.</string>
-    <string name="snackbar_rotation_paused">Wallpaper rotation paused.</string>
+    <string name="snackbar_rotation_paused">Wallpaper changes paused.</string>
     <string name="snackbar_need_album_with_photos">Import or link an album with photos first.</string>
     <string name="snackbar_shuffling_every">Shuffling every %1$s.</string>
     <string name="snackbar_add_photos_to_shuffle">Add photos to an album to shuffle.</string>
@@ -300,9 +283,9 @@
     </plurals>
 
     <!-- Wallpaper rotation results -->
-    <string name="rotation_select_album_first">Select an album before shuffling wallpapers.</string>
-    <string name="rotation_select_active_album_first">Please select an active album first.</string>
-    <string name="rotation_album_has_no_photos">Active album has no cached photos yet.</string>
+    <string name="rotation_select_album_first">Choose an album first.</string>
+    <string name="rotation_select_active_album_first">Choose an album first.</string>
+    <string name="rotation_album_has_no_photos">This album has no photos yet.</string>
     <string name="rotation_failed_home">Failed to update home wallpaper.</string>
     <string name="rotation_failed_lock">Failed to update lock screen.</string>
     <string name="rotation_failed_wallpaper">Failed to update wallpaper.</string>
@@ -313,7 +296,7 @@
     <string name="rotation_updated_both">Updated Home &amp; Lock screen</string>
     <string name="rotation_updated_lock_home_failed">Updated Lock screen; Home screen update failed</string>
     <string name="rotation_updated_home_lock_failed">Updated Home screen; Lock screen update failed</string>
-    <string name="rotation_updated_both_distinct">Updated Home &amp; Lock with distinct photos</string>
+    <string name="rotation_updated_both_distinct">Updated Home &amp; Lock with different photos</string>
     <string name="rotation_applied_home">Applied to Home screen</string>
     <string name="rotation_applied_lock">Applied to Lock screen</string>
     <string name="rotation_applied_both">Applied to Home &amp; Lock screen</string>
@@ -373,4 +356,17 @@
     <string name="error_app_not_initialized">FrameShift is not initialized.</string>
     <string name="error_import_failed">Import failed.</string>
     <string name="error_folder_access_not_kept">Could not keep access to that folder. Please choose it again.</string>
+    <!-- Add photos sheet & album menu -->
+    <string name="action_add_photos_cta">Add photos</string>
+    <string name="add_sheet_title">Add photos</string>
+    <string name="add_option_folder">Choose a folder</string>
+    <string name="add_option_folder_desc">Photos you add to this folder later join automatically. Best for a Wallpapers or Camera folder.</string>
+    <string name="add_option_pick">Pick photos</string>
+    <string name="add_option_pick_desc">Choose specific photos from your phone or Google Photos.</string>
+    <string name="add_option_google_api">Google Photos albums (advanced)</string>
+    <string name="add_option_google_api_desc">Import whole albums with the Google Photos Picker. Needs a one-time Google Cloud setup.</string>
+    <string name="cd_album_options">Options for %1$s</string>
+    <string name="action_view_photos">View photos</string>
+    <string name="cd_in_use">In use</string>
+    <string name="snackbar_first_rotation_started">Your wallpaper now changes every %1$s. You can change this in Settings.</string>
 </resources>

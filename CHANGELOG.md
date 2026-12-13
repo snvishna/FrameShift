@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - **Longer intervals.** Change wallpaper every few hours, daily or weekly: a new *Days* unit (up to 7 days) and one-tap picks from 30 seconds to 1 week (30s, 5m, 15m, 1h, 4h, 12h, 1d, 1w) that work whichever unit is selected. Intervals of 15 minutes or more already run on WorkManager with no background service.
-- **On This Day.** On a photo's anniversary, the rotation shows photos taken on that date in earlier years, using each photo's EXIF date (or the date in its file name). The shuffle deck is untouched, so normal rotation resumes the next day. Toggle it under *Schedule → Battery, Auto-Sync & Playback*; on by default.
+- **On This Day.** On a photo's anniversary, the rotation shows photos taken on that date in earlier years, using each photo's EXIF date (or the date in its file name). The shuffle deck is untouched, so normal rotation resumes the next day. Toggle it under *Settings → Battery & extras*; on by default.
 - **Face-aware cropping.** When a photo is cropped to fill the screen (*Smart Fit* portraits and *Fill Crop*), on-device face detection (ML Kit via Google Play services) keeps faces, with hair and chin, in frame instead of using a fixed focus point. Photos never leave the phone; without Play services it falls back to the previous framing.
 
 ### Fixed
@@ -23,6 +23,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - *Home & Lock (Different)* no longer records a photo as shown on a screen where applying it failed.
 
 ### Changed
+- **Simpler first run.** The Home tab now leads with *Add your photos* (choose a folder or pick photos), and the wallpaper starts changing as soon as the first photos arrive, instead of needing a separate trip to Albums and a *Start* tap. Play/shuffle controls stay hidden until there is something to show.
+- **Plain-language labels.** Tabs are now *Home · Albums · Settings*; jargon such as "Reference Album", "Shuffle Bag", "Rotation" and "WorkManager" is replaced with everyday words (*No repeats*, *Next photo*, *Change every*).
+- **Redesigned Albums screen.** One *Add photos* button opens a sheet with the three ways to add photos; tapping an album card makes it the one in use (shown with a check), and less common actions (view, get new photos, link a folder, delete) live in a ⋮ menu. The naming dialog before importing is gone.
+- *Home & Lock (Same)* is now the first screen option in Settings.
 - **Imports keep running in the background.** Google Photos Picker sessions (polling while you pick in the browser, then downloading), linking a local folder and importing a photo-picker selection now run in WorkManager as foreground work with a progress notification, so leaving the app or the system killing it no longer loses the import. Re-linking an already linked folder now syncs its existing album instead of creating a duplicate.
 - **Release APK is 85% smaller** (16.4 MB → 2.5 MB): R8 code and resource shrinking enabled, reflective Moshi adapter (and `kotlin-reflect`) removed in favor of the generated adapters, images converted to WebP.
 - Application ID is now `io.github.snvishna.frameshift` (debug builds add `.debug` and can be installed alongside releases).

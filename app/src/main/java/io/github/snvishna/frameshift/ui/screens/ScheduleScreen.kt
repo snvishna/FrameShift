@@ -320,22 +320,6 @@ fun ScheduleScreen(
                 )
 
                 SelectableOptionCard(
-                    title = stringResource(R.string.target_lock),
-                    subtitle = stringResource(R.string.target_lock_desc),
-                    icon = Icons.Filled.Lock,
-                    selected = settings.wallpaperTarget == WallpaperTarget.LOCK,
-                    onClick = { onUpdateTarget(WallpaperTarget.LOCK) },
-                    modifier = Modifier.testTag("target_lock")
-                )
-                SelectableOptionCard(
-                    title = stringResource(R.string.target_home),
-                    subtitle = stringResource(R.string.target_home_desc),
-                    icon = Icons.Filled.Home,
-                    selected = settings.wallpaperTarget == WallpaperTarget.HOME,
-                    onClick = { onUpdateTarget(WallpaperTarget.HOME) },
-                    modifier = Modifier.testTag("target_home")
-                )
-                SelectableOptionCard(
                     title = stringResource(R.string.target_both),
                     subtitle = stringResource(R.string.target_both_desc),
                     icon = Icons.Filled.Smartphone,
@@ -350,6 +334,22 @@ fun ScheduleScreen(
                     selected = settings.wallpaperTarget == WallpaperTarget.INDEPENDENT_BOTH,
                     onClick = { onUpdateTarget(WallpaperTarget.INDEPENDENT_BOTH) },
                     modifier = Modifier.testTag("target_independent")
+                )
+                SelectableOptionCard(
+                    title = stringResource(R.string.target_home),
+                    subtitle = stringResource(R.string.target_home_desc),
+                    icon = Icons.Filled.Home,
+                    selected = settings.wallpaperTarget == WallpaperTarget.HOME,
+                    onClick = { onUpdateTarget(WallpaperTarget.HOME) },
+                    modifier = Modifier.testTag("target_home")
+                )
+                SelectableOptionCard(
+                    title = stringResource(R.string.target_lock),
+                    subtitle = stringResource(R.string.target_lock_desc),
+                    icon = Icons.Filled.Lock,
+                    selected = settings.wallpaperTarget == WallpaperTarget.LOCK,
+                    onClick = { onUpdateTarget(WallpaperTarget.LOCK) },
+                    modifier = Modifier.testTag("target_lock")
                 )
             }
 

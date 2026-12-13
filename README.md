@@ -10,10 +10,10 @@
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-<img src="docs/screenshots/studio.webp" width="23%" alt="Studio: live wallpaper preview and rotation controls" />
-<img src="docs/screenshots/albums.webp" width="23%" alt="Albums: auto-syncing folders and Google Photos" />
-<img src="docs/screenshots/schedule.webp" width="23%" alt="Timer: interval and target screen" />
-<img src="docs/screenshots/empty-state.webp" width="23%" alt="First run" />
+<img src="docs/screenshots/studio.webp" width="23%" alt="Home: live wallpaper preview with Pause and Next photo" />
+<img src="docs/screenshots/albums.webp" width="23%" alt="Albums: tap an album to use it, one Add photos button" />
+<img src="docs/screenshots/schedule.webp" width="23%" alt="Settings: how often and which screens" />
+<img src="docs/screenshots/empty-state.webp" width="23%" alt="First run: Add your photos" />
 
 [**Download**](https://github.com/snvishna/FrameShift/releases/latest) · [Install guide](docs/INSTALL.md) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
 
@@ -21,6 +21,7 @@
 
 ## Features
 
+- **Two taps to start.** Choose a folder or pick photos, and your wallpaper starts changing right away. Change how often later in Settings.
 - **Auto-syncing folders.** Link any folder on your phone; photos you add later join the rotation automatically. Uses the Storage Access Framework, so FrameShift never asks for broad storage permission.
 - **Google Photos.** Pick photos and albums with Android's built-in photo picker (no setup), or the Google Photos Picker API.
 - **Home, lock, or both.** Rotate one screen and leave the other untouched, or rotate both with the same or different photos.
@@ -38,7 +39,7 @@ Download `FrameShift-vX.Y.Z.apk` from the [latest release](https://github.com/sn
 ## How it works
 
 ```text
- Compose UI (Studio · Albums · Timer)
+ Compose UI (Home · Albums · Settings)
           │ StateFlow / events
    FrameShiftViewModel
           │

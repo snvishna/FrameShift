@@ -32,7 +32,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.FolderCopy
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
@@ -157,6 +156,17 @@ fun StudioScreen(
                 remainingSeconds = remainingSeconds
             )
 
+            val canRotate = activeAlbum != null && activeAlbum.photoCount > 0
+
+            // First run: adding photos is the only useful action, so it comes first and the
+            // rotation controls stay hidden until there is something to rotate.
+            if (uiState.albums.isEmpty()) {
+                EmptyGalleryWelcomeCard(
+                    onPickPhotos = onQuickConnectGoogle,
+                    onLinkLocalFolder = onQuickLinkLocalFolder
+                )
+            }
+
             LivePhoneStageCard(
                 homePhoto = uiState.currentHomePhoto,
                 lockPhoto = uiState.currentLockPhoto,
@@ -169,16 +179,12 @@ fun StudioScreen(
                 isRotatingNow = uiState.isRotatingNow,
                 previewLockScreen = previewLockScreen,
                 onSelectPreviewMode = { previewLockScreen = it },
+                showControls = canRotate,
                 onToggleRotation = onToggleRotation,
                 onShuffleNow = onShuffleNow
             )
 
-            if (uiState.albums.isEmpty()) {
-                EmptyGalleryWelcomeCard(
-                    onConnectGoogle = onQuickConnectGoogle,
-                    onLinkLocalFolder = onQuickLinkLocalFolder
-                )
-            } else {
+            if (uiState.albums.isNotEmpty()) {
                 QuickSummaryGrid(
                     activeAlbum = activeAlbum,
                     intervalLabel = intervalText(settings.intervalValue, settings.intervalUnit).asString(),
@@ -303,6 +309,7 @@ private fun LivePhoneStageCard(
     isRotatingNow: Boolean,
     previewLockScreen: Boolean,
     onSelectPreviewMode: (Boolean) -> Unit,
+    showControls: Boolean,
     onToggleRotation: () -> Unit,
     onShuffleNow: () -> Unit
 ) {
@@ -538,7 +545,7 @@ private fun LivePhoneStageCard(
                 overflow = TextOverflow.Ellipsis
             )
 
-            Row(
+            if (showControls) Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -737,7 +744,7 @@ private fun HomeScreenOverlay(modifier: Modifier = Modifier) {
 
 @Composable
 private fun EmptyGalleryWelcomeCard(
-    onConnectGoogle: () -> Unit,
+    onPickPhotos: () -> Unit,
     onLinkLocalFolder: () -> Unit
 ) {
     Card(
@@ -807,7 +814,7 @@ private fun EmptyGalleryWelcomeCard(
                     }
 
                     OutlinedButton(
-                        onClick = onConnectGoogle,
+                        onClick = onPickPhotos,
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
@@ -816,12 +823,12 @@ private fun EmptyGalleryWelcomeCard(
                         contentPadding = PaddingValues(horizontal = 12.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.CloudQueue,
+                            imageVector = Icons.Filled.PhotoLibrary,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.source_google_photos), maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.add_option_pick), maxLines = 1, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }

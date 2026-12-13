@@ -121,6 +121,7 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
     val navController = rememberNavController()
 
     val defaultGoogleAlbumName = stringResource(R.string.default_album_name_google_photos)
+    val defaultSelectionAlbumName = stringResource(R.string.default_album_name_google_selection)
     var pendingSystemPickerAlbumName by rememberSaveable { mutableStateOf(defaultGoogleAlbumName) }
     var pendingSystemPickerAlbumId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pendingLocalFolderName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -315,7 +316,7 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                                 onShuffleNow = { viewModel.shuffleNow() },
                                 onNavigateToAlbums = { navigateTopLevel(FrameShiftRoutes.ALBUMS) },
                                 onNavigateToSchedule = { navigateTopLevel(FrameShiftRoutes.SCHEDULE) },
-                                onQuickConnectGoogle = { navigateTopLevel(FrameShiftRoutes.ALBUMS) },
+                                onQuickConnectGoogle = { launchSystemPhotoPicker(defaultSelectionAlbumName, null) },
                                 onQuickLinkLocalFolder = { launchLocalFolderSync(null, null) }
                             )
                         }
