@@ -109,6 +109,12 @@ android {
     baseline = file("lint-baseline.xml")
   }
 
+  sourceSets {
+    // Exported Room schemas, so MigrationTestHelper can verify each migration. Robolectric unit
+    // tests read the debug variant's assets, so they are packaged into debug builds only (a few KB).
+    getByName("debug").assets.directories.add("$projectDir/schemas")
+  }
+
   dependenciesInfo {
     // Dependency metadata is encrypted for Google Play only; F-Droid and direct installs reject it.
     includeInApk = false
@@ -133,6 +139,7 @@ dependencies {
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.datastore.preferences)
+  implementation(libs.androidx.exifinterface)
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -155,6 +162,7 @@ dependencies {
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)
+  testImplementation(libs.androidx.room.testing)
   testImplementation(libs.androidx.work.testing)
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)

@@ -117,6 +117,7 @@ class ReadmeScreenshots {
             onUpdateSystemThemeMode = {}, onToggleShuffle = {}, onUpdateDimAmount = {},
             onTogglePauseWhenScreenOff = {}, onToggleRespectBatterySaver = {},
             onToggleAutoSyncLocalFolders = {},
+            onToggleOnThisDay = {},
         )
     }
 
