@@ -1,0 +1,102 @@
+# FrameShift Architecture
+
+This document describes the internal system design, threading model, data persistence, wallpaper rendering pipeline, and power management architecture of **FrameShift**.
+
+---
+
+## 1. Module & Package Structure
+
+```text
+app/src/main/java/com/example/
+├── FrameShiftApplication.kt         # Application entry point & AppContainer DI graph
+├── MainActivity.kt                  # Single-activity edge-to-edge Compose host
+├── data/
+│   ├── local/
+│   │   ├── AlbumEntity.kt           # Room entities: AlbumEntity, PhotoEntity, AlbumWithCount
+│   │   ├── AlbumDao.kt              # Parameterized SQL queries & reactive Flow projections
+│   │   └── AppDatabase.kt           # Singleton Room database (frameshift_gallery.db)
+│   ├── photos/
+│   │   ├── GooglePhotosPickerApi.kt # Retrofit + Moshi API & strict HTTPS host allowlists
+│   │   └── GooglePhotosAuthManager.kt # Play Services Identity AuthorizationClient wrapper
+│   ├── preferences/
+│   │   └── SettingsRepository.kt    # Jetpack DataStore Preferences for rotation state & config
+│   └── repository/
+│       └── AlbumRepository.kt       # Unified SAF folder sync, Cloud Picker & API ingestion
+├── wallpaper/
+│   ├── WallpaperApplier.kt          # ImageDecoder, Smart Fit, blur engine, theme toning & setStream
+│   ├── WallpaperRotator.kt          # Fisher-Yates bag shuffle & strict target isolation
+│   ├── WallpaperRotationService.kt  # Screen-aware & battery-aware <15m foreground service
+│   ├── WallpaperRotationWorker.kt   # WorkManager periodic worker for >=15m schedules
+│   ├── LocalFolderSyncWorker.kt     # WorkManager periodic worker for linked folder auto-sync
+│   └── RotationScheduler.kt         # Unified orchestrator switching FGS vs WorkManager
+└── ui/
+    ├── FrameShiftViewModel.kt       # Unidirectional StateFlow + SharedFlow events
+    ├── FrameShiftApp.kt             # Adaptive NavigationBar/Rail shell & ActivityResult launchers
+    ├── screens/
+    │   ├── StudioScreen.kt          # Interactive Home/Lock preview, countdown & quick controls
+    │   ├── AlbumsScreen.kt          # Local Auto-Sync & Google Photos album management
+    │   ├── AlbumDetailScreen.kt     # Cached photo grid with quick-apply & management
+    │   └── ScheduleScreen.kt        # Frequency, target, framing, theme & battery settings
+    └── theme/
+        ├── Color.kt                 # Editorial Darkroom & Alabaster Gallery palettes
+        ├── Type.kt                  # Bundled Playfair Display, Plus Jakarta Sans & JetBrains Mono
+        └── Theme.kt                 # Material 3 theme with optional Android 12+ dynamic color
+```
+
+---
+
+## 2. Dependency Injection & Concurrency
+
+- **Constructor Injection (`AppContainer`):** Instantiated once in `FrameShiftApplication.onCreate()`. Every repository, engine component, and ViewModel receives explicit dependencies via constructor parameters, keeping unit and Robolectric tests fast and deterministic without reflection overhead.
+- **Coroutines & Flows:**
+  - All database reads expose reactive `Flow<T>` streams combined inside `FrameShiftViewModel` via `stateIn(SharingStarted.WhileSubscribed(5_000))`.
+  - All disk I/O, `DocumentsContract` queries, network calls, bitmap decoding, blur passes, and `WallpaperManager.setStream()` calls execute strictly on `Dispatchers.IO`.
+
+---
+
+## 3. Storage & Sync Architecture
+
+### 3.1 Local Phone Folder Auto-Sync (Zero Broad Permissions)
+FrameShift never declares `READ_EXTERNAL_STORAGE` or `READ_MEDIA_IMAGES`. Instead, it uses Android's **Storage Access Framework (`ActivityResultContracts.OpenDocumentTree`)**:
+1. Persists read access via `contentResolver.takePersistableUriPermission(treeUri, FLAG_GRANT_READ_URI_PERMISSION)`.
+2. Scans root and immediate non-hidden subfolders via `DocumentsContract.buildChildDocumentsUriUsingTree`.
+3. Incrementally diffs discovered `documentId`s against `PhotoEntity.remoteMediaId`:
+   - Newly added images are copied into app-private storage (`filesDir/albums/album_<id>/`) with canonical path confinement checks.
+   - Images removed from the source folder are pruned from both Room and the private cache.
+4. **4-Layer Automatic Sync Triggers:**
+   - **Real-time:** `ContentObserver` attached to the active folder's children URI inside `WallpaperRotationService` (debounced by 2.5s to coalesce bursts).
+   - **Foreground resume:** Silent `syncAllLocalFoldersSilently()` on `Lifecycle.Event.ON_RESUME`.
+   - **Periodic background:** `LocalFolderSyncWorker` scheduled every 30 minutes with `RequiresBatteryNotLow(true)`.
+   - **Rotation fallback:** Throttled check inside `WallpaperRotator.rotateOnce()` (at most once every 10 minutes).
+
+### 3.2 Google Photos Integration
+- **Android Cloud Photo Picker (`PickMultipleVisualMedia`):** Zero-permission system UI that natively surfaces Google Photos albums via Android's Cloud Media Provider.
+- **Google Photos Picker API (`photospicker.googleapis.com/v1`):** Requests `photospicker.mediaitems.readonly` via Play Services `AuthorizationClient`, creates a picker session, opens the validated `pickerUri` in Chrome Custom Tabs, polls `mediaItemsSet`, downloads photos before the 60-minute `baseUrl` expiry, and deletes the session.
+
+---
+
+## 4. Wallpaper Composition & Target Isolation Pipeline
+
+`WallpaperApplier` processes every wallpaper on `Dispatchers.IO`:
+
+1. **Memory-Safe Decoding:** Uses `ImageDecoder` (API 28+) with EXIF orientation support and target size clamping (`1.25x` display max dimension), falling back to two-pass `BitmapFactory` (`inSampleSize`) on API 24–27.
+2. **Smart Fit Classifier:**
+   - Computes `srcRatio = srcW / srcH` vs `targetRatio = screenW / screenH`.
+   - If `SMART_FIT` and `srcRatio > targetRatio * 1.28f` (landscape on portrait screen) or `< 0.65f`: draws a downscaled 2-pass box-blurred ambient backdrop (48px wide, fast O(1) memory) tinted to the active system theme, then draws the complete uncropped sharp image centered with subtle drop shadow.
+   - Otherwise fills edge-to-edge using an upper-third vertical focus (`36%` from top) so faces and subjects stay naturally framed.
+3. **System Theme Toning:**
+   - Inspects `Configuration.UI_MODE_NIGHT_MASK`.
+   - Applies a `ColorMatrix` darkroom curve in Dark Mode (`0.84` peak luminance, `0.92` saturation) or luminous clarity curve in Light Mode (`1.04` scale, `+8` shadow lift).
+   - In `SYSTEM_ACCENT_HARMONY` mode, reads Android 12+ `system_accent1` / `system_neutral1` resources for subtle tonal cohesion.
+4. **Target Isolation:**
+   - Compresses the composed frame to JPEG (quality 92) and calls `WallpaperManager.setStream(stream, Rect(0, 0, targetWidth, targetHeight), false, flags)` with strictly `FLAG_LOCK` or `FLAG_SYSTEM`, preventing unintended cross-screen mirroring and parallax over-zoom.
+
+---
+
+## 5. Power & Battery Architecture
+
+| Interval | Execution Engine | Power Safeguards |
+|---|---|---|
+| `5s – 14m 59s` | `WallpaperRotationService` (`specialUse` FGS) | Suspends timer completely on `ACTION_SCREEN_OFF`; resumes on `ACTION_SCREEN_ON`/`ACTION_USER_PRESENT` with single catch-up shift; pauses during `isPowerSaveMode` or non-charging battery ≤ 15%; throttles inline folder scans to ≥10 min. |
+| `≥ 15m` | `WorkManager` (`WallpaperRotationWorker`) | No persistent service or notification; `RequiresBatteryNotLow` constraint; checks `isPowerSaveMode` before decoding. |
+| Local Folder Auto-Sync | `LocalFolderSyncWorker` (30m) + `ContentObserver` | Only runs background WorkManager sync when battery is not low; `ContentObserver` debounces file bursts. |

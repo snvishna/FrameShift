@@ -30,9 +30,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-class WallpaperApplier(private val context: Context) {
+open class WallpaperApplier(private val context: Context) {
 
-    suspend fun applyPhotoFile(
+    open suspend fun applyPhotoFile(
         filePath: String,
         flags: Int,
         scaleMode: WallpaperScaleMode,
@@ -105,32 +105,35 @@ class WallpaperApplier(private val context: Context) {
     }
 
     private fun decodeScaledBitmap(file: File, reqWidth: Int, reqHeight: Int): Bitmap? {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val source = ImageDecoder.createSource(file)
-            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val srcW = info.size.width.coerceAtLeast(1)
-                val srcH = info.size.height.coerceAtLeast(1)
-                val maxDim = max(reqWidth, reqHeight).toFloat()
-                val srcMax = max(srcW, srcH).toFloat()
-                if (srcMax > maxDim * 1.25f) {
-                    val scale = (maxDim * 1.25f) / srcMax
-                    decoder.setTargetSize(
-                        (srcW * scale).roundToInt().coerceAtLeast(1),
-                        (srcH * scale).roundToInt().coerceAtLeast(1)
-                    )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val decoded = runCatching {
+                val source = ImageDecoder.createSource(file)
+                ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    val srcW = info.size.width.coerceAtLeast(1)
+                    val srcH = info.size.height.coerceAtLeast(1)
+                    val maxDim = max(reqWidth, reqHeight).toFloat()
+                    val srcMax = max(srcW, srcH).toFloat()
+                    if (srcMax > maxDim * 1.25f) {
+                        val scale = (maxDim * 1.25f) / srcMax
+                        decoder.setTargetSize(
+                            (srcW * scale).roundToInt().coerceAtLeast(1),
+                            (srcH * scale).roundToInt().coerceAtLeast(1)
+                        )
+                    }
                 }
-            }
-        } else {
-            val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(file.absolutePath, boundsOpts)
-            val sampleSize = calculateInSampleSize(boundsOpts.outWidth, boundsOpts.outHeight, reqWidth, reqHeight)
-            val decodeOpts = BitmapFactory.Options().apply {
-                inSampleSize = sampleSize
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            }
-            BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
+            }.getOrNull()
+            if (decoded != null) return decoded
         }
+
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, boundsOpts)
+        val sampleSize = calculateInSampleSize(boundsOpts.outWidth, boundsOpts.outHeight, reqWidth, reqHeight)
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
     }
 
     private fun calculateInSampleSize(srcW: Int, srcH: Int, reqW: Int, reqH: Int): Int {
