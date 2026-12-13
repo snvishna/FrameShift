@@ -1,0 +1,85 @@
+<resources>
+    <string name="app_name">FrameShift</string>
+
+    <!-- Navigation -->
+    <string name="nav_studio">Studio</string>
+    <string name="nav_albums">Albums</string>
+    <string name="nav_schedule">Timer</string>
+
+    <!-- Studio / Home Screen -->
+    <string name="studio_tagline">Google Photos Wallpaper Rotator</string>
+    <string name="status_active">Shuffling Live</string>
+    <string name="status_paused">Rotation Paused</string>
+    <string name="status_no_album">Select an Album</string>
+    <string name="action_start_shuffle">Start Rotation</string>
+    <string name="action_pause_shuffle">Pause Rotation</string>
+    <string name="action_shuffle_now">Shuffle Now</string>
+    <string name="preview_home_tab">Home</string>
+    <string name="preview_lock_tab">Lock</string>
+    <string name="label_next_shift">Next shift</string>
+    <string name="label_active_album">Reference Album</string>
+    <string name="label_interval">Interval</string>
+    <string name="label_target_screen">Applies To</string>
+    <string name="label_total_shifts">Shifts</string>
+    <string name="empty_studio_title">Your Gallery Awaits</string>
+    <string name="empty_studio_body">Connect a Google Photos album or pick photos from your Google Photos library to start automatic wallpaper shuffling.</string>
+
+    <!-- Albums & Google Photos Connection -->
+    <string name="albums_title">Reference Albums</string>
+    <string name="albums_subtitle">Import an album from Google Photos and choose which collection drives your wallpaper shuffle.</string>
+    <string name="connect_google_photos_api">Google Photos Cloud Picker</string>
+    <string name="connect_google_photos_api_desc">Sign in with Google to open the official Google Photos Picker API session and import an album.</string>
+    <string name="connect_system_picker">Pick from Google Photos</string>
+    <string name="connect_system_picker_desc">Use Android\'s built-in Cloud Photo Picker to browse Google Photos albums directly with zero extra setup.</string>
+    <string name="action_create_album">Import Album</string>
+    <string name="action_add_photos">Add Photos</string>
+    <string name="action_set_active">Use for Shuffle</string>
+    <string name="label_active_badge">Active</string>
+    <string name="action_delete_album">Delete Album</string>
+    <string name="dialog_album_name_title">Name Reference Album</string>
+    <string name="dialog_album_name_hint">e.g. Kyoto Trip, Landscapes, Favorites</string>
+    <string name="action_confirm">Continue</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_rename">Rename</string>
+    <string name="picker_waiting_title">Waiting for Google Photos…</string>
+    <string name="picker_waiting_body">Select an album or photos in Google Photos, then tap Done to import them into FrameShift.</string>
+    <string name="picker_downloading_title">Caching Album Locally…</string>
+    <string name="source_google_photos_api">Google Photos API</string>
+    <string name="source_cloud_picker">Google Photos Picker</string>
+
+    <!-- Schedule / Timer Screen -->
+    <string name="schedule_title">Rotation Timer</string>
+    <string name="schedule_subtitle">Fine-tune how often your wallpaper switches and where each frame appears.</string>
+    <string name="section_frequency">Switch Frequency</string>
+    <string name="section_target">Target Display</string>
+    <string name="section_playback">Shuffle &amp; Look</string>
+    <string name="unit_seconds">Seconds</string>
+    <string name="unit_minutes">Minutes</string>
+    <string name="unit_hours">Hours</string>
+    <string name="target_home">Home Screen</string>
+    <string name="target_lock">Lock Screen</string>
+    <string name="target_both">Home &amp; Lock (Same)</string>
+    <string name="target_independent">Home &amp; Lock (Different)</string>
+    <string name="toggle_shuffle_bag">Smart No-Repeat Shuffle</string>
+    <string name="toggle_shuffle_bag_desc">Plays every photo in your album once before reshuffling the deck.</string>
+    <string name="label_scrim_dim">Wallpaper Dimming</string>
+    <string name="label_scrim_dim_desc">Subtly darken photos so home screen icons and clock stay crisp.</string>
+    <string name="engine_high_freq_note">Intervals under 15 minutes run via a lightweight live timer service with a quick-skip notification.</string>
+    <string name="engine_battery_saver_note">Intervals of 15 minutes or longer use Android WorkManager for maximum battery efficiency.</string>
+
+    <!-- Notification -->
+    <string name="notif_channel_name">Wallpaper Rotation Timer</string>
+    <string name="notif_channel_desc">Shows live status and quick skip controls during fast wallpaper rotation.</string>
+    <string name="notif_title">FrameShift Active</string>
+    <string name="notif_action_next">Shuffle Now</string>
+    <string name="notif_action_stop">Pause</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_phone_preview">Live phone wallpaper preview</string>
+    <string name="cd_empty_gallery">Darkroom photo gallery illustration</string>
+    <string name="cd_album_cover">Album cover thumbnail</string>
+    <string name="cd_photo_thumbnail">Album photo thumbnail</string>
+    <string name="cd_remove_photo">Remove photo from album</string>
+    <string name="cd_apply_photo">Apply this photo as wallpaper now</string>
+    <string name="cd_back">Navigate back</string>
+</resources>
