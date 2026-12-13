@@ -15,8 +15,10 @@ FrameShift connects to your **local phone folders** (with automatic background &
 
 You do not need Android Studio or any technical tools to use FrameShift—just download and install the `.apk` file right on your phone:
 
-1. **Open the Releases page** on your Android phone by tapping **[Releases](../../releases/latest)** (on desktop or mobile, look for **Releases** in the repository sidebar/menu).
-2. **Download the app file:** Scroll down to **Assets** and tap the file ending in **`.apk`** (for example, `FrameShift-v2.0.0.apk` or `FrameShift-v2.0.0-release.apk`).
+1. **Open the Releases page** on your Android phone:
+   - On GitHub mobile or desktop, open this repository and tap **Releases** (found on the right-hand sidebar on desktop, or under the repository menu / scrolling past the file list on mobile).
+   - Tap the latest version (for example, **FrameShift v2.0**).
+2. **Download the app file:** Scroll down to **Assets** and tap the file ending in **`.apk`** (for example, `FrameShift-v2.0.apk` or `FrameShift-v2.0-release.apk`).
 3. **Open the downloaded file:** Once the download finishes, tap the download notification at the top of your screen (or open your phone's **Files** app → **Downloads** folder and tap the `.apk` file).
 4. **Allow installation if prompted:**
    - Android blocks installs from browsers by default. If you see a prompt like *"For your security, your phone isn't allowed to install unknown apps from this source"*, tap **Settings**, switch on **Allow from this source**, and tap **Back**.
@@ -27,9 +29,9 @@ You do not need Android Studio or any technical tools to use FrameShift—just d
    - Go to **Albums** → tap **Link Local Folder** to pick any photo folder on your phone (new photos you add to that folder later will sync automatically!), or pick photos from **Google Photos**.
    - Go to **Schedule** to choose **Lock Screen Only**, **Home Screen Only**, or **Both**, pick how often to switch, and tap **Start Rotation** in **Studio**.
 
-> **Updating later:** Whenever a new version is posted on the **[Releases](../../releases)** page, download and install the new `.apk` the same way—your linked folders, albums, and settings stay intact.
+> **Updating later:** Whenever a new version is posted under **Releases**, download and install the new `.apk` the same way—your linked folders, albums, and settings stay intact.
 >
-> **Don't see a Release yet? (For the repository owner):** Open the **Actions** tab on GitHub → click **Release APK & GitHub Release** → click **Run workflow** (with tag `v2.0.0`). In ~2 minutes, GitHub will automatically test, build, and publish the downloadable `.apk` file on the **Releases** page.
+> **First-time publish note:** Right after pushing code to `main`, GitHub Actions automatically runs tests and publishes the downloadable `.apk` to **Releases** within ~2–3 minutes (check the **Actions** tab to watch progress).
 
 ---
 
