@@ -196,6 +196,12 @@
     <string name="toggle_respect_battery_saver_desc">Automatically pauses shuffling when Battery Saver is active or battery drops below 15%.</string>
     <string name="toggle_auto_sync_folders">Auto-Sync Linked Local Folders</string>
     <string name="toggle_auto_sync_folders_desc">Automatically watches linked phone folders and adds new pictures to your shuffle.</string>
+    <string name="toggle_on_this_day">On This Day</string>
+    <string name="toggle_on_this_day_desc">On anniversaries, shows photos taken on today\'s date in past years. Uses the date saved in each photo.</string>
+    <plurals name="rotation_on_this_day">
+        <item quantity="one">On this day, %1$d year ago</item>
+        <item quantity="other">On this day, %1$d years ago</item>
+    </plurals>
     <string name="dim_amount_percent">%1$d%%</string>
     <string name="cd_selected">Selected</string>
 

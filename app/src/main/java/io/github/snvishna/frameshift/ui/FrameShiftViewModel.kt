@@ -646,6 +646,12 @@ class FrameShiftViewModel(
         }
     }
 
+    fun setOnThisDayEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setOnThisDayEnabled(enabled)
+        }
+    }
+
     companion object {
         fun factory(container: AppContainer): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {

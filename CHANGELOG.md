@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [2.1.0] - Unreleased
 
+### Added
+- **On This Day.** On a photo's anniversary, the rotation shows photos taken on that date in earlier years, using each photo's EXIF date (or the date in its file name). The shuffle deck is untouched, so normal rotation resumes the next day. Toggle it under *Schedule → Battery, Auto-Sync & Playback*; on by default.
+
 ### Fixed
 - **Duplicate photos and repeated wallpapers under concurrent triggers.** Rotations (timer service, WorkManager, *Shuffle Now*, notification action) and local-folder syncs (ContentObserver, app resume, periodic worker) are now serialized, so the shuffle deck and imports can no longer race.
 - **Notification *Pause* could be ignored.** The setting is now persisted on an application-lifetime scope instead of the service scope that `onDestroy()` cancels.

@@ -362,7 +362,8 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                                 onUpdateDimAmount = { dim -> viewModel.setDimAmount(dim) },
                                 onTogglePauseWhenScreenOff = { enabled -> viewModel.setPauseWhenScreenOff(enabled) },
                                 onToggleRespectBatterySaver = { enabled -> viewModel.setRespectBatterySaver(enabled) },
-                                onToggleAutoSyncLocalFolders = { enabled -> viewModel.setAutoSyncLocalFolders(enabled) }
+                                onToggleAutoSyncLocalFolders = { enabled -> viewModel.setAutoSyncLocalFolders(enabled) },
+                                onToggleOnThisDay = { enabled -> viewModel.setOnThisDayEnabled(enabled) }
                             )
                         }
 
