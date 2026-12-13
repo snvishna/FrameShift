@@ -175,13 +175,13 @@
     <string name="target_independent_desc">Pick two different shuffled photos — one for Home, one for Lock.</string>
     <string name="section_framing">Image Framing &amp; Scaling</string>
     <string name="scale_smart_fit">Smart Fit (Recommended)</string>
-    <string name="scale_smart_fit_desc">Auto-detects each photo\'s aspect ratio: frames wide shots over a soft ambient blur so nothing zooms in, and smartly frames portrait shots.</string>
+    <string name="scale_smart_fit_desc">Auto-detects each photo\'s aspect ratio: frames wide shots over a soft ambient blur so nothing zooms in, and fills the screen with portrait shots, keeping faces in frame.</string>
     <string name="scale_fit_blur">Fit Entire Photo (Blur Backdrop)</string>
     <string name="scale_fit_blur_desc">Always shows 100% of every photo uncropped over a matching blurred backdrop.</string>
     <string name="scale_fit_solid">Fit Entire Photo (Theme Canvas)</string>
     <string name="scale_fit_solid_desc">Shows 100% of each photo centered on a clean system-themed solid canvas.</string>
     <string name="scale_fill_crop">Fill Screen (Smart Crop)</string>
-    <string name="scale_fill_crop_desc">Edge-to-edge fill with upper-third focus so faces and subjects stay centered.</string>
+    <string name="scale_fill_crop_desc">Edge-to-edge fill that keeps faces in frame, using on-device face detection.</string>
     <string name="section_theme">System Theme Styling</string>
     <string name="theme_adapt_system">Adapt to System Dark / Light</string>
     <string name="theme_adapt_system_desc">Automatically tones down harsh highlights in Dark Mode and brightens shadows in Light Mode.</string>

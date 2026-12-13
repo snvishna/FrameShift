@@ -35,7 +35,7 @@
 ### FR-4: Smart Framing & System Theme Adaptation
 | ID | Requirement | Status |
 |---|---|---|
-| FR-4.1 | **Smart Fit** mode automatically frames landscape/wide shots uncropped over a fast blurred backdrop and uses upper-third focal cropping for portrait shots to eliminate unwanted zoom-in. | Implemented |
+| FR-4.1 | **Smart Fit** mode automatically frames landscape/wide shots uncropped over a fast blurred backdrop and uses face-aware cropping (on-device ML Kit face detection, upper-third fallback) for portrait shots to eliminate unwanted zoom-in. | Implemented |
 | FR-4.2 | Additional explicit framing options: **Fit + Blur**, **Fit + Theme Canvas**, and **Fill Crop**. | Implemented |
 | FR-4.3 | **System Theme Styling** automatically adapts wallpaper luminance/contrast to Android Dark vs Light theme, with optional **System Dynamic Accent Harmony** (Android 12+ Material You) and **Original** passthrough. | Implemented |
 | FR-4.4 | Continuous wallpaper dimming slider (`0%` – `45%`) for icon and lock-clock legibility. | Implemented |

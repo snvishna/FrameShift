@@ -116,7 +116,10 @@ On a photo's anniversary (same month and day, earlier year), `WallpaperRotator` 
 2. **Smart Fit Classifier:**
    - Computes `srcRatio = srcW / srcH` vs `targetRatio = screenW / screenH`.
    - If `SMART_FIT` and `srcRatio > targetRatio * 1.28f` (landscape on portrait screen) or `< 0.65f`: draws a downscaled 2-pass box-blurred ambient backdrop (48px wide, fast O(1) memory) tinted to the active system theme, then draws the complete uncropped sharp image centered with subtle drop shadow.
-   - Otherwise fills edge-to-edge using an upper-third vertical focus (`36%` from top) so faces and subjects stay naturally framed.
+   - Otherwise fills edge-to-edge with a **face-aware crop** (`FaceAwareCrop`):
+     - Faces are found on-device with ML Kit through Google Play services (`MlKitFaceLocator`), on a copy downscaled to 720 px, only when the photo will actually be cropped. The model is delivered by Play services (`com.google.mlkit.vision.DEPENDENCIES` = `face`), so the APK stays small and nothing leaves the phone.
+     - The crop keeps every prominent face (faces under 12% of the largest face's area count as background) with room for hair and chin, placed just above the middle of the screen, below the lock-screen clock. If the group cannot fit, it keeps the largest face.
+     - Without faces, or if detection is unavailable or takes over 5 s, it falls back to the centre for wide photos and an upper-middle band (`36%` from top) for tall ones. Detection failures never fail the wallpaper change.
 3. **System Theme Toning:**
    - Inspects `Configuration.UI_MODE_NIGHT_MASK`.
    - Applies a `ColorMatrix` darkroom curve in Dark Mode (`0.84` peak luminance, `0.92` saturation) or luminous clarity curve in Light Mode (`1.04` scale, `+8` shadow lift).
