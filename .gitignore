@@ -22,3 +22,6 @@ debug.keystore
 *.jks
 *.keystore
 /dist/
+
+# Local agent worktrees
+/.claude/worktrees/
