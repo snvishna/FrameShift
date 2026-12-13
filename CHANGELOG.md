@@ -4,6 +4,31 @@ All notable changes to **FrameShift** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - Unreleased
+
+### Fixed
+- **Duplicate photos and repeated wallpapers under concurrent triggers.** Rotations (timer service, WorkManager, *Shuffle Now*, notification action) and local-folder syncs (ContentObserver, app resume, periodic worker) are now serialized, so the shuffle deck and imports can no longer race.
+- **Notification *Pause* could be ignored.** The setting is now persisted on an application-lifetime scope instead of the service scope that `onDestroy()` cancels.
+- **Fast rotation stopped after reboot or app update.** A boot/update receiver re-arms it, and opening the app restarts the timer service if the system stopped it.
+- **Crash when Google Photos listing hit a network error**; it is now reported as a normal import failure.
+- **Excessive memory use from bundled illustrations.** They were stored as mdpi JPEGs and upscaled up to 4× on modern phones when decoded; now density-independent WebP.
+- **Status-bar icon** rendered as a solid blob; it now uses a proper monochrome icon.
+- **Truncated button labels** on album cards with three actions.
+- **Lost album choice** if the activity was recreated while the photo or folder picker was open.
+- *Home & Lock (Different)* no longer records a photo as shown on a screen where applying it failed.
+
+### Changed
+- **Release APK is 85% smaller** (16.4 MB → 2.5 MB): R8 code and resource shrinking enabled, reflective Moshi adapter (and `kotlin-reflect`) removed in favor of the generated adapters, images converted to WebP.
+- Application ID is now `io.github.snvishna.frameshift` (debug builds add `.debug` and can be installed alongside releases).
+- Auto Backup is disabled: restored databases pointed at cached files and folder grants that no longer exist.
+- Room schema is exported to `app/schemas/` so future schema changes can ship tested migrations.
+- Removed unused AI Studio scaffolding (Gemini secrets plugin, google-services plugin, commented-out Firebase/CameraX dependencies).
+
+### Build & release
+- CI runs on JDK 21 (Robolectric requires it for SDK 36; every CI run had been failing), runs lint, and builds the minified release APK on every change.
+- Releases are published only from `v*` tags, are always signed with the project key, verify the tag matches the app version, and use the matching CHANGELOG section as release notes.
+- Dependabot keeps Gradle dependencies and GitHub Actions current.
+
 ## [2.0.0] - 2026-12-12
 
 ### Added

@@ -1,51 +1,66 @@
-# Release & Distribution Process
+# Release Process
 
-FrameShift ships with automated GitHub Actions pipelines for continuous integration and versioned APK/AAB releases.
+Releases are built, signed and published by GitHub Actions ([`release.yml`](../.github/workflows/release.yml)) when a version tag is pushed. Nobody builds release APKs on a laptop.
 
----
+## One-time setup: release signing key
 
-## 1. Versioning Checklist
+Android only installs an update over an existing install when both are signed with the **same key**. Every release must therefore be signed with one long-lived key, which lives in GitHub Actions secrets.
 
-Before cutting a release, update `app/build.gradle.kts`:
-- Increment `versionCode` by `1` (strictly monotonic integer required by Android and Google Play).
-- Update `versionName` using Semantic Versioning (e.g., `"2.0.0"`, `"2.1.0"`).
-- Document user-facing changes under the new version heading in [`CHANGELOG.md`](../CHANGELOG.md).
-
----
-
-## 2. Automated GitHub Release (APK Built & Attached)
-
-When you push a version tag matching `v*` (for example `v2.0.0`), [`.github/workflows/release.yml`](../.github/workflows/release.yml) automatically:
-
-1. Runs `./gradlew :app:testDebugUnitTest` (release is blocked if any test fails).
-2. Builds the installable APK (and AAB if release signing secrets are configured).
-3. Generates `SHA256SUMS.txt` for artifact integrity verification.
-4. Creates a GitHub Release with release notes and attaches the APK directly to the **Releases** page.
+Run once, on a machine with a JDK and an authenticated [GitHub CLI](https://cli.github.com/):
 
 ```bash
-git tag -a v2.0.0 -m "Release v2.0.0"
-git push origin v2.0.0
+scripts/setup-release-signing.sh
 ```
 
-You can also trigger a release build manually from the GitHub **Actions → Release → Run workflow** tab.
+The script generates a 4096-bit RSA key in `~/.frameshift-signing/` (outside the repository) and uploads these repository secrets:
 
----
-
-## 3. Optional: Configuring Signed Release Builds in GitHub Secrets
-
-To publish signed release APKs and Play-ready AAB bundles directly from GitHub Actions, add these **Repository Secrets** under **GitHub → Settings → Secrets and variables → Actions**:
-
-| Secret Name | Description |
+| Secret | Contents |
 |---|---|
-| `KEYSTORE_BASE64` | Base64-encoded `.jks` upload keystore (`base64 -w 0 my-upload-key.jks`) |
+| `KEYSTORE_BASE64` | The PKCS12 keystore, base64-encoded |
 | `STORE_PASSWORD` | Keystore password |
-| `KEY_PASSWORD` | Key password for alias `upload` |
+| `KEY_PASSWORD` | Key password (same as the store password for PKCS12) |
+| `KEY_ALIAS` | Key alias (`upload`) |
 
-If these secrets are not yet configured, the Release workflow automatically falls back to building and attaching a signed debug APK (`FrameShift-<tag>-debug.apk`) so you still get an immediately installable APK on every GitHub Release.
+> **Back up the keystore and password immediately** (a password manager works well). GitHub secrets cannot be read back. If the key is lost, installed copies of FrameShift can never be updated; users would have to uninstall and lose their albums and settings.
 
----
+The Release workflow fails with an explicit error if any secret is missing, rather than silently publishing an APK signed with a throwaway key.
 
-## 4. Sharing Privately with Family
+## Cutting a release
 
-- **Recommended (Google Play Internal Testing):** Upload the signed `.aab` to **Google Play Console → Testing → Internal testing**, add your family members' Gmail accounts to the tester list, and share the opt-in Play Store URL for automatic Play Store updates.
-- **Direct Install:** Share the `.apk` downloaded from your GitHub Release (or AI Studio export menu) via Google Drive or Quick Share.
+1. **Bump the version** in [`gradle.properties`](../gradle.properties):
+   ```properties
+   frameshift.versionName=2.2.0
+   ```
+   `versionCode` is derived automatically (`2.2.0` → `20200`), so it can never be forgotten or go backwards.
+2. **Update [`CHANGELOG.md`](../CHANGELOG.md):** move the *Unreleased* entries under a new `## [2.2.0] - YYYY-MM-DD` heading. This section becomes the GitHub Release notes verbatim.
+3. Merge to `main` through a pull request (CI must be green).
+4. **Tag and push:**
+   ```bash
+   git checkout main && git pull
+   git tag -a v2.2.0 -m "FrameShift 2.2.0"
+   git push origin v2.2.0
+   ```
+
+The workflow then:
+
+1. Refuses to continue if the tag does not equal `v` + `frameshift.versionName`.
+2. Runs the unit/Robolectric test suite and release lint.
+3. Builds the R8-minified, signed APK and Play-ready AAB.
+4. Verifies the APK signature with `apksigner`.
+5. Publishes a GitHub Release with:
+   - `FrameShift-vX.Y.Z.apk` — for direct installs
+   - `FrameShift-vX.Y.Z.aab` — for Google Play
+   - `FrameShift-vX.Y.Z-r8-mapping.txt` — to deobfuscate crash stack traces from that build
+   - `SHA256SUMS.txt`
+
+## Versioning policy
+
+[Semantic Versioning](https://semver.org/): **MAJOR** for changes that break user data or settings, **MINOR** for features, **PATCH** for fixes. Minor and patch must each stay below 100 (required by the `versionCode` scheme).
+
+## Fixing a bad release
+
+Never re-use or move a published tag; devices may already have that build. Ship a new patch version instead. To pull a broken build from the Releases page, mark it as a pre-release or delete the release (not the tag) in the GitHub UI.
+
+## Distributing through Google Play (optional)
+
+Upload `FrameShift-vX.Y.Z.aab` in **Play Console → Testing → Internal testing**, add testers' Google accounts, and share the opt-in link. Enroll in **Play App Signing** and register this repository's key as the *upload* key. The Google Photos Picker API OAuth client must then also allow the SHA-1 of Play's *app signing* key (shown in Play Console).

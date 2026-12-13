@@ -1,5 +1,5 @@
 ---
-name: Bug Report
+name: Bug report
 about: Report a crash, wallpaper targeting bug, sync issue, or battery issue
 title: "[Bug]: "
 labels: bug

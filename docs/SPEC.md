@@ -1,8 +1,8 @@
 # FrameShift Product & Technical Specification
 
 - **Product Name:** FrameShift
-- **Package ID:** `com.aistudio.frameshift.qvmxkr`
-- **Current Version:** `2.0` (`versionCode = 2`)
+- **Application ID:** `io.github.snvishna.frameshift` (debug builds: `io.github.snvishna.frameshift.debug`)
+- **Version:** defined once as `frameshift.versionName` in `gradle.properties`; `versionCode` is derived (`major*10000 + minor*100 + patch`)
 - **Platform Targets:** Android 7.0+ (`minSdk = 24`), Target/Compile SDK 36 (Android 16)
 
 ---

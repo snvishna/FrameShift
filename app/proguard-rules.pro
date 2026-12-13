@@ -1,21 +1,8 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
+# FrameShift R8 configuration.
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Retrofit, OkHttp, Moshi (codegen), Room, WorkManager, Coroutines and Compose all ship consumer
+# rules inside their AARs/JARs, so only app-specific rules belong here.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
-
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep line numbers so crash reports from release builds are actionable, but hide source names.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

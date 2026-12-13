@@ -7,7 +7,7 @@ This document describes the internal system design, threading model, data persis
 ## 1. Module & Package Structure
 
 ```text
-app/src/main/java/com/example/
+app/src/main/java/io/github/snvishna/frameshift/
 ├── FrameShiftApplication.kt         # Application entry point & AppContainer DI graph
 ├── MainActivity.kt                  # Single-activity edge-to-edge Compose host
 ├── data/
@@ -28,6 +28,7 @@ app/src/main/java/com/example/
 │   ├── WallpaperRotationService.kt  # Screen-aware & battery-aware <15m foreground service
 │   ├── WallpaperRotationWorker.kt   # WorkManager periodic worker for >=15m schedules
 │   ├── LocalFolderSyncWorker.kt     # WorkManager periodic worker for linked folder auto-sync
+│   ├── RotationRestoreReceiver.kt   # Restores the timer service after reboot / app update
 │   └── RotationScheduler.kt         # Unified orchestrator switching FGS vs WorkManager
 └── ui/
     ├── FrameShiftViewModel.kt       # Unidirectional StateFlow + SharedFlow events
@@ -51,6 +52,10 @@ app/src/main/java/com/example/
 - **Coroutines & Flows:**
   - All database reads expose reactive `Flow<T>` streams combined inside `FrameShiftViewModel` via `stateIn(SharingStarted.WhileSubscribed(5_000))`.
   - All disk I/O, `DocumentsContract` queries, network calls, bitmap decoding, blur passes, and `WallpaperManager.setStream()` calls execute strictly on `Dispatchers.IO`.
+- **Serialization of shared state:**
+  - `WallpaperRotator` guards `rotateOnce()` / `applySpecificPhoto()` with a `Mutex`. Rotations can be requested concurrently by the timer service, WorkManager, the in-app button and the notification action; each one reads, draws from and rewrites the persisted shuffle deck, so they must not interleave (covered by `RotationConcurrencyTest`).
+  - `AlbumRepository` guards local-folder sync with a `Mutex` so overlapping triggers (ContentObserver, resume, worker, rotator) cannot import the same new file twice.
+- **Process-lifetime work:** `AppContainer.applicationScope` (`SupervisorJob` + logging `CoroutineExceptionHandler`) runs work that must outlive a component, e.g. persisting the notification's *Pause* action after the service is destroyed, or the boot receiver's `goAsync()` work.
 
 ---
 
@@ -100,3 +105,10 @@ FrameShift never declares `READ_EXTERNAL_STORAGE` or `READ_MEDIA_IMAGES`. Instea
 | `5s – 14m 59s` | `WallpaperRotationService` (`specialUse` FGS) | Suspends timer completely on `ACTION_SCREEN_OFF`; resumes on `ACTION_SCREEN_ON`/`ACTION_USER_PRESENT` with single catch-up shift; pauses during `isPowerSaveMode` or non-charging battery ≤ 15%; throttles inline folder scans to ≥10 min. |
 | `≥ 15m` | `WorkManager` (`WallpaperRotationWorker`) | No persistent service or notification; `RequiresBatteryNotLow` constraint; checks `isPowerSaveMode` before decoding. |
 | Local Folder Auto-Sync | `LocalFolderSyncWorker` (30m) + `ContentObserver` | Only runs background WorkManager sync when battery is not low; `ContentObserver` debounces file bursts. |
+| Reboot / app update | `RotationRestoreReceiver` | `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED` re-arm an active rotation (WorkManager re-arms itself; the timer service would otherwise stay stopped). `onAppResumed()` also idempotently restarts the service if the system killed it. |
+
+---
+
+## 6. Backup Policy
+
+Auto Backup and device-to-device transfer are disabled (`allowBackup="false"` plus exclude-all `data_extraction_rules.xml`). The Room database stores absolute cache paths and Storage Access Framework grants that are meaningless after a restore, and the photo cache would routinely exceed the 25 MB Auto Backup quota, which causes the entire backup to be skipped.
