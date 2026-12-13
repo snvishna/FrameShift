@@ -5,7 +5,7 @@ import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import io.github.snvishna.frameshift.data.preferences.IntervalUnit
 
 /**
@@ -40,7 +40,7 @@ sealed class UiText {
 
     @Composable
     @ReadOnlyComposable
-    fun asString(): String = asString(LocalContext.current.resources)
+    fun asString(): String = asString(LocalResources.current)
 
     private fun resolveArgs(resources: Resources, args: Array<out Any>): Array<Any> =
         Array(args.size) { i ->
