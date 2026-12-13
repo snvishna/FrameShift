@@ -75,7 +75,8 @@ class FrameShiftUiTest {
                     onUpdateDimAmount = {},
                     onTogglePauseWhenScreenOff = {},
                     onToggleRespectBatterySaver = {},
-                    onToggleAutoSyncLocalFolders = {}
+                    onToggleAutoSyncLocalFolders = {},
+                    onToggleOnThisDay = {}
                 )
             }
         }

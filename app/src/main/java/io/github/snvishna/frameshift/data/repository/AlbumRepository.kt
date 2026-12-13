@@ -12,6 +12,7 @@ import io.github.snvishna.frameshift.data.local.AlbumEntity
 import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.local.PhotoEntity
+import io.github.snvishna.frameshift.data.photos.CaptureDates
 import io.github.snvishna.frameshift.data.photos.GooglePhotosApiFactory
 import io.github.snvishna.frameshift.data.photos.GooglePhotosPickerApi
 import io.github.snvishna.frameshift.data.photos.PickedMediaItem
@@ -77,6 +78,18 @@ class AlbumRepository(
 
     suspend fun markPhotoShown(photoId: Long, timestamp: Long = System.currentTimeMillis()) {
         albumDao.markPhotoShown(photoId, timestamp)
+    }
+
+    /**
+     * Reads the capture date of every photo in [albumId] that has not been scanned yet. Each photo
+     * is scanned once (only its EXIF header is read), so after the first call this is a single query.
+     */
+    suspend fun ensureCaptureDates(albumId: Long) = withContext(Dispatchers.IO) {
+        val todayKey = CaptureDates.todayKey()
+        albumDao.getPhotosMissingCaptureDate(albumId).forEach { photo ->
+            val date = CaptureDates.read(File(photo.localFilePath), photo.fileName, todayKey)
+            albumDao.setCaptureDate(photo.id, date)
+        }
     }
 
     suspend fun createAlbum(

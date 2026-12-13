@@ -99,6 +99,13 @@ User-initiated imports can take minutes (the Picker API flow polls for up to 5 m
 - The OAuth access token is passed as worker input data and is therefore persisted in WorkManager's app-private database until the work is pruned; this is accepted because the token is short-lived (~1 h) and read-only scoped. It is never logged.
 - Photo-picker grants belong to the receiving activity, so if any selected URI cannot be persisted (e.g. a provider without persistable grants) that selection is copied in-process as before rather than risking unreadable URIs in the worker.
 
+### 3.4 On This Day
+On a photo's anniversary (same month and day, earlier year), `WallpaperRotator` rotates only through that day's memories, least recently shown first, and leaves the persisted shuffle deck untouched so normal rotation resumes the next day.
+- **Capture dates** are read once per photo by `AlbumRepository.ensureCaptureDates()` from the cached copy's EXIF (`DateTimeOriginal`, then `DateTimeDigitized`, then `DateTime`), falling back to a date in the file name (`IMG_20231213_…`, `PXL_…`, `Screenshot_2023-12-13…`). Imports copy files byte for byte, so EXIF survives for every source.
+- They are stored in `photos.captureDate` as a `yyyyMMdd` integer, not an instant: EXIF has no reliable time zone and only the calendar day matters. `NULL` means not yet scanned, `0` means no date found.
+- 29 February photos appear on 28 February in common years. Dates in the future are ignored.
+- Schema version 2 adds the column through a Room `AutoMigration`; `OnThisDayTest` verifies it with `MigrationTestHelper` against the exported schemas.
+
 ---
 
 ## 4. Wallpaper Composition & Target Isolation Pipeline

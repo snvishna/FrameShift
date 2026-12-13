@@ -55,6 +55,7 @@ data class RotationSettings(
     val pauseWhenScreenOff: Boolean = true,
     val respectBatterySaver: Boolean = true,
     val autoSyncLocalFolders: Boolean = true,
+    val onThisDayEnabled: Boolean = true,
     val currentHomePhotoId: Long? = null,
     val currentLockPhotoId: Long? = null,
     val lastRotatedAtMillis: Long = 0L,
@@ -99,6 +100,7 @@ class SettingsRepository(private val context: Context) {
         val PAUSE_WHEN_SCREEN_OFF = booleanPreferencesKey("pause_when_screen_off")
         val RESPECT_BATTERY_SAVER = booleanPreferencesKey("respect_battery_saver")
         val AUTO_SYNC_LOCAL_FOLDERS = booleanPreferencesKey("auto_sync_local_folders")
+        val ON_THIS_DAY_ENABLED = booleanPreferencesKey("on_this_day_enabled")
         val CURRENT_HOME_PHOTO_ID = longPreferencesKey("current_home_photo_id")
         val CURRENT_LOCK_PHOTO_ID = longPreferencesKey("current_lock_photo_id")
         val LAST_ROTATED_AT = longPreferencesKey("last_rotated_at")
@@ -146,6 +148,7 @@ class SettingsRepository(private val context: Context) {
             pauseWhenScreenOff = prefs[Keys.PAUSE_WHEN_SCREEN_OFF] ?: true,
             respectBatterySaver = prefs[Keys.RESPECT_BATTERY_SAVER] ?: true,
             autoSyncLocalFolders = prefs[Keys.AUTO_SYNC_LOCAL_FOLDERS] ?: true,
+            onThisDayEnabled = prefs[Keys.ON_THIS_DAY_ENABLED] ?: true,
             currentHomePhotoId = homeId,
             currentLockPhotoId = lockId,
             lastRotatedAtMillis = prefs[Keys.LAST_ROTATED_AT] ?: 0L,
@@ -238,6 +241,12 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAutoSyncLocalFolders(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.AUTO_SYNC_LOCAL_FOLDERS] = enabled
+        }
+    }
+
+    suspend fun setOnThisDayEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ON_THIS_DAY_ENABLED] = enabled
         }
     }
 

@@ -67,6 +67,12 @@ interface AlbumDao {
     @Query("UPDATE photos SET lastShownAt = :timestamp, playCount = playCount + 1 WHERE id = :photoId")
     suspend fun markPhotoShown(photoId: Long, timestamp: Long)
 
+    @Query("SELECT id, localFilePath, fileName FROM photos WHERE albumId = :albumId AND captureDate IS NULL")
+    suspend fun getPhotosMissingCaptureDate(albumId: Long): List<PhotoToScan>
+
+    @Query("UPDATE photos SET captureDate = :captureDate WHERE id = :photoId")
+    suspend fun setCaptureDate(photoId: Long, captureDate: Int)
+
     @Query("DELETE FROM photos WHERE id = :photoId")
     suspend fun deletePhotoById(photoId: Long)
 }

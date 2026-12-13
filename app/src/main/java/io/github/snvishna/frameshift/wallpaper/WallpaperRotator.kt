@@ -6,6 +6,7 @@ import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.UiText
 import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.local.PhotoEntity
+import io.github.snvishna.frameshift.data.photos.CaptureDates
 import io.github.snvishna.frameshift.data.preferences.SettingsRepository
 import io.github.snvishna.frameshift.data.preferences.WallpaperTarget
 import io.github.snvishna.frameshift.data.repository.AlbumRepository
@@ -23,7 +24,8 @@ data class RotationOutcome(
 class WallpaperRotator(
     private val albumRepository: AlbumRepository,
     private val settingsRepository: SettingsRepository,
-    private val wallpaperApplier: WallpaperApplier
+    private val wallpaperApplier: WallpaperApplier,
+    private val todayKey: () -> Int = { CaptureDates.todayKey() }
 ) {
 
     /**
@@ -69,6 +71,10 @@ class WallpaperRotator(
             }
         }
 
+        if (settings.onThisDayEnabled) {
+            runCatching { albumRepository.ensureCaptureDates(albumId) }
+        }
+
         val validPhotos = albumRepository.getPhotosInAlbum(albumId)
             .filter { File(it.localFilePath).exists() }
 
@@ -97,7 +103,24 @@ class WallpaperRotator(
         }
         var workingSeqIndex = settings.sequentialIndex
 
+        // On This Day: on a photo's anniversary, its memories take over the rotation for the day,
+        // least recently shown first. The regular shuffle deck is left untouched, so normal
+        // rotation picks up where it left off tomorrow.
+        val today = todayKey()
+        val memories = if (settings.onThisDayEnabled) {
+            validPhotos.filter { photo -> photo.captureDate?.let { CaptureDates.isAnniversary(it, today) } == true }
+        } else {
+            emptyList()
+        }
+
         fun drawNextPhoto(avoidId: Long?): PhotoEntity {
+            if (memories.isNotEmpty()) {
+                return memories
+                    .filter { it.id != avoidId }
+                    .ifEmpty { memories }
+                    .minWith(compareBy<PhotoEntity>({ it.lastShownAt }, { it.id }))
+            }
+
             if (!settings.shuffleEnabled) {
                 val idx = workingSeqIndex % validPhotos.size
                 workingSeqIndex = (idx + 1) % validPhotos.size
@@ -122,6 +145,14 @@ class WallpaperRotator(
 
         val nextAt = if (scheduleNext && settings.isRotationEnabled) now + settings.intervalMillis else 0L
 
+        /** Names the memory being shown instead of the generic message, e.g. "On this day, 3 years ago". */
+        fun messageFor(photo: PhotoEntity, default: UiText): UiText {
+            val date = photo.captureDate
+            if (memories.isEmpty() || date == null) return default
+            val years = CaptureDates.yearsAgo(date, today)
+            return UiText.Plural(R.plurals.rotation_on_this_day, years, years)
+        }
+
         return when (settings.wallpaperTarget) {
             WallpaperTarget.HOME -> {
                 val photo = drawNextPhoto(settings.currentHomePhotoId)
@@ -142,7 +173,7 @@ class WallpaperRotator(
                     remainingShuffleQueue = workingQueue,
                     nextSequentialIndex = workingSeqIndex
                 )
-                RotationOutcome(true, UiText.Resource(R.string.rotation_updated_home_only), homePhoto = photo)
+                RotationOutcome(true, messageFor(photo, UiText.Resource(R.string.rotation_updated_home_only)), homePhoto = photo)
             }
 
             WallpaperTarget.LOCK -> {
@@ -164,7 +195,7 @@ class WallpaperRotator(
                     remainingShuffleQueue = workingQueue,
                     nextSequentialIndex = workingSeqIndex
                 )
-                RotationOutcome(true, UiText.Resource(R.string.rotation_updated_lock_only), lockPhoto = photo)
+                RotationOutcome(true, messageFor(photo, UiText.Resource(R.string.rotation_updated_lock_only)), lockPhoto = photo)
             }
 
             WallpaperTarget.BOTH -> {
@@ -187,7 +218,7 @@ class WallpaperRotator(
                     remainingShuffleQueue = workingQueue,
                     nextSequentialIndex = workingSeqIndex
                 )
-                RotationOutcome(true, UiText.Resource(R.string.rotation_updated_both), homePhoto = photo, lockPhoto = photo)
+                RotationOutcome(true, messageFor(photo, UiText.Resource(R.string.rotation_updated_both)), homePhoto = photo, lockPhoto = photo)
             }
 
             WallpaperTarget.INDEPENDENT_BOTH -> {
@@ -226,7 +257,7 @@ class WallpaperRotator(
                 val message = when {
                     homeRes.isFailure -> UiText.Resource(R.string.rotation_updated_lock_home_failed)
                     lockRes.isFailure -> UiText.Resource(R.string.rotation_updated_home_lock_failed)
-                    else -> UiText.Resource(R.string.rotation_updated_both_distinct)
+                    else -> messageFor(homePhoto, UiText.Resource(R.string.rotation_updated_both_distinct))
                 }
                 RotationOutcome(true, message, homePhoto = homePhoto, lockPhoto = lockPhoto)
             }

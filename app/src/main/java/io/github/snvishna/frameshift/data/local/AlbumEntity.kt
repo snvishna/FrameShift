@@ -42,7 +42,18 @@ data class PhotoEntity(
     val remoteMediaId: String? = null,
     val addedAt: Long = System.currentTimeMillis(),
     val lastShownAt: Long = 0L,
-    val playCount: Int = 0
+    val playCount: Int = 0,
+    /**
+     * Capture date as `yyyyMMdd` (see [io.github.snvishna.frameshift.data.photos.CaptureDates]).
+     * `null` means not scanned yet; `0` means scanned and no date was found.
+     */
+    val captureDate: Int? = null
+)
+
+data class PhotoToScan(
+    val id: Long,
+    val localFilePath: String,
+    val fileName: String
 )
 
 data class AlbumWithCount(

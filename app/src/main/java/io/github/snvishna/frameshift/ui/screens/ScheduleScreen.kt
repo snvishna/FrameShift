@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.FolderCopy
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
@@ -93,6 +94,7 @@ fun ScheduleScreen(
     onTogglePauseWhenScreenOff: (Boolean) -> Unit,
     onToggleRespectBatterySaver: (Boolean) -> Unit,
     onToggleAutoSyncLocalFolders: (Boolean) -> Unit,
+    onToggleOnThisDay: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -476,6 +478,17 @@ fun ScheduleScreen(
                         checked = settings.autoSyncLocalFolders,
                         onCheckedChange = onToggleAutoSyncLocalFolders,
                         testTag = "toggle_auto_sync_folders"
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    SettingsToggleRow(
+                        icon = Icons.Filled.History,
+                        title = stringResource(R.string.toggle_on_this_day),
+                        subtitle = stringResource(R.string.toggle_on_this_day_desc),
+                        checked = settings.onThisDayEnabled,
+                        onCheckedChange = onToggleOnThisDay,
+                        testTag = "toggle_on_this_day"
                     )
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
