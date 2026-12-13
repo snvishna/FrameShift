@@ -147,6 +147,7 @@ dependencies {
   implementation(libs.moshi)
   implementation(libs.okhttp)
   implementation(libs.play.services.auth)
+  implementation(libs.play.services.mlkit.face.detection)
   implementation(libs.retrofit)
   ksp(libs.androidx.room.compiler)
   ksp(libs.moshi.kotlin.codegen)

@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [2.1.0] - Unreleased
 
+### Added
+- **Face-aware cropping.** When a photo is cropped to fill the screen (*Smart Fit* portraits and *Fill Crop*), on-device face detection (ML Kit via Google Play services) keeps faces, with hair and chin, in frame instead of using a fixed focus point. Photos never leave the phone; without Play services it falls back to the previous framing.
+
 ### Fixed
 - **Duplicate photos and repeated wallpapers under concurrent triggers.** Rotations (timer service, WorkManager, *Shuffle Now*, notification action) and local-folder syncs (ContentObserver, app resume, periodic worker) are now serialized, so the shuffle deck and imports can no longer race.
 - **Notification *Pause* could be ignored.** The setting is now persisted on an application-lifetime scope instead of the service scope that `onDestroy()` cancels.

@@ -31,7 +31,10 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-open class WallpaperApplier(private val context: Context) {
+open class WallpaperApplier(
+    private val context: Context,
+    private val faceLocator: FaceLocator = MlKitFaceLocator()
+) {
 
     open suspend fun applyPhotoFile(
         filePath: String,
@@ -52,6 +55,13 @@ open class WallpaperApplier(private val context: Context) {
             decoded = decodeScaledBitmap(file, targetWidth, targetHeight)
                 ?: return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_decode_wallpaper)))
 
+            // Face detection only matters when the photo will be cropped to fill the screen.
+            val faces = if (willCrop(decoded, targetWidth, targetHeight, scaleMode)) {
+                faceLocator.locateFaces(decoded)
+            } else {
+                emptyList()
+            }
+
             val isSystemDark = isSystemInDarkMode()
             composed = composeWallpaperBitmap(
                 source = decoded,
@@ -60,7 +70,8 @@ open class WallpaperApplier(private val context: Context) {
                 scaleMode = scaleMode,
                 systemThemeMode = systemThemeMode,
                 isSystemDark = isSystemDark,
-                dimAmount = dimAmount
+                dimAmount = dimAmount,
+                faces = faces
             )
 
             val wallpaperManager = WallpaperManager.getInstance(context)
@@ -156,7 +167,8 @@ open class WallpaperApplier(private val context: Context) {
         scaleMode: WallpaperScaleMode,
         systemThemeMode: SystemThemeMode,
         isSystemDark: Boolean,
-        dimAmount: Float
+        dimAmount: Float,
+        faces: List<Rect>
     ): Bitmap {
         val output = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
@@ -169,13 +181,7 @@ open class WallpaperApplier(private val context: Context) {
             colorFilter = themeColorFilter
         }
 
-        // Determine effective rendering strategy based on user's chosen scale mode & photo aspect ratio
-        val shouldUseAmbientFrame = when (scaleMode) {
-            WallpaperScaleMode.SMART_FIT -> srcRatio > targetRatio * 1.28f || srcRatio < targetRatio * 0.65f
-            WallpaperScaleMode.FIT_BLUR -> true
-            WallpaperScaleMode.FIT_SOLID -> true
-            WallpaperScaleMode.FILL_CROP -> false
-        }
+        val shouldUseAmbientFrame = usesAmbientFrame(scaleMode, srcRatio, targetRatio)
 
         if (shouldUseAmbientFrame) {
             if (scaleMode == WallpaperScaleMode.FIT_SOLID) {
@@ -215,8 +221,8 @@ open class WallpaperApplier(private val context: Context) {
             // Draw full uncropped sharp photo
             canvas.drawBitmap(source, null, dstRect, photoPaint)
         } else {
-            // Portrait / close-aspect fill with smart upper-third focus (prevents cropping heads/subjects)
-            val srcRect = computeSmartCropRect(source.width, source.height, targetRatio)
+            // Fill the screen, keeping detected faces (or, without faces, the upper-middle band) in frame
+            val srcRect = FaceAwareCrop.computeCropRect(source.width, source.height, targetRatio, faces)
             val dstRect = Rect(0, 0, targetWidth, targetHeight)
             canvas.drawBitmap(source, srcRect, dstRect, photoPaint)
         }
@@ -249,20 +255,20 @@ open class WallpaperApplier(private val context: Context) {
         return output
     }
 
-    private fun computeSmartCropRect(srcW: Int, srcH: Int, targetRatio: Float): Rect {
-        val srcRatio = srcW.toFloat() / srcH.coerceAtLeast(1).toFloat()
-        return if (srcRatio > targetRatio) {
-            val desiredW = (srcH * targetRatio).roundToInt().coerceIn(1, srcW)
-            val left = (srcW - desiredW) / 2
-            Rect(left, 0, left + desiredW, srcH)
-        } else {
-            val desiredH = (srcW / targetRatio).roundToInt().coerceIn(1, srcH)
-            // Focus at 38% from top instead of 50% so portraits & horizons sit naturally
-            val maxTop = (srcH - desiredH).coerceAtLeast(0)
-            val top = (maxTop * 0.36f).roundToInt().coerceIn(0, maxTop)
-            Rect(0, top, srcW, top + desiredH)
-        }
+    private fun willCrop(source: Bitmap, targetWidth: Int, targetHeight: Int, scaleMode: WallpaperScaleMode): Boolean {
+        val srcRatio = source.width.toFloat() / source.height.coerceAtLeast(1).toFloat()
+        val targetRatio = targetWidth.toFloat() / targetHeight.coerceAtLeast(1).toFloat()
+        return !usesAmbientFrame(scaleMode, srcRatio, targetRatio)
     }
+
+    /** Whether the whole photo is shown over a backdrop (true) or cropped to fill the screen (false). */
+    private fun usesAmbientFrame(scaleMode: WallpaperScaleMode, srcRatio: Float, targetRatio: Float): Boolean =
+        when (scaleMode) {
+            WallpaperScaleMode.SMART_FIT -> srcRatio > targetRatio * 1.28f || srcRatio < targetRatio * 0.65f
+            WallpaperScaleMode.FIT_BLUR -> true
+            WallpaperScaleMode.FIT_SOLID -> true
+            WallpaperScaleMode.FILL_CROP -> false
+        }
 
     private fun drawBlurredBackdrop(
         canvas: Canvas,
