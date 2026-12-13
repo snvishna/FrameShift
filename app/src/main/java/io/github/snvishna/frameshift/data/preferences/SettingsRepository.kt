@@ -19,7 +19,8 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 enum class IntervalUnit(val secondsMultiplier: Long) {
     SECONDS(1L),
     MINUTES(60L),
-    HOURS(3600L)
+    HOURS(3600L),
+    DAYS(86400L)
 }
 
 enum class WallpaperTarget {
@@ -80,6 +81,7 @@ data class RotationSettings(
             IntervalUnit.SECONDS -> "sec"
             IntervalUnit.MINUTES -> "min"
             IntervalUnit.HOURS -> if (intervalValue == 1) "hr" else "hrs"
+            IntervalUnit.DAYS -> if (intervalValue == 1) "day" else "days"
         }
         return "$intervalValue $unitLabel"
     }
@@ -188,6 +190,7 @@ class SettingsRepository(private val context: Context) {
             IntervalUnit.SECONDS -> value.coerceIn(5, 3600)
             IntervalUnit.MINUTES -> value.coerceIn(1, 1440)
             IntervalUnit.HOURS -> value.coerceIn(1, 168)
+            IntervalUnit.DAYS -> value.coerceIn(1, 7)
         }
         context.dataStore.edit { prefs ->
             prefs[Keys.INTERVAL_VALUE] = sanitizedValue

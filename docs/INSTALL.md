@@ -20,7 +20,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 ## First-run setup
 
 1. **Albums** → **Link Auto-Sync Local Folder** to pick a folder of photos (new photos added later are picked up automatically), or **Google Photos** to choose photos with the system photo picker.
-2. **Timer** → choose how often to change (5 seconds to 24 hours) and where: Home screen, Lock screen, both with the same photo, or both with different photos.
+2. **Timer** → choose how often to change (5 seconds to 1 week) and where: Home screen, Lock screen, both with the same photo, or both with different photos.
 3. **Studio** → **Start Rotation**. For intervals under 15 minutes, allow notifications when asked: Android requires a visible notification while the fast timer runs.
 
 ## Updating

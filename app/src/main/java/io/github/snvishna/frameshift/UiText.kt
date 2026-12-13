@@ -49,12 +49,13 @@ sealed class UiText {
         }
 }
 
-/** Localized short interval label, e.g. "30 sec", "5 min", "6 hrs". */
+/** Localized short interval label, e.g. "30 sec", "5 min", "6 hrs", "2 days". */
 fun intervalText(value: Int, unit: IntervalUnit): UiText = UiText.Plural(
     id = when (unit) {
         IntervalUnit.SECONDS -> R.plurals.interval_seconds_short
         IntervalUnit.MINUTES -> R.plurals.interval_minutes_short
         IntervalUnit.HOURS -> R.plurals.interval_hours_short
+        IntervalUnit.DAYS -> R.plurals.interval_days_short
     },
     count = value,
     value

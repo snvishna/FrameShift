@@ -1,6 +1,7 @@
 package io.github.snvishna.frameshift
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -54,6 +55,49 @@ class FrameShiftUiTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Home Screen Untouched").assertIsDisplayed()
+    }
+
+    @Test
+    fun `ScheduleScreen quick picks reach long intervals from any unit and highlight equivalents`() {
+        val picked = mutableListOf<Pair<Int, IntervalUnit>>()
+
+        composeTestRule.setContent {
+            FrameShiftTheme {
+                ScheduleScreen(
+                    // 60 minutes is the same interval as the 1h quick pick.
+                    settings = RotationSettings(intervalValue = 60, intervalUnit = IntervalUnit.MINUTES),
+                    onUpdateInterval = { value, unit -> picked += value to unit },
+                    onUpdateTarget = {},
+                    onUpdateScaleMode = {},
+                    onUpdateSystemThemeMode = {},
+                    onToggleShuffle = {},
+                    onUpdateDimAmount = {},
+                    onTogglePauseWhenScreenOff = {},
+                    onToggleRespectBatterySaver = {},
+                    onToggleAutoSyncLocalFolders = {},
+                    onToggleOnThisDay = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("preset_1h").performScrollTo().assertIsSelected()
+        composeTestRule.onNodeWithTag("preset_4h").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("preset_12h").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("preset_1d").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("preset_1w").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("unit_days").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(
+            listOf(
+                4 to IntervalUnit.HOURS,
+                12 to IntervalUnit.HOURS,
+                1 to IntervalUnit.DAYS,
+                7 to IntervalUnit.DAYS,
+                1 to IntervalUnit.DAYS
+            ),
+            picked
+        )
     }
 
     @Test
