@@ -5,6 +5,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # OkHttp 5.5.0+ lists a different upstream (lysine.dev) than Square's earlier
+      # releases. Retrofit 3 is still built against OkHttp 4.12, so stay there until
+      # that change is confirmed; then remove this rule.
+      - dependency-name: "com.squareup.okhttp3:*"
+        update-types: ["version-update:semver-major"]
     groups:
       androidx:
         patterns: ["androidx.*"]

@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - *Home & Lock (Same)* is now the first screen option in Settings.
 - **Imports keep running in the background.** Google Photos Picker sessions (polling while you pick in the browser, then downloading), linking a local folder and importing a photo-picker selection now run in WorkManager as foreground work with a progress notification, so leaving the app or the system killing it no longer loses the import. Re-linking an already linked folder now syncs its existing album instead of creating a duplicate.
 - **Release APK is 85% smaller** (16.4 MB → 2.5 MB): R8 code and resource shrinking enabled, reflective Moshi adapter (and `kotlin-reflect`) removed in favor of the generated adapters, images converted to WebP.
+- Retrofit updated to 3.0.0. OkHttp stays on 4.12.0, the version Retrofit 3 is built against.
 - Application ID is now `io.github.snvishna.frameshift` (debug builds add `.debug` and can be installed alongside releases).
 - Auto Backup is disabled: restored databases pointed at cached files and folder grants that no longer exist.
 - **Ready for translation.** All user-facing text (screens, snackbars, notifications, error messages) now lives in string resources with proper plurals, so the app can be localized without code changes.
