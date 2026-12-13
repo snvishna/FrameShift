@@ -40,8 +40,8 @@ app/src/main/java/io/github/snvishna/frameshift/
     ├── FrameShiftViewModel.kt       # Unidirectional StateFlow + SharedFlow events
     ├── FrameShiftApp.kt             # Adaptive NavigationBar/Rail shell & ActivityResult launchers
     ├── screens/
-    │   ├── StudioScreen.kt          # Interactive Home/Lock preview, countdown & quick controls
-    │   ├── AlbumsScreen.kt          # Local Auto-Sync & Google Photos album management
+    │   ├── StudioScreen.kt          # "Home" tab: first-run Add photos card, Home/Lock preview, quick controls
+    │   ├── AlbumsScreen.kt          # Add photos sheet; tap a card to use it, ⋮ for view/sync/delete
     │   ├── AlbumDetailScreen.kt     # Cached photo grid with quick-apply & management
     │   └── ScheduleScreen.kt        # Frequency, target, framing, theme & battery settings
     └── theme/

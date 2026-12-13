@@ -52,6 +52,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,11 +78,6 @@ import io.github.snvishna.frameshift.data.repository.PickerSessionProgress
 import io.github.snvishna.frameshift.ui.FrameShiftUiState
 import java.io.File
 
-private enum class AlbumSourceTab {
-    LOCAL_PHONE,
-    ONLINE_GOOGLE
-}
-
 @Composable
 fun AlbumsScreen(
     uiState: FrameShiftUiState,
@@ -88,9 +92,7 @@ fun AlbumsScreen(
     onDismissGoogleStatus: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedSourceTab by rememberSaveable { mutableStateOf(AlbumSourceTab.LOCAL_PHONE) }
-    var nameDialogMode by remember { mutableStateOf<String?>(null) }
-    var albumNameInput by remember { mutableStateOf("") }
+    var showAddSheet by rememberSaveable { mutableStateOf(false) }
     var albumToDelete by remember { mutableStateOf<AlbumWithCount?>(null) }
     val defaultGoogleAlbumName = stringResource(R.string.default_album_name_google_photos)
     val defaultSelectionAlbumName = stringResource(R.string.default_album_name_google_selection)
@@ -122,23 +124,18 @@ fun AlbumsScreen(
             }
 
             item {
-                SourceConnectCard(
-                    selectedTab = selectedSourceTab,
-                    autoSyncEnabled = uiState.settings.autoSyncLocalFolders,
-                    onSelectTab = { selectedSourceTab = it },
-                    onStartGoogleApi = {
-                        albumNameInput = defaultGoogleAlbumName
-                        nameDialogMode = "google_api"
-                    },
-                    onStartCloudPhotoPicker = {
-                        albumNameInput = defaultSelectionAlbumName
-                        nameDialogMode = "system_picker"
-                    },
-                    onStartLocalFolderLink = {
-                        albumNameInput = ""
-                        nameDialogMode = "local_folder"
-                    }
-                )
+                Button(
+                    onClick = { showAddSheet = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .testTag("add_photos_button"),
+                    shape = MaterialTheme.shapes.medium
+                ) {
+                    Icon(imageVector = Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = stringResource(R.string.action_add_photos_cta), style = MaterialTheme.typography.labelLarge)
+                }
             }
 
             if (uiState.pickerProgress !is PickerSessionProgress.Idle) {
@@ -206,7 +203,7 @@ fun AlbumsScreen(
                         isActive = isActive,
                         isSyncing = isSyncing,
                         autoSyncEnabled = uiState.settings.autoSyncLocalFolders,
-                        onOpen = { onOpenAlbumDetail(album.id) },
+                        onViewPhotos = { onOpenAlbumDetail(album.id) },
                         onSetActive = { onSetActiveAlbum(album.id) },
                         onSyncOrAdd = {
                             when {
@@ -259,63 +256,20 @@ fun AlbumsScreen(
         }
     }
 
-    if (nameDialogMode != null) {
-        val isLocalFolder = nameDialogMode == "local_folder"
-        AlertDialog(
-            onDismissRequest = { nameDialogMode = null },
-            title = {
-                Text(
-                    text = if (isLocalFolder) stringResource(R.string.action_link_auto_sync_folder) else stringResource(R.string.dialog_album_name_title)
-                )
+    if (showAddSheet) {
+        AddPhotosSheet(
+            onDismiss = { showAddSheet = false },
+            onChooseFolder = {
+                showAddSheet = false
+                onLinkLocalFolder(null, null)
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = if (isLocalFolder) {
-                            stringResource(R.string.dialog_local_folder_name_body)
-                        } else {
-                            stringResource(R.string.dialog_album_name_body)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedTextField(
-                        value = albumNameInput,
-                        onValueChange = { albumNameInput = it },
-                        singleLine = true,
-                        placeholder = {
-                            Text(
-                                if (isLocalFolder) stringResource(R.string.dialog_local_folder_name_hint)
-                                else stringResource(R.string.dialog_album_name_hint)
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("album_name_input")
-                    )
-                }
+            onPickPhotos = {
+                showAddSheet = false
+                onOpenSystemPhotoPicker(defaultSelectionAlbumName, null)
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val mode = nameDialogMode
-                        val label = albumNameInput.trim()
-                        nameDialogMode = null
-                        when (mode) {
-                            "google_api" -> onConnectGooglePhotosApi(label.ifBlank { defaultGoogleAlbumName }, null)
-                            "system_picker" -> onOpenSystemPhotoPicker(label.ifBlank { defaultGoogleAlbumName }, null)
-                            "local_folder" -> onLinkLocalFolder(label.ifBlank { null }, null)
-                        }
-                    },
-                    modifier = Modifier.testTag("confirm_album_name_button")
-                ) {
-                    Text(stringResource(R.string.action_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { nameDialogMode = null }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
+            onGooglePhotosAlbums = {
+                showAddSheet = false
+                onConnectGooglePhotosApi(defaultGoogleAlbumName, null)
             }
         )
     }
@@ -347,186 +301,94 @@ fun AlbumsScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SourceConnectCard(
-    selectedTab: AlbumSourceTab,
-    autoSyncEnabled: Boolean,
-    onSelectTab: (AlbumSourceTab) -> Unit,
-    onStartGoogleApi: () -> Unit,
-    onStartCloudPhotoPicker: () -> Unit,
-    onStartLocalFolderLink: () -> Unit
+private fun AddPhotosSheet(
+    onDismiss: () -> Unit,
+    onChooseFolder: () -> Unit,
+    onPickPhotos: () -> Unit,
+    onGooglePhotosAlbums: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.large)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                SourceTabButton(
-                    label = stringResource(R.string.source_tab_local_folder),
-                    icon = Icons.Filled.FolderCopy,
-                    selected = selectedTab == AlbumSourceTab.LOCAL_PHONE,
-                    onClick = { onSelectTab(AlbumSourceTab.LOCAL_PHONE) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("source_tab_local")
-                )
-                SourceTabButton(
-                    label = stringResource(R.string.source_google_photos),
-                    icon = Icons.Filled.CloudQueue,
-                    selected = selectedTab == AlbumSourceTab.ONLINE_GOOGLE,
-                    onClick = { onSelectTab(AlbumSourceTab.ONLINE_GOOGLE) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("source_tab_google")
-                )
-            }
-
-            if (selectedTab == AlbumSourceTab.LOCAL_PHONE) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = if (autoSyncEnabled) {
-                            stringResource(R.string.source_local_body_auto_sync)
-                        } else {
-                            stringResource(R.string.source_local_body_manual)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Button(
-                        onClick = onStartLocalFolderLink,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("link_local_folder_button"),
-                        shape = MaterialTheme.shapes.medium
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.FolderCopy,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.action_link_auto_sync_folder),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = onStartCloudPhotoPicker,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("pick_local_photos_button"),
-                        shape = MaterialTheme.shapes.medium
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.PhotoLibrary,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.action_pick_photos_manually),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = stringResource(R.string.source_google_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Button(
-                        onClick = onStartCloudPhotoPicker,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("connect_system_google_picker_button"),
-                        shape = MaterialTheme.shapes.medium
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.AddPhotoAlternate,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.action_browse_google_photos),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = onStartGoogleApi,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("connect_google_photos_api_button"),
-                        shape = MaterialTheme.shapes.medium
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.CloudSync,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.action_cloud_picker_api),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                }
-            }
+            Text(
+                text = stringResource(R.string.add_sheet_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            AddPhotosOption(
+                icon = Icons.Filled.FolderCopy,
+                title = stringResource(R.string.add_option_folder),
+                description = stringResource(R.string.add_option_folder_desc),
+                emphasized = true,
+                onClick = onChooseFolder,
+                testTag = "add_option_folder"
+            )
+            AddPhotosOption(
+                icon = Icons.Filled.PhotoLibrary,
+                title = stringResource(R.string.add_option_pick),
+                description = stringResource(R.string.add_option_pick_desc),
+                emphasized = false,
+                onClick = onPickPhotos,
+                testTag = "add_option_pick"
+            )
+            AddPhotosOption(
+                icon = Icons.Filled.CloudSync,
+                title = stringResource(R.string.add_option_google_api),
+                description = stringResource(R.string.add_option_google_api_desc),
+                emphasized = false,
+                onClick = onGooglePhotosAlbums,
+                testTag = "add_option_google_api"
+            )
         }
     }
 }
 
 @Composable
-private fun SourceTabButton(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    selected: Boolean,
+private fun AddPhotosOption(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    emphasized: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    testTag: String
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(44.dp),
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag),
+        shape = MaterialTheme.shapes.large,
+        color = if (emphasized) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary
             )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -624,7 +486,7 @@ private fun AlbumListCard(
     isActive: Boolean,
     isSyncing: Boolean,
     autoSyncEnabled: Boolean,
-    onOpen: () -> Unit,
+    onViewPhotos: () -> Unit,
     onSetActive: () -> Unit,
     onSyncOrAdd: () -> Unit,
     onUpgradeToAutoSyncFolder: () -> Unit,
@@ -636,23 +498,25 @@ private fun AlbumListCard(
         album.sourceType == AlbumSourceType.GOOGLE_PHOTOS_API.name -> stringResource(R.string.source_badge_google_photos_api)
         else -> stringResource(R.string.source_badge_manual_selection)
     }
+    var menuOpen by remember { mutableStateOf(false) }
 
+    // Tapping a card is the one primary action: use this album for the wallpaper. Everything
+    // else (view, sync, link a folder, delete) lives in the overflow menu.
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpen)
+            .selectable(selected = isActive, onClick = onSetActive, role = Role.RadioButton)
             .testTag("album_card_${album.id}"),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface
+        ),
         border = BorderStroke(
-            width = if (isActive) 1.5.dp else 1.dp,
+            width = if (isActive) 2.dp else 1.dp,
             color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
         )
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -660,7 +524,7 @@ private fun AlbumListCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(72.dp)
+                        .size(64.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
@@ -675,176 +539,96 @@ private fun AlbumListCard(
                         )
                     } else {
                         Icon(
-                            imageVector = if (album.isLocalFolderSynced) Icons.Filled.FolderCopy else Icons.Filled.CloudQueue,
+                            imageVector = if (album.isLocalFolderSynced) Icons.Filled.FolderCopy else Icons.Filled.PhotoLibrary,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = album.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (isActive) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.secondaryContainer
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.label_active_badge),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
-
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = pluralStringResource(R.plurals.photo_count, album.photoCount, album.photoCount),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = album.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-
-                    Surface(
-                        shape = CircleShape,
-                        color = if (album.isLocalFolderSynced && autoSyncEnabled) {
-                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (album.isLocalFolderSynced) Icons.Filled.Sync else Icons.Filled.CloudQueue,
-                                contentDescription = null,
-                                tint = if (album.isLocalFolderSynced && autoSyncEnabled) {
-                                    MaterialTheme.colorScheme.secondary
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                },
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = sourceBadge,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.testTag("delete_album_${album.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.DeleteOutline,
-                        contentDescription = stringResource(R.string.action_delete_album),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    Text(
+                        text = pluralStringResource(R.plurals.photo_count, album.photoCount, album.photoCount) + " · " + sourceBadge,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-            }
 
-            val showUseButton = !isActive
-            val showLinkButton = !album.isLocalFolderSynced && !album.isOnlineGoogleAlbum
-            val useButton: @Composable (Modifier) -> Unit = { buttonModifier ->
-                Button(
-                    onClick = onSetActive,
-                    modifier = buttonModifier
-                        .height(44.dp)
-                        .testTag("use_album_${album.id}"),
-                    shape = MaterialTheme.shapes.medium,
-                    contentPadding = PaddingValues(horizontal = 12.dp)
-                ) {
+                if (isActive) {
                     Icon(
                         imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        contentDescription = stringResource(R.string.cd_in_use),
+                        tint = MaterialTheme.colorScheme.primary
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_set_active), maxLines = 1)
                 }
-            }
-            val syncButton: @Composable (Modifier) -> Unit = { buttonModifier ->
-                FilledTonalButton(
-                    onClick = onSyncOrAdd,
-                    enabled = !isSyncing,
-                    modifier = buttonModifier
-                        .height(44.dp)
-                        .testTag("sync_album_${album.id}"),
-                    shape = MaterialTheme.shapes.medium,
-                    contentPadding = PaddingValues(horizontal = 12.dp)
-                ) {
-                    if (isSyncing) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    } else {
+
+                Box {
+                    IconButton(
+                        onClick = { menuOpen = true },
+                        modifier = Modifier.testTag("album_menu_${album.id}")
+                    ) {
                         Icon(
-                            imageVector = if (album.isLocalFolderSynced) Icons.Filled.Sync else Icons.Filled.AddPhotoAlternate,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            imageVector = Icons.Filled.MoreVert,
+                            contentDescription = stringResource(R.string.cd_album_options, album.name),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = when {
-                            isSyncing -> stringResource(R.string.action_syncing)
-                            album.isLocalFolderSynced -> stringResource(R.string.action_sync_now)
-                            album.isOnlineGoogleAlbum -> stringResource(R.string.action_sync_google)
-                            else -> stringResource(R.string.action_add_photos)
-                        },
-                        maxLines = 1
-                    )
-                }
-            }
-            val linkButton: @Composable (Modifier) -> Unit = { buttonModifier ->
-                OutlinedButton(
-                    onClick = onUpgradeToAutoSyncFolder,
-                    modifier = buttonModifier
-                        .height(44.dp)
-                        .testTag("link_folder_album_${album.id}"),
-                    shape = MaterialTheme.shapes.medium,
-                    contentPadding = PaddingValues(horizontal = 10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Link,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(stringResource(R.string.action_auto_sync), maxLines = 1)
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_view_photos)) },
+                            leadingIcon = { Icon(Icons.Filled.PhotoLibrary, contentDescription = null) },
+                            onClick = { menuOpen = false; onViewPhotos() },
+                            modifier = Modifier.testTag("view_album_${album.id}")
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    when {
+                                        album.isLocalFolderSynced -> stringResource(R.string.action_sync_now)
+                                        album.isOnlineGoogleAlbum -> stringResource(R.string.action_sync_google)
+                                        else -> stringResource(R.string.action_add_photos)
+                                    }
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    if (album.isLocalFolderSynced || album.isOnlineGoogleAlbum) Icons.Filled.Sync else Icons.Filled.AddPhotoAlternate,
+                                    contentDescription = null
+                                )
+                            },
+                            enabled = !isSyncing,
+                            onClick = { menuOpen = false; onSyncOrAdd() },
+                            modifier = Modifier.testTag("sync_album_${album.id}")
+                        )
+                        if (!album.isLocalFolderSynced && !album.isOnlineGoogleAlbum) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_auto_sync)) },
+                                leadingIcon = { Icon(Icons.Filled.Link, contentDescription = null) },
+                                onClick = { menuOpen = false; onUpgradeToAutoSyncFolder() },
+                                modifier = Modifier.testTag("link_folder_album_${album.id}")
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_delete_album)) },
+                            leadingIcon = { Icon(Icons.Filled.DeleteOutline, contentDescription = null) },
+                            onClick = { menuOpen = false; onDelete() },
+                            modifier = Modifier.testTag("delete_album_${album.id}")
+                        )
+                    }
                 }
             }
 
-            // Three equal-width buttons truncate their labels on typical phone widths, so the primary
-            // "Use for Shuffle" action gets its own row when all three are shown.
-            if (showUseButton && showLinkButton) {
-                useButton(Modifier.fillMaxWidth())
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (showUseButton && !showLinkButton) useButton(Modifier.weight(1f))
-                syncButton(Modifier.weight(1f))
-                if (showLinkButton) linkButton(Modifier.weight(1f))
+            if (isSyncing) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
         }
     }
