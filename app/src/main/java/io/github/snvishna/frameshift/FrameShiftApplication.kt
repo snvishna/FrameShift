@@ -7,6 +7,7 @@ import io.github.snvishna.frameshift.data.photos.GooglePhotosApiFactory
 import io.github.snvishna.frameshift.data.photos.GooglePhotosAuthManager
 import io.github.snvishna.frameshift.data.preferences.SettingsRepository
 import io.github.snvishna.frameshift.data.repository.AlbumRepository
+import io.github.snvishna.frameshift.data.work.ImportWorkScheduler
 import io.github.snvishna.frameshift.wallpaper.RotationScheduler
 import io.github.snvishna.frameshift.wallpaper.WallpaperApplier
 import io.github.snvishna.frameshift.wallpaper.WallpaperRotator
@@ -42,6 +43,7 @@ class AppContainer(application: Application) {
         okHttpClient = okHttpClient
     )
     val googlePhotosAuthManager = GooglePhotosAuthManager()
+    val importWorkScheduler = ImportWorkScheduler(application)
     val wallpaperApplier = WallpaperApplier(application)
     val wallpaperRotator = WallpaperRotator(
         albumRepository = albumRepository,

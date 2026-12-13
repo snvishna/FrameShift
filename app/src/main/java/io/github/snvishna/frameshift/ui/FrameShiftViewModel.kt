@@ -7,6 +7,7 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.work.WorkInfo
 import io.github.snvishna.frameshift.AppContainer
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.local.PhotoEntity
@@ -20,8 +21,12 @@ import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperTarget
 import io.github.snvishna.frameshift.data.repository.AlbumRepository
 import io.github.snvishna.frameshift.data.repository.PickerSessionProgress
+import io.github.snvishna.frameshift.data.work.ImportWork
+import io.github.snvishna.frameshift.data.work.ImportWorkScheduler
 import io.github.snvishna.frameshift.wallpaper.RotationScheduler
 import io.github.snvishna.frameshift.wallpaper.WallpaperRotator
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -36,6 +41,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
 
 sealed class UiEvent {
     data class LaunchGoogleConsent(val intentSenderRequest: IntentSenderRequest) : UiEvent()
@@ -62,12 +69,27 @@ class FrameShiftViewModel(
     private val settingsRepository: SettingsRepository,
     private val googlePhotosAuthManager: GooglePhotosAuthManager,
     private val wallpaperRotator: WallpaperRotator,
-    private val rotationScheduler: RotationScheduler
+    private val rotationScheduler: RotationScheduler,
+    private val importWorkScheduler: ImportWorkScheduler
 ) : ViewModel() {
 
     private val _pickerProgress = MutableStateFlow<PickerSessionProgress>(PickerSessionProgress.Idle)
-    private val _isImportingLocal = MutableStateFlow(false)
-    private val _localImportText = MutableStateFlow("")
+
+    /** Progress text of an in-process (non-WorkManager) local import, or null when idle. */
+    private val _inlineImportText = MutableStateFlow<String?>(null)
+
+    /** Progress text of the active background system-picker import, or null when idle. */
+    private val _systemPickerWorkText = MutableStateFlow<String?>(null)
+
+    /** Progress text of the active background folder link, or null when idle. */
+    private val _folderWorkText = MutableStateFlow<String?>(null)
+
+    private val localImportTextFlow: Flow<String?> = combine(
+        _inlineImportText,
+        _systemPickerWorkText,
+        _folderWorkText
+    ) { inline, picker, folder -> inline ?: picker ?: folder }
+
     private val _syncingAlbumId = MutableStateFlow<Long?>(null)
     private val _isRotatingNow = MutableStateFlow(false)
 
@@ -76,7 +98,16 @@ class FrameShiftViewModel(
 
     private var pendingGoogleAlbumId: Long? = null
     private var pendingGoogleAlbumName: String = "Google Photos Album"
-    private var pickerPollingJob: Job? = null
+    private var pickerSessionJob: Job? = null
+    private var pickerWorkId: UUID? = null
+
+    /**
+     * Import work observed in a non-finished state by this ViewModel (or enqueued by it). Completion
+     * snackbars are only shown for these, so finished work from an earlier session is not replayed.
+     */
+    private val seenActiveWorkIds = mutableSetOf<UUID>()
+    private val handledFinishedWorkIds = mutableSetOf<UUID>()
+    private val cancelledWorkIds = mutableSetOf<UUID>()
 
     private val currentHomePhotoFlow: Flow<PhotoEntity?> = settingsRepository.settingsFlow
         .flatMapLatest { settings ->
@@ -100,12 +131,11 @@ class FrameShiftViewModel(
 
     private val busyStateFlow: Flow<BusyState> = combine(
         _pickerProgress,
-        _isImportingLocal,
-        _localImportText,
+        localImportTextFlow,
         _syncingAlbumId,
         _isRotatingNow
-    ) { picker, importing, importText, syncingId, rotating ->
-        BusyState(picker, importing, importText, syncingId, rotating)
+    ) { picker, importText, syncingId, rotating ->
+        BusyState(picker, importText != null, importText.orEmpty(), syncingId, rotating)
     }
 
     val uiState: StateFlow<FrameShiftUiState> = combine(
@@ -133,6 +163,110 @@ class FrameShiftViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = FrameShiftUiState()
     )
+
+    init {
+        observeImportWork(ImportWork.GOOGLE_PHOTOS_PICKER, ::onPickerWorkActive, ::onPickerWorkFinished)
+        observeImportWork(
+            ImportWork.SYSTEM_PICKER,
+            onActive = { info ->
+                _systemPickerWorkText.value = info?.let { it.progressText() ?: "Importing photos…" }
+            },
+            onFinished = { info ->
+                val message = if (info.state == WorkInfo.State.SUCCEEDED) {
+                    val count = info.outputData.getInt(ImportWork.KEY_IMPORTED_COUNT, 0)
+                    "Added $count photos to your reference album."
+                } else {
+                    info.outputData.getString(ImportWork.KEY_ERROR) ?: "Failed to import photos."
+                }
+                if (info.state != WorkInfo.State.CANCELLED) _events.tryEmit(UiEvent.ShowSnackbar(message))
+            }
+        )
+        observeImportWork(
+            ImportWork.LOCAL_FOLDER,
+            onActive = { info ->
+                _folderWorkText.value = info?.let { it.progressText() ?: "Scanning local phone folder…" }
+            },
+            onFinished = { info ->
+                val message = when (info.state) {
+                    WorkInfo.State.SUCCEEDED -> {
+                        val total = info.outputData.getInt(ImportWork.KEY_TOTAL_COUNT, 0)
+                        if (total > 0) {
+                            "Linked folder ($total photos). New pictures will sync automatically!"
+                        } else {
+                            "Linked local folder — new photos added to it will auto-sync into your shuffle."
+                        }
+                    }
+                    else -> info.outputData.getString(ImportWork.KEY_ERROR) ?: "Failed to link local folder."
+                }
+                if (info.state != WorkInfo.State.CANCELLED) _events.tryEmit(UiEvent.ShowSnackbar(message))
+            }
+        )
+    }
+
+    /**
+     * Mirrors a unique import work chain into UI state. [onFinished] runs once per finished work
+     * that this ViewModel saw active; [onActive] then receives the running (or queued) work, or
+     * null when nothing is in flight.
+     */
+    private fun observeImportWork(
+        uniqueWorkName: String,
+        onActive: (WorkInfo?) -> Unit,
+        onFinished: (WorkInfo) -> Unit
+    ) {
+        viewModelScope.launch {
+            importWorkScheduler.observe(uniqueWorkName).collect { infos ->
+                infos.filterNot { it.state.isFinished }.forEach { seenActiveWorkIds += it.id }
+                infos.filter { it.state.isFinished && it.id in seenActiveWorkIds && handledFinishedWorkIds.add(it.id) }
+                    .forEach(onFinished)
+                val active = infos.filter { !it.state.isFinished && it.id !in cancelledWorkIds }
+                onActive(active.firstOrNull { it.state == WorkInfo.State.RUNNING } ?: active.firstOrNull())
+            }
+        }
+    }
+
+    private fun WorkInfo.progressText(): String? =
+        progress.getString(ImportWork.KEY_PROGRESS_TEXT)?.takeIf { it.isNotBlank() }
+
+    private fun onPickerWorkActive(info: WorkInfo?) {
+        if (info == null) return
+        pickerWorkId = info.id
+        val progress = info.progress
+        if (progress.getString(ImportWork.KEY_PHASE) == ImportWork.PHASE_DOWNLOADING) {
+            _pickerProgress.value = PickerSessionProgress.DownloadingPhotos(
+                completed = progress.getInt(ImportWork.KEY_PROGRESS_DONE, 0),
+                total = progress.getInt(ImportWork.KEY_PROGRESS_TOTAL, 0)
+            )
+        } else if (_pickerProgress.value !is PickerSessionProgress.AwaitingUserSelection) {
+            // E.g. the app was restarted while the user was still picking.
+            _pickerProgress.value = PickerSessionProgress.AwaitingUserSelection(
+                sessionId = progress.getString(ImportWork.KEY_SESSION_ID).orEmpty(),
+                pickerUri = progress.getString(ImportWork.KEY_PICKER_URI).orEmpty()
+            )
+        }
+    }
+
+    private fun onPickerWorkFinished(info: WorkInfo) {
+        when (info.state) {
+            WorkInfo.State.SUCCEEDED -> {
+                val albumId = info.outputData.getLong(ImportWork.KEY_ALBUM_ID, ImportWork.NO_ALBUM)
+                val count = info.outputData.getInt(ImportWork.KEY_IMPORTED_COUNT, 0)
+                _pickerProgress.value = PickerSessionProgress.Completed(albumId, count)
+                val message = if (count > 0) {
+                    "Synced $count Google Photos into your album."
+                } else {
+                    "Google Photos album is already up to date."
+                }
+                _events.tryEmit(UiEvent.ShowSnackbar(message))
+            }
+            WorkInfo.State.FAILED -> {
+                val msg = info.outputData.getString(ImportWork.KEY_ERROR) ?: "Google Photos import failed."
+                _pickerProgress.value = PickerSessionProgress.Failed(msg)
+                _events.tryEmit(UiEvent.ShowSnackbar(msg))
+            }
+            // Cancelled by the user (state already reset) or replaced by a newer session.
+            else -> Unit
+        }
+    }
 
     fun observePhotosForAlbum(albumId: Long): Flow<List<PhotoEntity>> =
         albumRepository.observePhotosInAlbum(albumId)
@@ -200,8 +334,8 @@ class FrameShiftViewModel(
     }
 
     private fun launchPickerSessionWithToken(accessToken: String) {
-        pickerPollingJob?.cancel()
-        pickerPollingJob = viewModelScope.launch {
+        pickerSessionJob?.cancel()
+        pickerSessionJob = viewModelScope.launch {
             _pickerProgress.value = PickerSessionProgress.CreatingSession
             val sessionResult = albumRepository.createGooglePhotosPickerSession(accessToken)
             if (sessionResult.isFailure) {
@@ -213,38 +347,26 @@ class FrameShiftViewModel(
 
             val session = sessionResult.getOrThrow()
             val pickerUri = session.pickerUri.orEmpty()
-            _pickerProgress.value = PickerSessionProgress.AwaitingUserSelection(session.id, pickerUri)
-            _events.tryEmit(UiEvent.OpenPickerUri(pickerUri))
-
-            val importResult = albumRepository.pollAndImportPickerSession(
+            // Polling (up to 5 minutes while the user is in the Custom Tab) and downloading run in
+            // WorkManager so they survive FrameShift being backgrounded or killed meanwhile.
+            val workId = importWorkScheduler.enqueueGooglePhotosImport(
                 accessToken = accessToken,
                 session = session,
                 targetAlbumId = pendingGoogleAlbumId,
-                newAlbumName = pendingGoogleAlbumName,
-                onProgress = { progress -> _pickerProgress.value = progress }
+                newAlbumName = pendingGoogleAlbumName
             )
-
-            importResult.onSuccess { (albumId, count) ->
-                _pickerProgress.value = PickerSessionProgress.Completed(albumId, count)
-                if (uiState.value.settings.activeAlbumId == null) {
-                    settingsRepository.setActiveAlbum(albumId)
-                }
-                val message = if (count > 0) {
-                    "Synced $count Google Photos into your album."
-                } else {
-                    "Google Photos album is already up to date."
-                }
-                _events.tryEmit(UiEvent.ShowSnackbar(message))
-            }.onFailure { err ->
-                val msg = err.localizedMessage ?: "Google Photos import failed."
-                _pickerProgress.value = PickerSessionProgress.Failed(msg)
-                _events.tryEmit(UiEvent.ShowSnackbar(msg))
-            }
+            seenActiveWorkIds += workId
+            pickerWorkId = workId
+            _pickerProgress.value = PickerSessionProgress.AwaitingUserSelection(session.id, pickerUri)
+            _events.tryEmit(UiEvent.OpenPickerUri(pickerUri))
         }
     }
 
     fun cancelPickerSession() {
-        pickerPollingJob?.cancel()
+        pickerSessionJob?.cancel()
+        pickerWorkId?.let { cancelledWorkIds += it }
+        pickerWorkId = null
+        importWorkScheduler.cancelGooglePhotosImport()
         _pickerProgress.value = PickerSessionProgress.Idle
     }
 
@@ -261,27 +383,52 @@ class FrameShiftViewModel(
     ) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
-            _isImportingLocal.value = true
-            _localImportText.value = "Importing 0 / ${uris.size}…"
-            try {
-                val (albumId, count) = albumRepository.importFromSystemPhotoPicker(
-                    targetAlbumId = targetAlbumId,
-                    newAlbumName = newAlbumName,
-                    uris = uris,
-                    onProgress = { done, total ->
-                        _localImportText.value = "Caching $done / $total photos…"
-                    }
-                )
-                if (albumId > 0L && uiState.value.settings.activeAlbumId == null) {
-                    settingsRepository.setActiveAlbum(albumId)
+            // Picker URIs are only guaranteed readable while the receiving activity holds its
+            // temporary grant. Hand the copy to WorkManager only if every URI could be persisted;
+            // otherwise copy in-process as before.
+            val workId = withContext(Dispatchers.IO) {
+                if (!albumRepository.takePersistableReadAccess(uris)) return@withContext null
+                runCatching {
+                    importWorkScheduler.enqueueSystemPickerImport(uris, targetAlbumId, newAlbumName)
+                }.getOrElse {
+                    albumRepository.releasePersistableReadAccess(uris)
+                    null
                 }
-                _events.tryEmit(UiEvent.ShowSnackbar("Added $count photos to your reference album."))
-            } catch (e: Exception) {
-                _events.tryEmit(UiEvent.ShowSnackbar("Failed to import photos: ${e.localizedMessage}"))
-            } finally {
-                _isImportingLocal.value = false
-                _localImportText.value = ""
             }
+            if (workId != null) {
+                seenActiveWorkIds += workId
+                _systemPickerWorkText.value = "Importing 0 / ${uris.size}…"
+            } else {
+                importFromSystemPickerInProcess(uris, targetAlbumId, newAlbumName)
+            }
+        }
+    }
+
+    private suspend fun importFromSystemPickerInProcess(
+        uris: List<Uri>,
+        targetAlbumId: Long?,
+        newAlbumName: String
+    ) {
+        _inlineImportText.value = "Importing 0 / ${uris.size}…"
+        try {
+            val (albumId, count) = albumRepository.importFromSystemPhotoPicker(
+                targetAlbumId = targetAlbumId,
+                newAlbumName = newAlbumName,
+                uris = uris,
+                onProgress = { done, total ->
+                    _inlineImportText.value = "Caching $done / $total photos…"
+                }
+            )
+            if (albumId > 0L && settingsRepository.getCurrentSettings().activeAlbumId == null) {
+                settingsRepository.setActiveAlbum(albumId)
+            }
+            _events.tryEmit(UiEvent.ShowSnackbar("Added $count photos to your reference album."))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _events.tryEmit(UiEvent.ShowSnackbar("Failed to import photos: ${e.localizedMessage}"))
+        } finally {
+            _inlineImportText.value = null
         }
     }
 
@@ -293,36 +440,18 @@ class FrameShiftViewModel(
         existingAlbumId: Long? = null
     ) {
         viewModelScope.launch {
-            _isImportingLocal.value = true
-            _localImportText.value = "Scanning local phone folder…"
-            val result = albumRepository.linkAndSyncLocalFolder(
-                treeUri = treeUri,
-                customAlbumName = customAlbumName,
-                existingAlbumId = existingAlbumId,
-                onProgress = { done, total ->
-                    _localImportText.value = "Syncing $done / $total local photos…"
-                }
-            )
-            _isImportingLocal.value = false
-            _localImportText.value = ""
-
-            result.onSuccess { sync ->
-                settingsRepository.recordFolderSyncTimestamp(System.currentTimeMillis())
-                if (uiState.value.settings.autoSyncLocalFolders) {
-                    rotationScheduler.ensurePeriodicLocalFolderSync()
-                }
-                if (uiState.value.settings.activeAlbumId == null) {
-                    settingsRepository.setActiveAlbum(sync.albumId)
-                }
-                val msg = if (sync.totalCount > 0) {
-                    "Linked folder (${sync.totalCount} photos). New pictures will sync automatically!"
-                } else {
-                    "Linked local folder — new photos added to it will auto-sync into your shuffle."
-                }
-                _events.tryEmit(UiEvent.ShowSnackbar(msg))
-            }.onFailure { err ->
-                _events.tryEmit(UiEvent.ShowSnackbar(err.localizedMessage ?: "Failed to link local folder."))
+            // Persist the tree grant up front: the link and initial sync run in WorkManager, which
+            // may outlive the activity that received the temporary grant.
+            val persisted = withContext(Dispatchers.IO) {
+                albumRepository.takePersistableReadAccess(listOf(treeUri))
             }
+            if (!persisted) {
+                _events.tryEmit(UiEvent.ShowSnackbar("Could not keep access to that folder. Please choose it again."))
+                return@launch
+            }
+            val workId = importWorkScheduler.enqueueLocalFolderLink(treeUri, customAlbumName, existingAlbumId)
+            seenActiveWorkIds += workId
+            _folderWorkText.value = "Scanning local phone folder…"
         }
     }
 
@@ -508,7 +637,8 @@ class FrameShiftViewModel(
                         settingsRepository = container.settingsRepository,
                         googlePhotosAuthManager = container.googlePhotosAuthManager,
                         wallpaperRotator = container.wallpaperRotator,
-                        rotationScheduler = container.rotationScheduler
+                        rotationScheduler = container.rotationScheduler,
+                        importWorkScheduler = container.importWorkScheduler
                     ) as T
                 }
             }

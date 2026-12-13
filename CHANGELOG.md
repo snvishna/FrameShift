@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - *Home & Lock (Different)* no longer records a photo as shown on a screen where applying it failed.
 
 ### Changed
+- **Imports keep running in the background.** Google Photos Picker sessions (polling while you pick in the browser, then downloading), linking a local folder and importing a photo-picker selection now run in WorkManager as foreground work with a progress notification, so leaving the app or the system killing it no longer loses the import. Re-linking an already linked folder now syncs its existing album instead of creating a duplicate.
 - **Release APK is 85% smaller** (16.4 MB → 2.5 MB): R8 code and resource shrinking enabled, reflective Moshi adapter (and `kotlin-reflect`) removed in favor of the generated adapters, images converted to WebP.
 - Application ID is now `io.github.snvishna.frameshift` (debug builds add `.debug` and can be installed alongside releases).
 - Auto Backup is disabled: restored databases pointed at cached files and folder grants that no longer exist.

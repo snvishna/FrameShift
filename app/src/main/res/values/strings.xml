@@ -67,4 +67,10 @@
     <string name="cd_photo_thumbnail">Album photo thumbnail</string>
     <string name="cd_remove_photo">Remove photo from album</string>
     <string name="cd_back">Navigate back</string>
+    <string name="notif_import_channel_name">Photo Imports</string>
+    <string name="notif_import_channel_desc">Shows progress while photos are imported into your albums.</string>
+    <string name="notif_import_google_title">Importing from Google Photos</string>
+    <string name="notif_import_photos_title">Importing photos</string>
+    <string name="notif_import_folder_title">Syncing local folder</string>
+    <string name="notif_import_starting">Starting…</string>
 </resources>
