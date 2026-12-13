@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -91,6 +92,8 @@ fun AlbumsScreen(
     var nameDialogMode by remember { mutableStateOf<String?>(null) }
     var albumNameInput by remember { mutableStateOf("") }
     var albumToDelete by remember { mutableStateOf<AlbumWithCount?>(null) }
+    val defaultGoogleAlbumName = stringResource(R.string.default_album_name_google_photos)
+    val defaultSelectionAlbumName = stringResource(R.string.default_album_name_google_selection)
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -111,7 +114,7 @@ fun AlbumsScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Link an auto-syncing local phone folder so new photos join your shuffle automatically, or pick from Google Photos.",
+                        text = stringResource(R.string.albums_header_body),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -124,11 +127,11 @@ fun AlbumsScreen(
                     autoSyncEnabled = uiState.settings.autoSyncLocalFolders,
                     onSelectTab = { selectedSourceTab = it },
                     onStartGoogleApi = {
-                        albumNameInput = "Google Photos Album"
+                        albumNameInput = defaultGoogleAlbumName
                         nameDialogMode = "google_api"
                     },
                     onStartCloudPhotoPicker = {
-                        albumNameInput = "Google Photos Selection"
+                        albumNameInput = defaultSelectionAlbumName
                         nameDialogMode = "system_picker"
                     },
                     onStartLocalFolderLink = {
@@ -162,7 +165,8 @@ fun AlbumsScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = uiState.localImportProgressText.ifBlank { "Syncing album…" },
+                                text = uiState.localImportProgressText?.asString()
+                                    ?: stringResource(R.string.albums_syncing_album),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
@@ -182,12 +186,12 @@ fun AlbumsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Connected Albums (${uiState.albums.size})",
+                            text = stringResource(R.string.albums_connected_count, uiState.albums.size),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Tap an album to inspect photos",
+                            text = stringResource(R.string.albums_tap_to_inspect),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -237,12 +241,12 @@ fun AlbumsScreen(
                                 modifier = Modifier.size(36.dp)
                             )
                             Text(
-                                text = "No Reference Albums Yet",
+                                text = stringResource(R.string.albums_empty_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Link a local folder on your phone for automatic syncing, or pick photos from Google Photos above.",
+                                text = stringResource(R.string.albums_empty_body),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -261,16 +265,16 @@ fun AlbumsScreen(
             onDismissRequest = { nameDialogMode = null },
             title = {
                 Text(
-                    text = if (isLocalFolder) "Link Auto-Sync Local Folder" else stringResource(R.string.dialog_album_name_title)
+                    text = if (isLocalFolder) stringResource(R.string.action_link_auto_sync_folder) else stringResource(R.string.dialog_album_name_title)
                 )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = if (isLocalFolder) {
-                            "Give this synced folder a label (or leave blank to use the folder's own name). Any new pictures added to this folder will automatically enter the shuffle."
+                            stringResource(R.string.dialog_local_folder_name_body)
                         } else {
-                            "Label this Google Photos collection so you can switch albums anytime."
+                            stringResource(R.string.dialog_album_name_body)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -281,7 +285,7 @@ fun AlbumsScreen(
                         singleLine = true,
                         placeholder = {
                             Text(
-                                if (isLocalFolder) "Optional (defaults to folder name)"
+                                if (isLocalFolder) stringResource(R.string.dialog_local_folder_name_hint)
                                 else stringResource(R.string.dialog_album_name_hint)
                             )
                         },
@@ -298,8 +302,8 @@ fun AlbumsScreen(
                         val label = albumNameInput.trim()
                         nameDialogMode = null
                         when (mode) {
-                            "google_api" -> onConnectGooglePhotosApi(label.ifBlank { "Google Photos Album" }, null)
-                            "system_picker" -> onOpenSystemPhotoPicker(label.ifBlank { "Google Photos Album" }, null)
+                            "google_api" -> onConnectGooglePhotosApi(label.ifBlank { defaultGoogleAlbumName }, null)
+                            "system_picker" -> onOpenSystemPhotoPicker(label.ifBlank { defaultGoogleAlbumName }, null)
                             "local_folder" -> onLinkLocalFolder(label.ifBlank { null }, null)
                         }
                     },
@@ -319,11 +323,9 @@ fun AlbumsScreen(
     albumToDelete?.let { album ->
         AlertDialog(
             onDismissRequest = { albumToDelete = null },
-            title = { Text("Delete \"${album.name}\"?") },
+            title = { Text(stringResource(R.string.dialog_delete_album_title, album.name)) },
             text = {
-                Text(
-                    "This removes the reference album and its local FrameShift cache. Your original phone files and Google Photos are never deleted."
-                )
+                Text(stringResource(R.string.dialog_delete_album_body))
             },
             confirmButton = {
                 Button(
@@ -333,7 +335,7 @@ fun AlbumsScreen(
                     },
                     modifier = Modifier.testTag("confirm_delete_album_button")
                 ) {
-                    Text("Delete")
+                    Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
@@ -373,7 +375,7 @@ private fun SourceConnectCard(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 SourceTabButton(
-                    label = "Local Phone Folder",
+                    label = stringResource(R.string.source_tab_local_folder),
                     icon = Icons.Filled.FolderCopy,
                     selected = selectedTab == AlbumSourceTab.LOCAL_PHONE,
                     onClick = { onSelectTab(AlbumSourceTab.LOCAL_PHONE) },
@@ -382,7 +384,7 @@ private fun SourceConnectCard(
                         .testTag("source_tab_local")
                 )
                 SourceTabButton(
-                    label = "Google Photos",
+                    label = stringResource(R.string.source_google_photos),
                     icon = Icons.Filled.CloudQueue,
                     selected = selectedTab == AlbumSourceTab.ONLINE_GOOGLE,
                     onClick = { onSelectTab(AlbumSourceTab.ONLINE_GOOGLE) },
@@ -396,9 +398,9 @@ private fun SourceConnectCard(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = if (autoSyncEnabled) {
-                            "Link any folder on your phone (e.g., Pictures, Wallpapers, DCIM). FrameShift watches the folder and automatically adds new pictures to your shuffle."
+                            stringResource(R.string.source_local_body_auto_sync)
                         } else {
-                            "Link any folder on your phone to import and sync its photos on demand."
+                            stringResource(R.string.source_local_body_manual)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -419,7 +421,7 @@ private fun SourceConnectCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Link Auto-Sync Local Folder",
+                            text = stringResource(R.string.action_link_auto_sync_folder),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -439,7 +441,7 @@ private fun SourceConnectCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Pick Specific Photos Manually",
+                            text = stringResource(R.string.action_pick_photos_manually),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -447,7 +449,7 @@ private fun SourceConnectCard(
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "Browse your Google Photos albums directly using Android's built-in Cloud Photo Picker — no extra account configuration required.",
+                        text = stringResource(R.string.source_google_body),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -467,7 +469,7 @@ private fun SourceConnectCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Browse Google Photos Albums",
+                            text = stringResource(R.string.action_browse_google_photos),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -487,7 +489,7 @@ private fun SourceConnectCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Cloud Picker API (OAuth Setup)",
+                            text = stringResource(R.string.action_cloud_picker_api),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -548,7 +550,7 @@ private fun PickerProgressCard(
                 is PickerSessionProgress.CreatingSession -> {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Text("Connecting to Google Photos Picker…", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.picker_connecting), style = MaterialTheme.typography.titleSmall)
                     }
                 }
                 is PickerSessionProgress.AwaitingUserSelection -> {
@@ -564,12 +566,17 @@ private fun PickerProgressCard(
                     )
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     TextButton(onClick = onCancel) {
-                        Text("Cancel Session")
+                        Text(stringResource(R.string.action_cancel_session))
                     }
                 }
                 is PickerSessionProgress.DownloadingPhotos -> {
                     Text(
-                        text = "Downloading ${progress.completed} / ${progress.total} Google Photos…",
+                        text = pluralStringResource(
+                            R.plurals.picker_downloading_progress,
+                            progress.total,
+                            progress.completed,
+                            progress.total
+                        ),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -586,20 +593,24 @@ private fun PickerProgressCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Synced ${progress.importedCount} Google Photos!",
+                            text = pluralStringResource(
+                                R.plurals.picker_synced_count,
+                                progress.importedCount,
+                                progress.importedCount
+                            ),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
-                        TextButton(onClick = onDismiss) { Text("Done") }
+                        TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
                     }
                 }
                 is PickerSessionProgress.Failed -> {
                     Text(
-                        text = progress.message,
+                        text = progress.message.asString(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
-                    TextButton(onClick = onDismiss) { Text("Dismiss") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_dismiss)) }
                 }
                 PickerSessionProgress.Idle -> Unit
             }
@@ -620,10 +631,10 @@ private fun AlbumListCard(
     onDelete: () -> Unit
 ) {
     val sourceBadge = when {
-        album.isLocalFolderSynced && autoSyncEnabled -> "Auto-Sync Folder"
-        album.isLocalFolderSynced -> "Linked Local Folder"
-        album.sourceType == AlbumSourceType.GOOGLE_PHOTOS_API.name -> "Google Photos API"
-        else -> "Manual Photo Selection"
+        album.isLocalFolderSynced && autoSyncEnabled -> stringResource(R.string.source_badge_auto_sync_folder)
+        album.isLocalFolderSynced -> stringResource(R.string.source_badge_linked_folder)
+        album.sourceType == AlbumSourceType.GOOGLE_PHOTOS_API.name -> stringResource(R.string.source_badge_google_photos_api)
+        else -> stringResource(R.string.source_badge_manual_selection)
     }
 
     Card(
@@ -703,7 +714,7 @@ private fun AlbumListCard(
                     }
 
                     Text(
-                        text = "${album.photoCount} photos",
+                        text = pluralStringResource(R.plurals.photo_count, album.photoCount, album.photoCount),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -794,10 +805,10 @@ private fun AlbumListCard(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = when {
-                            isSyncing -> "Syncing…"
-                            album.isLocalFolderSynced -> "Sync Now"
-                            album.isOnlineGoogleAlbum -> "Sync Google"
-                            else -> "Add Photos"
+                            isSyncing -> stringResource(R.string.action_syncing)
+                            album.isLocalFolderSynced -> stringResource(R.string.action_sync_now)
+                            album.isOnlineGoogleAlbum -> stringResource(R.string.action_sync_google)
+                            else -> stringResource(R.string.action_add_photos)
                         },
                         maxLines = 1
                     )
@@ -818,7 +829,7 @@ private fun AlbumListCard(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
-                    Text("Auto-Sync", maxLines = 1)
+                    Text(stringResource(R.string.action_auto_sync), maxLines = 1)
                 }
             }
 

@@ -26,6 +26,7 @@ import io.github.snvishna.frameshift.FrameShiftApplication
 import io.github.snvishna.frameshift.MainActivity
 import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.data.local.AlbumSourceType
+import io.github.snvishna.frameshift.intervalText
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +59,7 @@ class WallpaperRotationService : Service() {
                         if (settings.pauseWhenScreenOff) {
                             // Suspend timer loop completely while screen is asleep — zero wakeups!
                             timerJob?.cancel()
-                            updateNotification("Paused while screen is off (saving battery)")
+                            updateNotification(getString(R.string.notif_status_paused_screen_off))
                         }
                     }
                 }
@@ -110,7 +111,7 @@ class WallpaperRotationService : Service() {
 
             ACTION_ENSURE_RUNNING -> {
                 ensureNotificationChannel()
-                startForegroundSafe(buildNotification("Active wallpaper shuffle"))
+                startForegroundSafe(buildNotification(getString(R.string.notif_status_active)))
                 if (timerJob?.isActive != true) {
                     serviceScope.launch {
                         val settings = container.settingsRepository.getCurrentSettings()
@@ -123,7 +124,7 @@ class WallpaperRotationService : Service() {
 
             ACTION_SHUFFLE_NOW -> {
                 ensureNotificationChannel()
-                startForegroundSafe(buildNotification("Shuffling next wallpaper…"))
+                startForegroundSafe(buildNotification(getString(R.string.notif_status_shuffling_next)))
                 restartRotationLoop(applyImmediately = true)
                 return START_STICKY
             }
@@ -131,7 +132,7 @@ class WallpaperRotationService : Service() {
             else -> {
                 ensureNotificationChannel()
                 val applyNow = intent?.getBooleanExtra(EXTRA_APPLY_IMMEDIATELY, true) ?: true
-                startForegroundSafe(buildNotification("Active wallpaper shuffle"))
+                startForegroundSafe(buildNotification(getString(R.string.notif_status_active)))
                 restartRotationLoop(applyImmediately = applyNow)
                 return START_STICKY
             }
@@ -156,20 +157,26 @@ class WallpaperRotationService : Service() {
 
                 // Battery protection #1: Do not decode/apply while screen is off
                 if (settings.pauseWhenScreenOff && !isScreenInteractive()) {
-                    updateNotification("Paused while screen is off (saving battery)")
+                    updateNotification(getString(R.string.notif_status_paused_screen_off))
                     break // BroadcastReceiver wakes loop cleanly on ACTION_SCREEN_ON
                 }
 
                 // Battery protection #2: Pause while Android Battery Saver or low battery (<= 15%) is active
                 if (settings.respectBatterySaver && isPowerConstrained()) {
-                    updateNotification("Paused for Battery Saver")
+                    updateNotification(getString(R.string.notif_status_paused_battery_saver))
                     delay(60_000L)
                     continue
                 }
 
                 val albumName = container.albumRepository.getAlbumById(settings.activeAlbumId)?.name
-                    ?: "Active Album"
-                updateNotification("Shuffling \"$albumName\" every ${settings.formattedInterval()}")
+                    ?: getString(R.string.notif_active_album_fallback)
+                updateNotification(
+                    getString(
+                        R.string.notif_status_shuffling_album,
+                        albumName,
+                        intervalText(settings.intervalValue, settings.intervalUnit).asString(resources)
+                    )
+                )
 
                 if (shouldApplyNow) {
                     container.wallpaperRotator.rotateOnce(scheduleNext = true)

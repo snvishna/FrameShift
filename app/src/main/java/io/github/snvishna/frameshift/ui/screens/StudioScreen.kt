@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -83,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import io.github.snvishna.frameshift.R
+import io.github.snvishna.frameshift.intervalText
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.local.PhotoEntity
 import io.github.snvishna.frameshift.data.preferences.SystemThemeMode
@@ -179,7 +181,7 @@ fun StudioScreen(
             } else {
                 QuickSummaryGrid(
                     activeAlbum = activeAlbum,
-                    intervalLabel = settings.formattedInterval(),
+                    intervalLabel = intervalText(settings.intervalValue, settings.intervalUnit).asString(),
                     targetLabel = targetShortLabel(settings.wallpaperTarget),
                     totalShifts = settings.totalSwitchesCount,
                     scaleLabel = scaleShortLabel(settings.scaleMode),
@@ -422,16 +424,20 @@ private fun LivePhoneStageCard(
                                 modifier = Modifier.size(28.dp)
                             )
                             Text(
-                                text = if (previewLockScreen) "Lock Screen Untouched" else "Home Screen Untouched",
+                                text = if (previewLockScreen) {
+                                    stringResource(R.string.studio_lock_untouched)
+                                } else {
+                                    stringResource(R.string.studio_home_untouched)
+                                },
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center
                             )
                             Text(
                                 text = if (previewLockScreen) {
-                                    "Only your Home screen wallpaper rotates."
+                                    stringResource(R.string.studio_only_home_rotates)
                                 } else {
-                                    "Only your Lock screen wallpaper rotates."
+                                    stringResource(R.string.studio_only_lock_rotates)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -516,10 +522,15 @@ private fun LivePhoneStageCard(
 
             Text(
                 text = when {
-                    isCurrentTabUntouched -> "Protected — only ${targetShortLabel(wallpaperTarget)} updates"
+                    isCurrentTabUntouched -> stringResource(R.string.studio_protected_caption, targetShortLabel(wallpaperTarget))
                     displayedPhoto != null -> displayedPhoto.fileName
-                    activeAlbum != null -> "Ready to shuffle \"${activeAlbum.name}\" (${activeAlbum.photoCount} photos)"
-                    else -> "Preview — Twilight Horizon"
+                    activeAlbum != null -> pluralStringResource(
+                        R.plurals.studio_ready_to_shuffle,
+                        activeAlbum.photoCount,
+                        activeAlbum.name,
+                        activeAlbum.photoCount
+                    )
+                    else -> stringResource(R.string.studio_preview_placeholder_caption)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -695,7 +706,7 @@ private fun HomeScreenOverlay(modifier: Modifier = Modifier) {
                     modifier = Modifier.size(11.dp)
                 )
                 Text(
-                    text = "FrameShift",
+                    text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                     color = Color.White.copy(alpha = 0.92f)
                 )
@@ -768,7 +779,7 @@ private fun EmptyGalleryWelcomeCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Link an auto-syncing local phone folder or browse your Google Photos albums to start shuffling your wallpapers automatically.",
+                    text = stringResource(R.string.empty_studio_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -792,7 +803,7 @@ private fun EmptyGalleryWelcomeCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Local Folder", maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.action_local_folder), maxLines = 1, style = MaterialTheme.typography.labelLarge)
                     }
 
                     OutlinedButton(
@@ -810,7 +821,7 @@ private fun EmptyGalleryWelcomeCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Google Photos", maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.source_google_photos), maxLines = 1, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -836,11 +847,15 @@ private fun QuickSummaryGrid(
         ) {
             SummaryMetricCard(
                 label = stringResource(R.string.label_active_album),
-                value = activeAlbum?.name ?: "None selected",
+                value = activeAlbum?.name ?: stringResource(R.string.summary_no_album_selected),
                 supporting = activeAlbum?.let {
-                    val src = if (it.isLocalFolderSynced) "Auto-Sync Folder" else "Google Photos"
-                    "${it.photoCount} photos • $src"
-                } ?: "Tap to choose",
+                    val src = if (it.isLocalFolderSynced) {
+                        stringResource(R.string.source_badge_auto_sync_folder)
+                    } else {
+                        stringResource(R.string.source_google_photos)
+                    }
+                    pluralStringResource(R.plurals.summary_album_photos_source, it.photoCount, it.photoCount, src)
+                } ?: stringResource(R.string.summary_tap_to_choose),
                 icon = Icons.Filled.PhotoLibrary,
                 onClick = onOpenAlbums,
                 modifier = Modifier
@@ -850,7 +865,7 @@ private fun QuickSummaryGrid(
             SummaryMetricCard(
                 label = stringResource(R.string.label_interval),
                 value = intervalLabel,
-                supporting = "Battery-smart timer",
+                supporting = stringResource(R.string.summary_interval_supporting),
                 icon = Icons.Filled.Schedule,
                 onClick = onOpenSchedule,
                 useMonoValue = true,
@@ -867,7 +882,7 @@ private fun QuickSummaryGrid(
             SummaryMetricCard(
                 label = stringResource(R.string.label_target_screen),
                 value = targetLabel,
-                supporting = "$scaleLabel • $themeLabel",
+                supporting = stringResource(R.string.summary_scale_theme, scaleLabel, themeLabel),
                 icon = Icons.Filled.Smartphone,
                 onClick = onOpenSchedule,
                 modifier = Modifier
@@ -877,7 +892,7 @@ private fun QuickSummaryGrid(
             SummaryMetricCard(
                 label = stringResource(R.string.label_total_shifts),
                 value = totalShifts.toString(),
-                supporting = "Wallpapers cycled",
+                supporting = stringResource(R.string.summary_shifts_supporting),
                 icon = Icons.Filled.Shuffle,
                 onClick = onOpenSchedule,
                 useMonoValue = true,
@@ -947,25 +962,34 @@ private fun SummaryMetricCard(
     }
 }
 
-private fun targetShortLabel(target: WallpaperTarget): String = when (target) {
-    WallpaperTarget.HOME -> "Home Only"
-    WallpaperTarget.LOCK -> "Lock Only"
-    WallpaperTarget.BOTH -> "Home & Lock"
-    WallpaperTarget.INDEPENDENT_BOTH -> "Split Shuffle"
-}
+@Composable
+private fun targetShortLabel(target: WallpaperTarget): String = stringResource(
+    when (target) {
+        WallpaperTarget.HOME -> R.string.target_short_home
+        WallpaperTarget.LOCK -> R.string.target_short_lock
+        WallpaperTarget.BOTH -> R.string.target_short_both
+        WallpaperTarget.INDEPENDENT_BOTH -> R.string.target_short_independent
+    }
+)
 
-private fun scaleShortLabel(mode: WallpaperScaleMode): String = when (mode) {
-    WallpaperScaleMode.SMART_FIT -> "Smart Fit"
-    WallpaperScaleMode.FILL_CROP -> "Fill Crop"
-    WallpaperScaleMode.FIT_BLUR -> "Fit + Blur"
-    WallpaperScaleMode.FIT_SOLID -> "Fit Solid"
-}
+@Composable
+private fun scaleShortLabel(mode: WallpaperScaleMode): String = stringResource(
+    when (mode) {
+        WallpaperScaleMode.SMART_FIT -> R.string.scale_short_smart_fit
+        WallpaperScaleMode.FILL_CROP -> R.string.scale_short_fill_crop
+        WallpaperScaleMode.FIT_BLUR -> R.string.scale_short_fit_blur
+        WallpaperScaleMode.FIT_SOLID -> R.string.scale_short_fit_solid
+    }
+)
 
-private fun themeShortLabel(mode: SystemThemeMode): String = when (mode) {
-    SystemThemeMode.ADAPT_SYSTEM -> "System Tone"
-    SystemThemeMode.SYSTEM_ACCENT_HARMONY -> "Dynamic Tint"
-    SystemThemeMode.ORIGINAL -> "Original"
-}
+@Composable
+private fun themeShortLabel(mode: SystemThemeMode): String = stringResource(
+    when (mode) {
+        SystemThemeMode.ADAPT_SYSTEM -> R.string.theme_short_adapt_system
+        SystemThemeMode.SYSTEM_ACCENT_HARMONY -> R.string.theme_short_accent_harmony
+        SystemThemeMode.ORIGINAL -> R.string.theme_short_original
+    }
+)
 
 private fun formatCountdown(totalSeconds: Long): String {
     val hours = totalSeconds / 3600

@@ -19,6 +19,7 @@ import android.os.Build
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
+import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.data.preferences.SystemThemeMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +42,7 @@ open class WallpaperApplier(private val context: Context) {
     ): Result<Unit> = withContext(Dispatchers.IO) {
         val file = File(filePath)
         if (!file.exists() || file.length() == 0L) {
-            return@withContext Result.failure(IllegalStateException("Photo file is missing from cache."))
+            return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_photo_missing_from_cache)))
         }
 
         val (targetWidth, targetHeight) = resolveScreenSize()
@@ -49,7 +50,7 @@ open class WallpaperApplier(private val context: Context) {
         var composed: Bitmap? = null
         try {
             decoded = decodeScaledBitmap(file, targetWidth, targetHeight)
-                ?: return@withContext Result.failure(IllegalStateException("Unable to decode wallpaper image."))
+                ?: return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_decode_wallpaper)))
 
             val isSystemDark = isSystemInDarkMode()
             composed = composeWallpaperBitmap(

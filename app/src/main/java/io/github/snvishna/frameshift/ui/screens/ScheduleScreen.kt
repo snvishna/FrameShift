@@ -204,7 +204,7 @@ fun ScheduleScreen(
                                 .testTag("interval_decrement_button"),
                             colors = IconButtonDefaults.filledTonalIconButtonColors()
                         ) {
-                            Icon(imageVector = Icons.Filled.Remove, contentDescription = "Decrease interval")
+                            Icon(imageVector = Icons.Filled.Remove, contentDescription = stringResource(R.string.cd_decrease_interval))
                         }
 
                         OutlinedTextField(
@@ -227,9 +227,9 @@ fun ScheduleScreen(
                             suffix = {
                                 Text(
                                     text = when (settings.intervalUnit) {
-                                        IntervalUnit.SECONDS -> "sec"
-                                        IntervalUnit.MINUTES -> "min"
-                                        IntervalUnit.HOURS -> "hr"
+                                        IntervalUnit.SECONDS -> stringResource(R.string.interval_suffix_seconds)
+                                        IntervalUnit.MINUTES -> stringResource(R.string.interval_suffix_minutes)
+                                        IntervalUnit.HOURS -> stringResource(R.string.interval_suffix_hours)
                                     },
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -250,7 +250,7 @@ fun ScheduleScreen(
                                 .testTag("interval_increment_button"),
                             colors = IconButtonDefaults.filledTonalIconButtonColors()
                         ) {
-                            Icon(imageVector = Icons.Filled.Add, contentDescription = "Increase interval")
+                            Icon(imageVector = Icons.Filled.Add, contentDescription = stringResource(R.string.cd_increase_interval))
                         }
                     }
 
@@ -264,12 +264,17 @@ fun ScheduleScreen(
                                 IntervalUnit.MINUTES -> "m"
                                 IntervalUnit.HOURS -> "h"
                             }
+                            val presetLabelRes = when (settings.intervalUnit) {
+                                IntervalUnit.SECONDS -> R.string.interval_preset_seconds
+                                IntervalUnit.MINUTES -> R.string.interval_preset_minutes
+                                IntervalUnit.HOURS -> R.string.interval_preset_hours
+                            }
                             FilterChip(
                                 selected = settings.intervalValue == preset,
                                 onClick = { onUpdateInterval(preset, settings.intervalUnit) },
                                 label = {
                                     Text(
-                                        text = "$preset$suffix",
+                                        text = stringResource(presetLabelRes, preset),
                                         style = MaterialTheme.typography.labelMedium.copy(fontFamily = TimerMonoFamily)
                                     )
                                 },
@@ -295,7 +300,7 @@ fun ScheduleScreen(
                             )
                             Text(
                                 text = if (settings.usesForegroundTimer) {
-                                    "Screen-aware live timer: pauses completely while screen is off so battery stays protected."
+                                    stringResource(R.string.engine_live_timer_note)
                                 } else {
                                     stringResource(R.string.engine_battery_saver_note)
                                 },
@@ -317,7 +322,7 @@ fun ScheduleScreen(
 
                 SelectableOptionCard(
                     title = stringResource(R.string.target_lock),
-                    subtitle = "Updates ONLY the lock screen; your home wallpaper stays untouched.",
+                    subtitle = stringResource(R.string.target_lock_desc),
                     icon = Icons.Filled.Lock,
                     selected = settings.wallpaperTarget == WallpaperTarget.LOCK,
                     onClick = { onUpdateTarget(WallpaperTarget.LOCK) },
@@ -325,7 +330,7 @@ fun ScheduleScreen(
                 )
                 SelectableOptionCard(
                     title = stringResource(R.string.target_home),
-                    subtitle = "Updates ONLY the home screen; your lock screen stays untouched.",
+                    subtitle = stringResource(R.string.target_home_desc),
                     icon = Icons.Filled.Home,
                     selected = settings.wallpaperTarget == WallpaperTarget.HOME,
                     onClick = { onUpdateTarget(WallpaperTarget.HOME) },
@@ -333,7 +338,7 @@ fun ScheduleScreen(
                 )
                 SelectableOptionCard(
                     title = stringResource(R.string.target_both),
-                    subtitle = "Apply the same shuffled photo to both Home and Lock screens.",
+                    subtitle = stringResource(R.string.target_both_desc),
                     icon = Icons.Filled.Smartphone,
                     selected = settings.wallpaperTarget == WallpaperTarget.BOTH,
                     onClick = { onUpdateTarget(WallpaperTarget.BOTH) },
@@ -341,7 +346,7 @@ fun ScheduleScreen(
                 )
                 SelectableOptionCard(
                     title = stringResource(R.string.target_independent),
-                    subtitle = "Pick two different shuffled photos — one for Home, one for Lock.",
+                    subtitle = stringResource(R.string.target_independent_desc),
                     icon = Icons.Filled.ViewCarousel,
                     selected = settings.wallpaperTarget == WallpaperTarget.INDEPENDENT_BOTH,
                     onClick = { onUpdateTarget(WallpaperTarget.INDEPENDENT_BOTH) },
@@ -352,38 +357,38 @@ fun ScheduleScreen(
             // Section 3: Smart Image Positioning & Scaling
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Image Framing & Scaling",
+                    text = stringResource(R.string.section_framing),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
 
                 SelectableOptionCard(
-                    title = "Smart Fit (Recommended)",
-                    subtitle = "Auto-detects each photo's aspect ratio: frames wide shots over a soft ambient blur so nothing zooms in, and smartly frames portrait shots.",
+                    title = stringResource(R.string.scale_smart_fit),
+                    subtitle = stringResource(R.string.scale_smart_fit_desc),
                     icon = Icons.Filled.AutoAwesome,
                     selected = settings.scaleMode == WallpaperScaleMode.SMART_FIT,
                     onClick = { onUpdateScaleMode(WallpaperScaleMode.SMART_FIT) },
                     modifier = Modifier.testTag("scale_smart_fit")
                 )
                 SelectableOptionCard(
-                    title = "Fit Entire Photo (Blur Backdrop)",
-                    subtitle = "Always shows 100% of every photo uncropped over a matching blurred backdrop.",
+                    title = stringResource(R.string.scale_fit_blur),
+                    subtitle = stringResource(R.string.scale_fit_blur_desc),
                     icon = Icons.Filled.BlurOn,
                     selected = settings.scaleMode == WallpaperScaleMode.FIT_BLUR,
                     onClick = { onUpdateScaleMode(WallpaperScaleMode.FIT_BLUR) },
                     modifier = Modifier.testTag("scale_fit_blur")
                 )
                 SelectableOptionCard(
-                    title = "Fit Entire Photo (Theme Canvas)",
-                    subtitle = "Shows 100% of each photo centered on a clean system-themed solid canvas.",
+                    title = stringResource(R.string.scale_fit_solid),
+                    subtitle = stringResource(R.string.scale_fit_solid_desc),
                     icon = Icons.Filled.AspectRatio,
                     selected = settings.scaleMode == WallpaperScaleMode.FIT_SOLID,
                     onClick = { onUpdateScaleMode(WallpaperScaleMode.FIT_SOLID) },
                     modifier = Modifier.testTag("scale_fit_solid")
                 )
                 SelectableOptionCard(
-                    title = "Fill Screen (Smart Crop)",
-                    subtitle = "Edge-to-edge fill with upper-third focus so faces and subjects stay centered.",
+                    title = stringResource(R.string.scale_fill_crop),
+                    subtitle = stringResource(R.string.scale_fill_crop_desc),
                     icon = Icons.Filled.Crop,
                     selected = settings.scaleMode == WallpaperScaleMode.FILL_CROP,
                     onClick = { onUpdateScaleMode(WallpaperScaleMode.FILL_CROP) },
@@ -394,30 +399,30 @@ fun ScheduleScreen(
             // Section 4: System Default Theme Adaptation
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "System Theme Styling",
+                    text = stringResource(R.string.section_theme),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
 
                 SelectableOptionCard(
-                    title = "Adapt to System Dark / Light",
-                    subtitle = "Automatically tones down harsh highlights in Dark Mode and brightens shadows in Light Mode.",
+                    title = stringResource(R.string.theme_adapt_system),
+                    subtitle = stringResource(R.string.theme_adapt_system_desc),
                     icon = Icons.Filled.Brightness6,
                     selected = settings.systemThemeMode == SystemThemeMode.ADAPT_SYSTEM,
                     onClick = { onUpdateSystemThemeMode(SystemThemeMode.ADAPT_SYSTEM) },
                     modifier = Modifier.testTag("theme_adapt_system")
                 )
                 SelectableOptionCard(
-                    title = "System Dynamic Accent Harmony",
-                    subtitle = "Adapts to Dark/Light AND subtly harmonizes photos and app colors with your phone's Material You theme.",
+                    title = stringResource(R.string.theme_accent_harmony),
+                    subtitle = stringResource(R.string.theme_accent_harmony_desc),
                     icon = Icons.Filled.Palette,
                     selected = settings.systemThemeMode == SystemThemeMode.SYSTEM_ACCENT_HARMONY,
                     onClick = { onUpdateSystemThemeMode(SystemThemeMode.SYSTEM_ACCENT_HARMONY) },
                     modifier = Modifier.testTag("theme_dynamic_harmony")
                 )
                 SelectableOptionCard(
-                    title = "Original Photo Colors",
-                    subtitle = "Keep original colors untouched regardless of system theme.",
+                    title = stringResource(R.string.theme_original),
+                    subtitle = stringResource(R.string.theme_original_desc),
                     icon = Icons.Filled.Image,
                     selected = settings.systemThemeMode == SystemThemeMode.ORIGINAL,
                     onClick = { onUpdateSystemThemeMode(SystemThemeMode.ORIGINAL) },
@@ -437,15 +442,15 @@ fun ScheduleScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text(
-                        text = "Battery, Auto-Sync & Playback",
+                        text = stringResource(R.string.section_battery_playback),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
                     SettingsToggleRow(
                         icon = Icons.Filled.PhoneAndroid,
-                        title = "Pause When Screen Is Off",
-                        subtitle = "Zero wakeups or decoding in your pocket. Resumes cleanly when your screen turns on.",
+                        title = stringResource(R.string.toggle_pause_screen_off),
+                        subtitle = stringResource(R.string.toggle_pause_screen_off_desc),
                         checked = settings.pauseWhenScreenOff,
                         onCheckedChange = onTogglePauseWhenScreenOff,
                         testTag = "toggle_pause_screen_off"
@@ -455,8 +460,8 @@ fun ScheduleScreen(
 
                     SettingsToggleRow(
                         icon = Icons.Filled.BatterySaver,
-                        title = "Respect Battery Saver",
-                        subtitle = "Automatically pauses shuffling when Battery Saver is active or battery drops below 15%.",
+                        title = stringResource(R.string.toggle_respect_battery_saver),
+                        subtitle = stringResource(R.string.toggle_respect_battery_saver_desc),
                         checked = settings.respectBatterySaver,
                         onCheckedChange = onToggleRespectBatterySaver,
                         testTag = "toggle_respect_battery_saver"
@@ -466,8 +471,8 @@ fun ScheduleScreen(
 
                     SettingsToggleRow(
                         icon = Icons.Filled.FolderCopy,
-                        title = "Auto-Sync Linked Local Folders",
-                        subtitle = "Automatically watches linked phone folders and adds new pictures to your shuffle.",
+                        title = stringResource(R.string.toggle_auto_sync_folders),
+                        subtitle = stringResource(R.string.toggle_auto_sync_folders_desc),
                         checked = settings.autoSyncLocalFolders,
                         onCheckedChange = onToggleAutoSyncLocalFolders,
                         testTag = "toggle_auto_sync_folders"
@@ -508,7 +513,7 @@ fun ScheduleScreen(
                                 )
                             }
                             Text(
-                                text = "${(settings.dimAmount * 100f).roundToInt()}%",
+                                text = stringResource(R.string.dim_amount_percent, (settings.dimAmount * 100f).roundToInt()),
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontFamily = TimerMonoFamily,
                                     fontWeight = FontWeight.Bold,
@@ -640,7 +645,7 @@ private fun SelectableOptionCard(
             if (selected) {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = "Selected",
+                    contentDescription = stringResource(R.string.cd_selected),
                     tint = MaterialTheme.colorScheme.primary
                 )
             }

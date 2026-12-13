@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import io.github.snvishna.frameshift.R
+import io.github.snvishna.frameshift.UiText
 import io.github.snvishna.frameshift.data.local.AlbumDao
 import io.github.snvishna.frameshift.data.local.AlbumEntity
 import io.github.snvishna.frameshift.data.local.AlbumSourceType
@@ -33,7 +35,7 @@ sealed class PickerSessionProgress {
     data class AwaitingUserSelection(val sessionId: String, val pickerUri: String) : PickerSessionProgress()
     data class DownloadingPhotos(val completed: Int, val total: Int) : PickerSessionProgress()
     data class Completed(val albumId: Long, val importedCount: Int) : PickerSessionProgress()
-    data class Failed(val message: String) : PickerSessionProgress()
+    data class Failed(val message: UiText) : PickerSessionProgress()
 }
 
 data class LocalFolderSyncResult(
@@ -82,7 +84,7 @@ class AlbumRepository(
         sourceType: AlbumSourceType,
         localTreeUri: String? = null
     ): Long {
-        val cleanName = name.trim().ifBlank { "Wallpaper Album" }
+        val cleanName = name.trim().ifBlank { context.getString(R.string.default_album_name_generic) }
         return albumDao.insertAlbum(
             AlbumEntity(
                 name = cleanName,
@@ -145,7 +147,7 @@ class AlbumRepository(
             } else {
                 val inferredName = customAlbumName?.trim()?.takeIf { it.isNotEmpty() }
                     ?: extractFolderNameFromTreeUri(treeUri)
-                    ?: "Local Phone Album"
+                    ?: context.getString(R.string.default_album_name_local_folder)
 
                 createAlbum(
                     name = inferredName,
@@ -155,7 +157,7 @@ class AlbumRepository(
             }
             syncLocalFolderAlbum(albumId, onProgress)
         } catch (e: Exception) {
-            Result.failure(IllegalStateException("Could not link local folder: ${e.localizedMessage}"))
+            Result.failure(IllegalStateException(context.getString(R.string.error_link_local_folder, e.localizedMessage.toString())))
         }
     }
 
@@ -190,18 +192,18 @@ class AlbumRepository(
         onProgress: (Int, Int) -> Unit
     ): Result<LocalFolderSyncResult> = withContext(Dispatchers.IO) {
         val album = albumDao.getAlbumById(albumId)
-            ?: return@withContext Result.failure(IllegalStateException("Album not found."))
+            ?: return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_album_not_found)))
         val treeUriString = album.localTreeUri
-            ?: return@withContext Result.failure(IllegalStateException("This album is not linked to a local folder."))
+            ?: return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_album_not_linked_to_folder)))
         val treeUri = runCatching { Uri.parse(treeUriString) }.getOrNull()
-            ?: return@withContext Result.failure(IllegalStateException("Invalid local folder reference."))
+            ?: return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_invalid_folder_reference)))
 
         val albumDir = resolveAlbumDir(albumId)
-            ?: return@withContext Result.failure(IllegalStateException("Invalid local cache directory."))
+            ?: return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_invalid_cache_directory)))
 
         val discoveredDocs = queryImagesInDocumentTree(treeUri)
             ?: return@withContext Result.failure(
-                IllegalStateException("Folder access expired or unavailable. Please re-link the local folder.")
+                IllegalStateException(context.getString(R.string.error_folder_access_expired))
             )
 
         val existingPhotos = albumDao.getPhotosInAlbum(albumId)
@@ -381,21 +383,21 @@ class AlbumRepository(
                 if (response.isSuccessful && body != null) {
                     if (!GooglePhotosApiFactory.isTrustedPickerUri(body.pickerUri)) {
                         return@withContext Result.failure(
-                            SecurityException("Unexpected picker URL host from Google Photos API.")
+                            SecurityException(context.getString(R.string.error_untrusted_picker_url))
                         )
                     }
                     Result.success(body)
                 } else {
                     val code = response.code()
                     val msg = when (code) {
-                        401 -> "Google Photos session expired. Please reconnect your Google account."
-                        403 -> "Google Photos Picker API is not enabled on this OAuth project."
-                        else -> "Google Photos API returned HTTP $code."
+                        401 -> context.getString(R.string.error_google_session_expired_reconnect)
+                        403 -> context.getString(R.string.error_google_picker_api_disabled)
+                        else -> context.getString(R.string.error_google_api_http, code)
                     }
                     Result.failure(IllegalStateException(msg))
                 }
             } catch (e: Exception) {
-                Result.failure(IllegalStateException("Network error contacting Google Photos: ${e.localizedMessage}"))
+                Result.failure(IllegalStateException(context.getString(R.string.error_google_network, e.localizedMessage.toString())))
             }
         }
 
@@ -425,12 +427,12 @@ class AlbumRepository(
             if (statusResp?.isSuccessful == true) {
                 isReady = statusResp.body()?.mediaItemsSet == true
             } else if (statusResp != null && statusResp.code() in listOf(401, 404, 410)) {
-                return@withContext Result.failure(IllegalStateException("Google Photos picker session expired."))
+                return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_google_picker_session_expired)))
             }
         }
 
         if (!isReady) {
-            return@withContext Result.failure(IllegalStateException("Timed out waiting for Google Photos selection."))
+            return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_google_selection_timeout)))
         }
 
         val allPickedPhotos = mutableListOf<PickedMediaItem>()
@@ -445,12 +447,12 @@ class AlbumRepository(
                 )
             } catch (e: IOException) {
                 return@withContext Result.failure(
-                    IllegalStateException("Network error while fetching chosen Google Photos.", e)
+                    IllegalStateException(context.getString(R.string.error_google_fetch_network), e)
                 )
             }
             if (!pageResp.isSuccessful) {
                 return@withContext Result.failure(
-                    IllegalStateException("Failed to fetch chosen Google Photos (HTTP ${pageResp.code()}).")
+                    IllegalStateException(context.getString(R.string.error_google_fetch_http, pageResp.code()))
                 )
             }
             val body = pageResp.body()
@@ -464,12 +466,12 @@ class AlbumRepository(
 
         if (allPickedPhotos.isEmpty()) {
             runCatching { pickerApi.deleteSession(bearer, session.id) }
-            return@withContext Result.failure(IllegalStateException("No image photos were selected."))
+            return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_no_images_selected)))
         }
 
         val albumId = targetAlbumId ?: createAlbum(newAlbumName, AlbumSourceType.GOOGLE_PHOTOS_API)
         val albumDir = resolveAlbumDir(albumId) ?: return@withContext Result.failure(
-            IllegalStateException("Failed to prepare album storage.")
+            IllegalStateException(context.getString(R.string.error_prepare_album_storage))
         )
 
         val existingRemoteIds = albumDao.getPhotosInAlbum(albumId)
@@ -501,7 +503,7 @@ class AlbumRepository(
         runCatching { pickerApi.deleteSession(bearer, session.id) }
 
         if (savedEntities.isEmpty() && existingRemoteIds.isEmpty()) {
-            return@withContext Result.failure(IllegalStateException("Could not download photos from Google Photos."))
+            return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_google_download_failed)))
         }
 
         if (savedEntities.isNotEmpty()) {
