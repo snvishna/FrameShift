@@ -1,6 +1,9 @@
 package io.github.snvishna.frameshift.wallpaper
 
 import android.app.WallpaperManager
+import androidx.annotation.StringRes
+import io.github.snvishna.frameshift.R
+import io.github.snvishna.frameshift.UiText
 import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.local.PhotoEntity
 import io.github.snvishna.frameshift.data.preferences.SettingsRepository
@@ -12,7 +15,7 @@ import java.io.File
 
 data class RotationOutcome(
     val success: Boolean,
-    val message: String,
+    val message: UiText,
     val homePhoto: PhotoEntity? = null,
     val lockPhoto: PhotoEntity? = null
 )
@@ -47,7 +50,7 @@ class WallpaperRotator(
     ): RotationOutcome {
         val settings = settingsRepository.getCurrentSettings()
         val albumId = settings.activeAlbumId
-            ?: return RotationOutcome(false, "Select an album before shuffling wallpapers.")
+            ?: return RotationOutcome(false, UiText.Resource(R.string.rotation_select_album_first))
 
         val now = System.currentTimeMillis()
 
@@ -70,7 +73,7 @@ class WallpaperRotator(
             .filter { File(it.localFilePath).exists() }
 
         if (validPhotos.isEmpty()) {
-            return RotationOutcome(false, "Active album has no cached photos yet.")
+            return RotationOutcome(false, UiText.Resource(R.string.rotation_album_has_no_photos))
         }
 
         val photoMap = validPhotos.associateBy { it.id }
@@ -129,7 +132,7 @@ class WallpaperRotator(
                     systemThemeMode = settings.systemThemeMode,
                     dimAmount = settings.dimAmount
                 )
-                if (res.isFailure) return RotationOutcome(false, res.exceptionOrNull()?.localizedMessage ?: "Failed to update home wallpaper.")
+                if (res.isFailure) return RotationOutcome(false, res.errorText(R.string.rotation_failed_home))
                 albumRepository.markPhotoShown(photo.id, now)
                 settingsRepository.recordRotationResult(
                     homePhotoId = photo.id,
@@ -139,7 +142,7 @@ class WallpaperRotator(
                     remainingShuffleQueue = workingQueue,
                     nextSequentialIndex = workingSeqIndex
                 )
-                RotationOutcome(true, "Updated Home screen only", homePhoto = photo)
+                RotationOutcome(true, UiText.Resource(R.string.rotation_updated_home_only), homePhoto = photo)
             }
 
             WallpaperTarget.LOCK -> {
@@ -151,7 +154,7 @@ class WallpaperRotator(
                     systemThemeMode = settings.systemThemeMode,
                     dimAmount = settings.dimAmount
                 )
-                if (res.isFailure) return RotationOutcome(false, res.exceptionOrNull()?.localizedMessage ?: "Failed to update lock screen.")
+                if (res.isFailure) return RotationOutcome(false, res.errorText(R.string.rotation_failed_lock))
                 albumRepository.markPhotoShown(photo.id, now)
                 settingsRepository.recordRotationResult(
                     homePhotoId = settings.currentHomePhotoId,
@@ -161,7 +164,7 @@ class WallpaperRotator(
                     remainingShuffleQueue = workingQueue,
                     nextSequentialIndex = workingSeqIndex
                 )
-                RotationOutcome(true, "Updated Lock screen only", lockPhoto = photo)
+                RotationOutcome(true, UiText.Resource(R.string.rotation_updated_lock_only), lockPhoto = photo)
             }
 
             WallpaperTarget.BOTH -> {
@@ -174,7 +177,7 @@ class WallpaperRotator(
                     systemThemeMode = settings.systemThemeMode,
                     dimAmount = settings.dimAmount
                 )
-                if (res.isFailure) return RotationOutcome(false, res.exceptionOrNull()?.localizedMessage ?: "Failed to update wallpaper.")
+                if (res.isFailure) return RotationOutcome(false, res.errorText(R.string.rotation_failed_wallpaper))
                 albumRepository.markPhotoShown(photo.id, now)
                 settingsRepository.recordRotationResult(
                     homePhotoId = photo.id,
@@ -184,7 +187,7 @@ class WallpaperRotator(
                     remainingShuffleQueue = workingQueue,
                     nextSequentialIndex = workingSeqIndex
                 )
-                RotationOutcome(true, "Updated Home & Lock screen", homePhoto = photo, lockPhoto = photo)
+                RotationOutcome(true, UiText.Resource(R.string.rotation_updated_both), homePhoto = photo, lockPhoto = photo)
             }
 
             WallpaperTarget.INDEPENDENT_BOTH -> {
@@ -206,7 +209,7 @@ class WallpaperRotator(
                     dimAmount = settings.dimAmount
                 )
                 if (homeRes.isFailure && lockRes.isFailure) {
-                    return RotationOutcome(false, homeRes.exceptionOrNull()?.localizedMessage ?: "Failed to update wallpapers.")
+                    return RotationOutcome(false, homeRes.errorText(R.string.rotation_failed_wallpapers))
                 }
                 // Only record the screens that were actually updated, so the preview never claims a
                 // photo is showing on a screen where applying it failed.
@@ -221,9 +224,9 @@ class WallpaperRotator(
                     nextSequentialIndex = workingSeqIndex
                 )
                 val message = when {
-                    homeRes.isFailure -> "Updated Lock screen; Home screen update failed"
-                    lockRes.isFailure -> "Updated Home screen; Lock screen update failed"
-                    else -> "Updated Home & Lock with distinct photos"
+                    homeRes.isFailure -> UiText.Resource(R.string.rotation_updated_lock_home_failed)
+                    lockRes.isFailure -> UiText.Resource(R.string.rotation_updated_home_lock_failed)
+                    else -> UiText.Resource(R.string.rotation_updated_both_distinct)
                 }
                 RotationOutcome(true, message, homePhoto = homePhoto, lockPhoto = lockPhoto)
             }
@@ -247,7 +250,7 @@ class WallpaperRotator(
             dimAmount = settings.dimAmount
         )
         if (res.isFailure) {
-            return RotationOutcome(false, res.exceptionOrNull()?.localizedMessage ?: "Failed to apply photo.")
+            return RotationOutcome(false, res.errorText(R.string.rotation_failed_apply_photo))
         }
 
         val now = System.currentTimeMillis()
@@ -261,13 +264,16 @@ class WallpaperRotator(
             remainingShuffleQueue = settings.shuffleQueueIds.filter { it != photo.id },
             nextSequentialIndex = settings.sequentialIndex
         )
-        val targetMsg = when (settings.wallpaperTarget) {
-            WallpaperTarget.HOME -> "Home screen"
-            WallpaperTarget.LOCK -> "Lock screen"
-            else -> "Home & Lock screen"
+        val appliedMsg = when (settings.wallpaperTarget) {
+            WallpaperTarget.HOME -> R.string.rotation_applied_home
+            WallpaperTarget.LOCK -> R.string.rotation_applied_lock
+            else -> R.string.rotation_applied_both
         }
-        return RotationOutcome(true, "Applied to $targetMsg", homePhoto = photo, lockPhoto = photo)
+        return RotationOutcome(true, UiText.Resource(appliedMsg), homePhoto = photo, lockPhoto = photo)
     }
+
+    private fun Result<*>.errorText(@StringRes fallback: Int): UiText =
+        exceptionOrNull()?.localizedMessage?.let { UiText.Dynamic(it) } ?: UiText.Resource(fallback)
 
     companion object {
         private const val FOLDER_SYNC_THROTTLE_MS = 10L * 60L * 1000L

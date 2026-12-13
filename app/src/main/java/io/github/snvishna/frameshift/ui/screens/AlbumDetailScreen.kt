@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -104,13 +105,13 @@ fun AlbumDetailScreen(
                 title = {
                     Column {
                         Text(
-                            text = album?.name ?: "Album",
+                            text = album?.name ?: stringResource(R.string.album_detail_fallback_title),
                             style = MaterialTheme.typography.titleLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${photos.size} cached photos",
+                            text = pluralStringResource(R.plurals.album_detail_cached_photos, photos.size, photos.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -152,11 +153,11 @@ fun AlbumDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "This album has no photos yet",
+                        text = stringResource(R.string.album_detail_empty),
                         style = MaterialTheme.typography.titleMedium
                     )
                     Button(onClick = onSyncOrAddMore) {
-                        Text(if (album?.isLocalFolderSynced == true) "Sync Local Folder" else "Add Photos")
+                        Text(if (album?.isLocalFolderSynced == true) stringResource(R.string.action_sync_local_folder) else stringResource(R.string.action_add_photos))
                     }
                 }
             }
@@ -196,7 +197,7 @@ fun AlbumDetailScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Check,
-                                    contentDescription = "Active wallpaper",
+                                    contentDescription = stringResource(R.string.cd_active_wallpaper),
                                     tint = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier
                                         .padding(4.dp)
@@ -254,7 +255,7 @@ fun AlbumDetailScreen(
                         ) {
                             Icon(Icons.Filled.Wallpaper, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Apply Now")
+                            Text(stringResource(R.string.action_apply_now))
                         }
                         OutlinedButton(
                             onClick = {
@@ -270,7 +271,7 @@ fun AlbumDetailScreen(
             },
             confirmButton = {
                 TextButton(onClick = { inspectedPhoto = null }) {
-                    Text("Close")
+                    Text(stringResource(R.string.action_close))
                 }
             }
         )
@@ -280,7 +281,7 @@ fun AlbumDetailScreen(
     if (showRenameDialog) {
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            title = { Text("Rename Album") },
+            title = { Text(stringResource(R.string.dialog_rename_album_title)) },
             text = {
                 OutlinedTextField(
                     value = renameText,
@@ -296,7 +297,7 @@ fun AlbumDetailScreen(
                         showRenameDialog = false
                     }
                 ) {
-                    Text("Save")
+                    Text(stringResource(R.string.action_save))
                 }
             },
             dismissButton = {

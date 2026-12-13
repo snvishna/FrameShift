@@ -8,6 +8,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.github.snvishna.frameshift.AppContainer
+import io.github.snvishna.frameshift.R
+import io.github.snvishna.frameshift.UiText
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.local.PhotoEntity
 import io.github.snvishna.frameshift.data.photos.GoogleAuthOutcome
@@ -20,6 +22,7 @@ import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperTarget
 import io.github.snvishna.frameshift.data.repository.AlbumRepository
 import io.github.snvishna.frameshift.data.repository.PickerSessionProgress
+import io.github.snvishna.frameshift.intervalText
 import io.github.snvishna.frameshift.wallpaper.RotationScheduler
 import io.github.snvishna.frameshift.wallpaper.WallpaperRotator
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,7 +43,7 @@ import kotlinx.coroutines.launch
 sealed class UiEvent {
     data class LaunchGoogleConsent(val intentSenderRequest: IntentSenderRequest) : UiEvent()
     data class OpenPickerUri(val pickerUri: String) : UiEvent()
-    data class ShowSnackbar(val message: String) : UiEvent()
+    data class ShowSnackbar(val message: UiText) : UiEvent()
 }
 
 data class FrameShiftUiState(
@@ -51,7 +54,7 @@ data class FrameShiftUiState(
     val currentLockPhoto: PhotoEntity? = null,
     val pickerProgress: PickerSessionProgress = PickerSessionProgress.Idle,
     val isImportingLocal: Boolean = false,
-    val localImportProgressText: String = "",
+    val localImportProgressText: UiText? = null,
     val syncingAlbumId: Long? = null,
     val isRotatingNow: Boolean = false
 )
@@ -67,7 +70,7 @@ class FrameShiftViewModel(
 
     private val _pickerProgress = MutableStateFlow<PickerSessionProgress>(PickerSessionProgress.Idle)
     private val _isImportingLocal = MutableStateFlow(false)
-    private val _localImportText = MutableStateFlow("")
+    private val _localImportText = MutableStateFlow<UiText?>(null)
     private val _syncingAlbumId = MutableStateFlow<Long?>(null)
     private val _isRotatingNow = MutableStateFlow(false)
 
@@ -93,7 +96,7 @@ class FrameShiftViewModel(
     private data class BusyState(
         val pickerProgress: PickerSessionProgress,
         val isImportingLocal: Boolean,
-        val localImportText: String,
+        val localImportText: UiText?,
         val syncingAlbumId: Long?,
         val isRotatingNow: Boolean
     )
@@ -152,7 +155,7 @@ class FrameShiftViewModel(
             val added = runCatching { albumRepository.syncAllLocalFolders() }.getOrDefault(0)
             settingsRepository.recordFolderSyncTimestamp(System.currentTimeMillis())
             if (added > 0) {
-                _events.tryEmit(UiEvent.ShowSnackbar("Auto-synced $added new local photo${if (added == 1) "" else "s"}."))
+                _events.tryEmit(UiEvent.ShowSnackbar(UiText.Plural(R.plurals.snackbar_auto_synced_local, added, added)))
             }
         }
     }
@@ -176,8 +179,9 @@ class FrameShiftViewModel(
                     _events.tryEmit(UiEvent.LaunchGoogleConsent(outcome.intentSenderRequest))
                 }
                 is GoogleAuthOutcome.Error -> {
-                    _pickerProgress.value = PickerSessionProgress.Failed(outcome.message)
-                    _events.tryEmit(UiEvent.ShowSnackbar(outcome.message))
+                    val message = UiText.Dynamic(outcome.message)
+                    _pickerProgress.value = PickerSessionProgress.Failed(message)
+                    _events.tryEmit(UiEvent.ShowSnackbar(message))
                 }
             }
         }
@@ -186,14 +190,15 @@ class FrameShiftViewModel(
     fun handleGoogleAuthActivityResult(activity: Activity, resultCode: Int, data: Intent?) {
         if (resultCode != Activity.RESULT_OK) {
             _pickerProgress.value = PickerSessionProgress.Idle
-            _events.tryEmit(UiEvent.ShowSnackbar("Google Photos sign-in cancelled."))
+            _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_google_sign_in_cancelled)))
             return
         }
         when (val outcome = googlePhotosAuthManager.parseAuthorizationIntent(activity, data)) {
             is GoogleAuthOutcome.TokenReady -> launchPickerSessionWithToken(outcome.accessToken)
             is GoogleAuthOutcome.Error -> {
-                _pickerProgress.value = PickerSessionProgress.Failed(outcome.message)
-                _events.tryEmit(UiEvent.ShowSnackbar(outcome.message))
+                val message = UiText.Dynamic(outcome.message)
+                _pickerProgress.value = PickerSessionProgress.Failed(message)
+                _events.tryEmit(UiEvent.ShowSnackbar(message))
             }
             is GoogleAuthOutcome.NeedsConsent -> Unit
         }
@@ -205,7 +210,8 @@ class FrameShiftViewModel(
             _pickerProgress.value = PickerSessionProgress.CreatingSession
             val sessionResult = albumRepository.createGooglePhotosPickerSession(accessToken)
             if (sessionResult.isFailure) {
-                val msg = sessionResult.exceptionOrNull()?.localizedMessage ?: "Could not start Google Photos Picker."
+                val msg = sessionResult.exceptionOrNull()?.localizedMessage?.let { UiText.Dynamic(it) }
+                    ?: UiText.Resource(R.string.snackbar_google_picker_start_failed)
                 _pickerProgress.value = PickerSessionProgress.Failed(msg)
                 _events.tryEmit(UiEvent.ShowSnackbar(msg))
                 return@launch
@@ -230,13 +236,14 @@ class FrameShiftViewModel(
                     settingsRepository.setActiveAlbum(albumId)
                 }
                 val message = if (count > 0) {
-                    "Synced $count Google Photos into your album."
+                    UiText.Plural(R.plurals.snackbar_google_synced, count, count)
                 } else {
-                    "Google Photos album is already up to date."
+                    UiText.Resource(R.string.snackbar_google_up_to_date)
                 }
                 _events.tryEmit(UiEvent.ShowSnackbar(message))
             }.onFailure { err ->
-                val msg = err.localizedMessage ?: "Google Photos import failed."
+                val msg = err.localizedMessage?.let { UiText.Dynamic(it) }
+                    ?: UiText.Resource(R.string.snackbar_google_import_failed)
                 _pickerProgress.value = PickerSessionProgress.Failed(msg)
                 _events.tryEmit(UiEvent.ShowSnackbar(msg))
             }
@@ -262,25 +269,27 @@ class FrameShiftViewModel(
         if (uris.isEmpty()) return
         viewModelScope.launch {
             _isImportingLocal.value = true
-            _localImportText.value = "Importing 0 / ${uris.size}…"
+            _localImportText.value = UiText.Resource(R.string.progress_importing, 0, uris.size)
             try {
                 val (albumId, count) = albumRepository.importFromSystemPhotoPicker(
                     targetAlbumId = targetAlbumId,
                     newAlbumName = newAlbumName,
                     uris = uris,
                     onProgress = { done, total ->
-                        _localImportText.value = "Caching $done / $total photos…"
+                        _localImportText.value = UiText.Plural(R.plurals.progress_caching_photos, total, done, total)
                     }
                 )
                 if (albumId > 0L && uiState.value.settings.activeAlbumId == null) {
                     settingsRepository.setActiveAlbum(albumId)
                 }
-                _events.tryEmit(UiEvent.ShowSnackbar("Added $count photos to your reference album."))
+                _events.tryEmit(UiEvent.ShowSnackbar(UiText.Plural(R.plurals.snackbar_photos_added, count, count)))
             } catch (e: Exception) {
-                _events.tryEmit(UiEvent.ShowSnackbar("Failed to import photos: ${e.localizedMessage}"))
+                _events.tryEmit(
+                    UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_import_failed, e.localizedMessage.toString()))
+                )
             } finally {
                 _isImportingLocal.value = false
-                _localImportText.value = ""
+                _localImportText.value = null
             }
         }
     }
@@ -294,17 +303,17 @@ class FrameShiftViewModel(
     ) {
         viewModelScope.launch {
             _isImportingLocal.value = true
-            _localImportText.value = "Scanning local phone folder…"
+            _localImportText.value = UiText.Resource(R.string.progress_scanning_folder)
             val result = albumRepository.linkAndSyncLocalFolder(
                 treeUri = treeUri,
                 customAlbumName = customAlbumName,
                 existingAlbumId = existingAlbumId,
                 onProgress = { done, total ->
-                    _localImportText.value = "Syncing $done / $total local photos…"
+                    _localImportText.value = UiText.Plural(R.plurals.progress_syncing_local_photos, total, done, total)
                 }
             )
             _isImportingLocal.value = false
-            _localImportText.value = ""
+            _localImportText.value = null
 
             result.onSuccess { sync ->
                 settingsRepository.recordFolderSyncTimestamp(System.currentTimeMillis())
@@ -315,13 +324,18 @@ class FrameShiftViewModel(
                     settingsRepository.setActiveAlbum(sync.albumId)
                 }
                 val msg = if (sync.totalCount > 0) {
-                    "Linked folder (${sync.totalCount} photos). New pictures will sync automatically!"
+                    UiText.Plural(R.plurals.snackbar_folder_linked_count, sync.totalCount, sync.totalCount)
                 } else {
-                    "Linked local folder — new photos added to it will auto-sync into your shuffle."
+                    UiText.Resource(R.string.snackbar_folder_linked_empty)
                 }
                 _events.tryEmit(UiEvent.ShowSnackbar(msg))
             }.onFailure { err ->
-                _events.tryEmit(UiEvent.ShowSnackbar(err.localizedMessage ?: "Failed to link local folder."))
+                _events.tryEmit(
+                    UiEvent.ShowSnackbar(
+                        err.localizedMessage?.let { UiText.Dynamic(it) }
+                            ?: UiText.Resource(R.string.snackbar_folder_link_failed)
+                    )
+                )
             }
         }
     }
@@ -333,15 +347,21 @@ class FrameShiftViewModel(
             settingsRepository.recordFolderSyncTimestamp(System.currentTimeMillis())
             _syncingAlbumId.value = null
             result.onSuccess { sync ->
-                val summary = buildString {
-                    append("Synced local album: ")
-                    append("${sync.totalCount} total")
-                    if (sync.addedCount > 0) append(" (+${sync.addedCount} new)")
-                    if (sync.removedCount > 0) append(" (-${sync.removedCount} removed)")
-                }
+                val summary = UiText.Plural(
+                    R.plurals.snackbar_local_sync_summary,
+                    sync.totalCount,
+                    sync.totalCount,
+                    if (sync.addedCount > 0) UiText.Plural(R.plurals.snackbar_local_sync_added, sync.addedCount, sync.addedCount) else "",
+                    if (sync.removedCount > 0) UiText.Plural(R.plurals.snackbar_local_sync_removed, sync.removedCount, sync.removedCount) else ""
+                )
                 _events.tryEmit(UiEvent.ShowSnackbar(summary))
             }.onFailure { err ->
-                _events.tryEmit(UiEvent.ShowSnackbar(err.localizedMessage ?: "Sync failed."))
+                _events.tryEmit(
+                    UiEvent.ShowSnackbar(
+                        err.localizedMessage?.let { UiText.Dynamic(it) }
+                            ?: UiText.Resource(R.string.snackbar_sync_failed)
+                    )
+                )
             }
         }
     }
@@ -352,7 +372,7 @@ class FrameShiftViewModel(
         viewModelScope.launch {
             settingsRepository.setActiveAlbum(albumId)
             rotationScheduler.rescheduleIfActive()
-            _events.tryEmit(UiEvent.ShowSnackbar("Reference album updated."))
+            _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_active_album_updated)))
         }
     }
 
@@ -371,14 +391,14 @@ class FrameShiftViewModel(
                 val nextAlbum = uiState.value.albums.firstOrNull { it.id != albumId }
                 settingsRepository.setActiveAlbum(nextAlbum?.id)
             }
-            _events.tryEmit(UiEvent.ShowSnackbar("Album removed."))
+            _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_album_removed)))
         }
     }
 
     fun removePhoto(photo: PhotoEntity) {
         viewModelScope.launch {
             albumRepository.removePhoto(photo)
-            _events.tryEmit(UiEvent.ShowSnackbar("Removed photo from album."))
+            _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_photo_removed)))
         }
     }
 
@@ -389,11 +409,11 @@ class FrameShiftViewModel(
             val current = uiState.value.settings
             if (current.isRotationEnabled) {
                 rotationScheduler.stopRotation()
-                _events.tryEmit(UiEvent.ShowSnackbar("Wallpaper rotation paused."))
+                _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_rotation_paused)))
             } else {
                 val active = uiState.value.activeAlbum
                 if (active == null || active.photoCount == 0) {
-                    _events.tryEmit(UiEvent.ShowSnackbar("Import or link an album with photos first."))
+                    _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_need_album_with_photos)))
                     return@launch
                 }
                 _isRotatingNow.value = true
@@ -403,7 +423,12 @@ class FrameShiftViewModel(
                     _events.tryEmit(UiEvent.ShowSnackbar(outcome.message))
                 } else {
                     _events.tryEmit(
-                        UiEvent.ShowSnackbar("Shuffling every ${current.formattedInterval()}.")
+                        UiEvent.ShowSnackbar(
+                            UiText.Resource(
+                                R.string.snackbar_shuffling_every,
+                                intervalText(current.intervalValue, current.intervalUnit)
+                            )
+                        )
                     )
                 }
             }
@@ -414,7 +439,7 @@ class FrameShiftViewModel(
         viewModelScope.launch {
             val active = uiState.value.activeAlbum
             if (active == null || active.photoCount == 0) {
-                _events.tryEmit(UiEvent.ShowSnackbar("Add photos to an album to shuffle."))
+                _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_add_photos_to_shuffle)))
                 return@launch
             }
             _isRotatingNow.value = true

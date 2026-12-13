@@ -8,6 +8,8 @@ import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import io.github.snvishna.frameshift.R
+import io.github.snvishna.frameshift.UiText
 import io.github.snvishna.frameshift.data.preferences.RotationSettings
 import io.github.snvishna.frameshift.data.preferences.SettingsRepository
 import java.util.concurrent.TimeUnit
@@ -22,7 +24,7 @@ class RotationScheduler(
         val settings = settingsRepository.getCurrentSettings()
         if (settings.activeAlbumId == null) {
             stopRotation()
-            return RotationOutcome(false, "Please select an active album first.")
+            return RotationOutcome(false, UiText.Resource(R.string.rotation_select_active_album_first))
         }
 
         val nextAt = System.currentTimeMillis() + settings.intervalMillis

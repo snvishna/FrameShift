@@ -7,6 +7,7 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
+import io.github.snvishna.frameshift.R
 
 sealed class GoogleAuthOutcome {
     data class TokenReady(val accessToken: String) : GoogleAuthOutcome()
@@ -35,24 +36,27 @@ class GooglePhotosAuthManager {
                         val senderRequest = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
                         onOutcome(GoogleAuthOutcome.NeedsConsent(senderRequest))
                     } else {
-                        onOutcome(GoogleAuthOutcome.Error("Google authorization required, but no consent prompt was provided."))
+                        onOutcome(GoogleAuthOutcome.Error(activity.getString(R.string.error_google_auth_no_consent_prompt)))
                     }
                 } else {
                     val token = result.accessToken
                     if (!token.isNullOrBlank()) {
                         onOutcome(GoogleAuthOutcome.TokenReady(token))
                     } else {
-                        onOutcome(GoogleAuthOutcome.Error("No OAuth access token returned by Google Play Services."))
+                        onOutcome(GoogleAuthOutcome.Error(activity.getString(R.string.error_google_auth_no_token_play_services)))
                     }
                 }
             }
             .addOnFailureListener { error ->
                 val code = (error as? ApiException)?.statusCode
                 val friendly = when (code) {
-                    10 -> "Google Cloud OAuth client (SHA-1) is not configured for this build yet. You can still import Google Photos albums instantly using the built-in Cloud Photo Picker below."
-                    7 -> "Network unavailable. Check your internet connection and try again."
-                    12501 -> "Google sign-in was cancelled."
-                    else -> "Could not connect to Google Photos API (${error.localizedMessage ?: "status $code"}). You can also use the built-in Cloud Photo Picker below."
+                    10 -> activity.getString(R.string.error_google_auth_not_configured)
+                    7 -> activity.getString(R.string.error_google_auth_network)
+                    12501 -> activity.getString(R.string.error_google_auth_sign_in_cancelled)
+                    else -> activity.getString(
+                        R.string.error_google_auth_connect_failed,
+                        error.localizedMessage ?: activity.getString(R.string.error_google_auth_status_code, code.toString())
+                    )
                 }
                 onOutcome(GoogleAuthOutcome.Error(friendly))
             }
@@ -60,7 +64,7 @@ class GooglePhotosAuthManager {
 
     fun parseAuthorizationIntent(activity: Activity, data: Intent?): GoogleAuthOutcome {
         if (data == null) {
-            return GoogleAuthOutcome.Error("Google authorization was cancelled.")
+            return GoogleAuthOutcome.Error(activity.getString(R.string.error_google_auth_cancelled))
         }
         return try {
             val result = Identity.getAuthorizationClient(activity)
@@ -69,12 +73,12 @@ class GooglePhotosAuthManager {
             if (!token.isNullOrBlank()) {
                 GoogleAuthOutcome.TokenReady(token)
             } else {
-                GoogleAuthOutcome.Error("Google did not return an access token.")
+                GoogleAuthOutcome.Error(activity.getString(R.string.error_google_auth_no_token))
             }
         } catch (e: ApiException) {
-            GoogleAuthOutcome.Error("Google Photos authorization failed (code ${e.statusCode}).")
+            GoogleAuthOutcome.Error(activity.getString(R.string.error_google_auth_failed_code, e.statusCode))
         } catch (e: Exception) {
-            GoogleAuthOutcome.Error("Unable to complete Google Photos sign-in.")
+            GoogleAuthOutcome.Error(activity.getString(R.string.error_google_auth_sign_in_failed))
         }
     }
 }

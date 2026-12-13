@@ -118,7 +118,8 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     val navController = rememberNavController()
 
-    var pendingSystemPickerAlbumName by rememberSaveable { mutableStateOf("Google Photos Album") }
+    val defaultGoogleAlbumName = stringResource(R.string.default_album_name_google_photos)
+    var pendingSystemPickerAlbumName by rememberSaveable { mutableStateOf(defaultGoogleAlbumName) }
     var pendingSystemPickerAlbumId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pendingLocalFolderName by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingLocalFolderExistingAlbumId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -193,7 +194,7 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                     }
                 }
                 is UiEvent.ShowSnackbar -> {
-                    snackbarHostState.showSnackbar(event.message)
+                    snackbarHostState.showSnackbar(event.message.asString(context.resources))
                 }
             }
         }
