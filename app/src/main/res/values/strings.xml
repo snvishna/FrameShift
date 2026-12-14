@@ -362,9 +362,11 @@
     <string name="add_option_folder">Choose a folder</string>
     <string name="add_option_folder_desc">Photos you add to this folder later join automatically. Best for a Wallpapers or Camera folder.</string>
     <string name="add_option_pick">Pick photos</string>
-    <string name="add_option_pick_desc">Choose specific photos from your phone or Google Photos.</string>
+    <string name="add_option_pick_desc">Up to 100 at a time, from your phone or Google Photos. To use an album, open it and tap the photos you want.</string>
     <string name="add_option_google_api">Google Photos albums (advanced)</string>
-    <string name="add_option_google_api_desc">Import whole albums with the Google Photos Picker. Needs a one-time Google Cloud setup.</string>
+    <string name="add_option_google_api_desc">Choose photos from Google Photos in your browser. Needs a one-time Google Cloud setup.</string>
+    <string name="add_sheet_album_tip">Want a whole Google Photos album? Apps can\'t import albums directly. Download the album in the Google Photos app, then use Choose a folder.</string>
+    <string name="action_add_more_photos">Add more photos</string>
     <string name="cd_album_options">Options for %1$s</string>
     <string name="action_view_photos">View photos</string>
     <string name="cd_in_use">In use</string>

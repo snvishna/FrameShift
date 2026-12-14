@@ -3,6 +3,8 @@ package io.github.snvishna.frameshift.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FolderCopy
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Sync
@@ -58,6 +61,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -309,10 +313,15 @@ private fun AddPhotosSheet(
     onPickPhotos: () -> Unit,
     onGooglePhotosAlbums: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    // Open fully: the album tip sits below the options and must not hide under a half-open sheet.
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -346,6 +355,28 @@ private fun AddPhotosSheet(
                 onClick = onGooglePhotosAlbums,
                 testTag = "add_option_google_api"
             )
+            // Neither the Android photo picker nor Google's APIs let an app take a whole Google
+            // Photos album, so point people at the folder route instead of letting them hunt for it.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+                    .testTag("add_sheet_album_tip"),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Lightbulb,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = stringResource(R.string.add_sheet_album_tip),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -624,6 +655,20 @@ private fun AlbumListCard(
                             modifier = Modifier.testTag("delete_album_${album.id}")
                         )
                     }
+                }
+            }
+
+            // Picked albums can only grow by picking again (the photo picker caps one pick at
+            // 100), so keep that action one tap away instead of inside the menu.
+            if (!album.isLocalFolderSynced && !album.isOnlineGoogleAlbum) {
+                TextButton(
+                    onClick = onSyncOrAdd,
+                    enabled = !isSyncing,
+                    modifier = Modifier.testTag("add_more_album_${album.id}")
+                ) {
+                    Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.action_add_more_photos))
                 }
             }
 

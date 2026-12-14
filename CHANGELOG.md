@@ -4,6 +4,13 @@ All notable changes to **FrameShift** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1] - 2026-12-14
+
+### Changed
+- **Clearer photo picking.** *Pick photos* now says it takes up to 100 photos at a time, and that you open an album and tap its photos to use an album. Android's photo picker and Google's APIs don't let apps import a whole Google Photos album, so the *Add photos* sheet now suggests a working route: download the album in the Google Photos app, then use *Choose a folder*.
+- **Add more photos** is now a button on picked albums, instead of being hidden in the ⋮ menu, so an album can grow past one 100-photo pick.
+- The *Google Photos albums (advanced)* option no longer claims to import whole albums.
+
 ## [2.1.0] - 2026-12-14
 
 ### Added
