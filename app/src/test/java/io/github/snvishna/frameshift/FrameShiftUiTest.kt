@@ -227,4 +227,40 @@ class FrameShiftUiTest {
         // User paused after it had already run: adding another album must not restart it.
         assertFalse(FrameShiftViewModel.shouldAutoStartFirstRotation(fresh.copy(totalSwitchesCount = 4), 3))
     }
+
+    @Test
+    fun `AlbumsScreen keeps Add more photos on picked albums and explains whole albums`() {
+        val calls = mutableListOf<String>()
+        val state = FrameShiftUiState(
+            albums = listOf(
+                album(1, "Family", AlbumSourceType.LOCAL_FOLDER_SYNC, 12).copy(localTreeUri = "content://tree/1"),
+                album(2, "Trip", AlbumSourceType.CLOUD_PHOTO_PICKER, 100)
+            ),
+            settings = RotationSettings(activeAlbumId = 1)
+        )
+        composeTestRule.setContent {
+            FrameShiftTheme {
+                AlbumsScreen(
+                    uiState = state,
+                    onConnectGooglePhotosApi = { _, _ -> calls += "google" },
+                    onOpenSystemPhotoPicker = { name, existing -> calls += "pick:$name:$existing" },
+                    onLinkLocalFolder = { _, _ -> calls += "folder" },
+                    onSyncLocalFolder = { calls += "sync:$it" },
+                    onSetActiveAlbum = { calls += "active:$it" },
+                    onOpenAlbumDetail = {}, onDeleteAlbum = {},
+                    onCancelGoogleSession = {}, onDismissGoogleStatus = {}
+                )
+            }
+        }
+
+        // Only the picked album gets the one-tap button; it adds to that same album.
+        assertEquals(0, composeTestRule.onAllNodesWithTag("add_more_album_1").fetchSemanticsNodes().size)
+        composeTestRule.onNodeWithTag("add_more_album_2").performScrollTo().performClick()
+        assertEquals(listOf("pick:Trip:2"), calls)
+
+        composeTestRule.onNodeWithTag("add_photos_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("add_sheet_album_tip").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Up to 100 at a time", substring = true).performScrollTo().assertIsDisplayed()
+    }
 }
