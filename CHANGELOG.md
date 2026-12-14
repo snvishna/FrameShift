@@ -4,6 +4,14 @@ All notable changes to **FrameShift** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.2] - 2026-12-14
+
+### Added
+- **Keep your wallpaper changing.** Once the wallpaper has started changing, Home shows a one-time card with the two Android settings that let a rarely opened app keep working in the background. Each one shows a checkmark when it's done, and the card disappears once both are done or you tap *Not now*. The same two items stay available under *Settings → Keep it running*.
+  - **Unrestricted battery** opens App info, where *Battery → Unrestricted* stops Android from postponing or rationing changes. The app opens the settings page rather than showing Android's direct "allow" pop-up, which Google Play policy restricts.
+  - **Don't pause if unused** opens Android's *Pause app activity if unused* switch. Android otherwise stops all background work after a few months without the app being opened, which is normal for a set-and-forget wallpaper app.
+  - A tip points owners of Samsung, Xiaomi, OnePlus and similar phones to dontkillmyapp.com for their extra battery limits.
+
 ## [2.1.1] - 2026-12-14
 
 ### Changed

@@ -371,4 +371,18 @@
     <string name="action_view_photos">View photos</string>
     <string name="cd_in_use">In use</string>
     <string name="snackbar_first_rotation_started">Your wallpaper now changes every %1$s. You can change this in Settings.</string>
+
+    <!-- Keep it running (battery optimization and app hibernation) -->
+    <string name="keep_running_title">Keep your wallpaper changing</string>
+    <string name="section_keep_running">Keep it running</string>
+    <string name="keep_running_body">Android slows down or pauses apps you rarely open, and FrameShift works best when you never have to. Two quick settings keep it on schedule.</string>
+    <string name="keep_running_all_set">All set. Android won\'t slow down or pause FrameShift.</string>
+    <string name="keep_running_battery_title">Unrestricted battery</string>
+    <string name="keep_running_battery_desc">Lets changes happen on time. In App info, tap Battery (or App battery usage), then Unrestricted. FrameShift only wakes briefly to swap a photo.</string>
+    <string name="keep_running_unused_title">Don\'t pause if unused</string>
+    <string name="keep_running_unused_desc">Android stops apps you haven\'t opened for a few months. Turn off Pause app activity if unused (or Manage app if unused).</string>
+    <string name="keep_running_brand_tip">Samsung, Xiaomi, OnePlus and some other phones add their own battery limits. If changes still stop, look up your phone on dontkillmyapp.com.</string>
+    <string name="keep_running_open">Open</string>
+    <string name="keep_running_done">Done</string>
+    <string name="keep_running_dismiss">Not now</string>
 </resources>
