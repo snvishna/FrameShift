@@ -81,6 +81,8 @@ import io.github.snvishna.frameshift.data.preferences.RotationSettings
 import io.github.snvishna.frameshift.data.preferences.SystemThemeMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperTarget
+import io.github.snvishna.frameshift.ui.KeepRunningCard
+import io.github.snvishna.frameshift.ui.KeepRunningStatus
 import io.github.snvishna.frameshift.ui.theme.TimerMonoFamily
 import kotlin.math.roundToInt
 
@@ -98,7 +100,10 @@ fun ScheduleScreen(
     onToggleRespectBatterySaver: (Boolean) -> Unit,
     onToggleAutoSyncLocalFolders: (Boolean) -> Unit,
     onToggleOnThisDay: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    keepRunning: KeepRunningStatus? = null,
+    onOpenBatterySettings: () -> Unit = {},
+    onOpenPauseIfUnusedSettings: () -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
     var customInputText by remember(settings.intervalValue, settings.intervalUnit) {
@@ -429,7 +434,18 @@ fun ScheduleScreen(
                 )
             }
 
-            // Section 5: Battery Protection, Auto-Sync & Shuffle Polish
+            // Section 5: Android settings that keep background changes running
+            if (keepRunning != null) {
+                KeepRunningCard(
+                    status = keepRunning,
+                    onOpenBatterySettings = onOpenBatterySettings,
+                    onOpenPauseIfUnusedSettings = onOpenPauseIfUnusedSettings,
+                    title = stringResource(R.string.section_keep_running),
+                    modifier = Modifier.testTag("keep_running_section")
+                )
+            }
+
+            // Section 6: Battery Protection, Auto-Sync & Shuffle Polish
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.extraLarge,

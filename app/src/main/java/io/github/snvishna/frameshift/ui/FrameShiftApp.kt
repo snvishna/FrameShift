@@ -122,6 +122,7 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
 
     val defaultGoogleAlbumName = stringResource(R.string.default_album_name_google_photos)
     val defaultSelectionAlbumName = stringResource(R.string.default_album_name_google_selection)
+    val keepRunning = rememberKeepRunningState()
     var pendingSystemPickerAlbumName by rememberSaveable { mutableStateOf(defaultGoogleAlbumName) }
     var pendingSystemPickerAlbumId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pendingLocalFolderName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -317,7 +318,11 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                                 onNavigateToAlbums = { navigateTopLevel(FrameShiftRoutes.ALBUMS) },
                                 onNavigateToSchedule = { navigateTopLevel(FrameShiftRoutes.SCHEDULE) },
                                 onQuickConnectGoogle = { launchSystemPhotoPicker(defaultSelectionAlbumName, null) },
-                                onQuickLinkLocalFolder = { launchLocalFolderSync(null, null) }
+                                onQuickLinkLocalFolder = { launchLocalFolderSync(null, null) },
+                                keepRunning = keepRunning.status,
+                                onOpenBatterySettings = keepRunning.openBatterySettings,
+                                onOpenPauseIfUnusedSettings = keepRunning.openPauseIfUnusedSettings,
+                                onDismissKeepRunning = { viewModel.dismissKeepRunningTip() }
                             )
                         }
 
@@ -364,7 +369,10 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                                 onTogglePauseWhenScreenOff = { enabled -> viewModel.setPauseWhenScreenOff(enabled) },
                                 onToggleRespectBatterySaver = { enabled -> viewModel.setRespectBatterySaver(enabled) },
                                 onToggleAutoSyncLocalFolders = { enabled -> viewModel.setAutoSyncLocalFolders(enabled) },
-                                onToggleOnThisDay = { enabled -> viewModel.setOnThisDayEnabled(enabled) }
+                                onToggleOnThisDay = { enabled -> viewModel.setOnThisDayEnabled(enabled) },
+                                keepRunning = keepRunning.status,
+                                onOpenBatterySettings = keepRunning.openBatterySettings,
+                                onOpenPauseIfUnusedSettings = keepRunning.openPauseIfUnusedSettings
                             )
                         }
 

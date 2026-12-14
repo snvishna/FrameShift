@@ -90,6 +90,9 @@ import io.github.snvishna.frameshift.data.preferences.SystemThemeMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperTarget
 import io.github.snvishna.frameshift.ui.FrameShiftUiState
+import io.github.snvishna.frameshift.ui.KeepRunningCard
+import io.github.snvishna.frameshift.ui.KeepRunningStatus
+import io.github.snvishna.frameshift.ui.shouldShowKeepRunningCard
 import io.github.snvishna.frameshift.ui.theme.TimerMonoFamily
 import kotlinx.coroutines.delay
 import java.io.File
@@ -106,7 +109,11 @@ fun StudioScreen(
     onNavigateToSchedule: () -> Unit,
     onQuickConnectGoogle: () -> Unit,
     onQuickLinkLocalFolder: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    keepRunning: KeepRunningStatus? = null,
+    onOpenBatterySettings: () -> Unit = {},
+    onOpenPauseIfUnusedSettings: () -> Unit = {},
+    onDismissKeepRunning: () -> Unit = {}
 ) {
     val settings = uiState.settings
     val activeAlbum = uiState.activeAlbum
@@ -183,6 +190,18 @@ fun StudioScreen(
                 onToggleRotation = onToggleRotation,
                 onShuffleNow = onShuffleNow
             )
+
+            // Asked once the wallpaper has started changing, when the reason is obvious, and
+            // only while at least one of the two settings still needs attention.
+            if (keepRunning != null && shouldShowKeepRunningCard(settings, keepRunning)) {
+                KeepRunningCard(
+                    status = keepRunning,
+                    onOpenBatterySettings = onOpenBatterySettings,
+                    onOpenPauseIfUnusedSettings = onOpenPauseIfUnusedSettings,
+                    onDismiss = onDismissKeepRunning,
+                    modifier = Modifier.testTag("keep_running_card")
+                )
+            }
 
             if (uiState.albums.isNotEmpty()) {
                 QuickSummaryGrid(

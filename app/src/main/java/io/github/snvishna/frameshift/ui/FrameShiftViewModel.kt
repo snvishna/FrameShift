@@ -688,6 +688,12 @@ class FrameShiftViewModel(
         }
     }
 
+    fun dismissKeepRunningTip() {
+        viewModelScope.launch {
+            settingsRepository.setKeepRunningTipDismissed(true)
+        }
+    }
+
     companion object {
         /** See [startFirstRotationIfNeeded]: only before the wallpaper has ever been changed. */
         internal fun shouldAutoStartFirstRotation(settings: RotationSettings, activeAlbumPhotoCount: Int): Boolean =
