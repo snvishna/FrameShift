@@ -4,7 +4,7 @@ All notable changes to **FrameShift** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.1.0] - Unreleased
+## [2.1.0] - 2026-12-14
 
 ### Added
 - **Longer intervals.** Change wallpaper every few hours, daily or weekly: a new *Days* unit (up to 7 days) and one-tap picks from 30 seconds to 1 week (30s, 5m, 15m, 1h, 4h, 12h, 1d, 1w) that work whichever unit is selected. Intervals of 15 minutes or more already run on WorkManager with no background service.
