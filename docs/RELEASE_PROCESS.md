@@ -34,12 +34,14 @@ The Release workflow fails with an explicit error if any secret is missing, rath
    `versionCode` is derived automatically (`2.2.0` → `20200`), so it can never be forgotten or go backwards.
 2. **Update [`CHANGELOG.md`](../CHANGELOG.md):** move the *Unreleased* entries under a new `## [2.2.0] - YYYY-MM-DD` heading. This section becomes the GitHub Release notes verbatim.
 3. Merge to `main` through a pull request (CI must be green).
-4. **Tag and push:**
-   ```bash
-   git checkout main && git pull
-   git tag -a v2.2.0 -m "FrameShift 2.2.0"
-   git push origin v2.2.0
-   ```
+4. **Publish**, in either of two ways:
+   - **From the browser (no tools needed):** open the repository's **Actions** tab, choose **Release**, click **Run workflow**, keep the branch on `main`, and click **Run workflow** again. The workflow creates the tag `v` + `frameshift.versionName` on the current `main` commit. It refuses if that tag already exists.
+   - **From a terminal:**
+     ```bash
+     git checkout main && git pull
+     git tag -a v2.2.0 -m "FrameShift 2.2.0"
+     git push origin v2.2.0
+     ```
 
 The workflow then:
 

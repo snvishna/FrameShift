@@ -1,14 +1,19 @@
 name: Release
 
-# Publishes a signed APK (+ AAB for Google Play) to GitHub Releases when a version tag is pushed:
+# Publishes a signed APK (+ AAB for Google Play) to GitHub Releases, either when a version tag
+# is pushed:
 #
 #   git tag v2.1.0 && git push origin v2.1.0
+#
+# or from the browser: Actions -> Release -> Run workflow (on main). That creates the tag
+# v<frameshift.versionName> on the current main commit; it refuses if that tag already exists.
 #
 # See docs/RELEASE_PROCESS.md for the one-time signing setup.
 
 on:
   push:
     tags: ['v*.*.*']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,13 +24,11 @@ concurrency:
 
 jobs:
   release:
-    name: Build & publish ${{ github.ref_name }}
+    name: Build & publish release
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: write
-    env:
-      TAG: ${{ github.ref_name }}
 
     steps:
       - name: Checkout
@@ -34,6 +37,20 @@ jobs:
       - name: Verify tag matches app version
         run: |
           version="$(grep -E '^frameshift\.versionName=' gradle.properties | cut -d= -f2)"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+              echo "::error::Run the Release workflow from the main branch."
+              exit 1
+            fi
+            TAG="v${version}"
+            if [ -n "$(git ls-remote --tags origin "refs/tags/${TAG}")" ]; then
+              echo "::error::${TAG} is already released. Bump frameshift.versionName in gradle.properties first."
+              exit 1
+            fi
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "TAG=${TAG}" >> "$GITHUB_ENV"
           if [ "v${version}" != "${TAG}" ]; then
             echo "::error::Tag ${TAG} does not match frameshift.versionName=${version} in gradle.properties. Bump the version first, then tag."
             exit 1
@@ -117,8 +134,9 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ github.ref_name }}
-          name: FrameShift ${{ github.ref_name }}
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
+          name: FrameShift ${{ env.TAG }}
           body_path: dist/RELEASE_NOTES.md
           fail_on_unmatched_files: true
           files: |
