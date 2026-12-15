@@ -66,9 +66,6 @@ data class AlbumWithCount(
     val coverFilePath: String?,
     val photoCount: Int
 ) {
-    val isOnlineGoogleAlbum: Boolean
-        get() = sourceType == AlbumSourceType.GOOGLE_PHOTOS_API.name
-
     val isLocalFolderSynced: Boolean
         get() = sourceType == AlbumSourceType.LOCAL_FOLDER_SYNC.name && !localTreeUri.isNullOrBlank()
 }

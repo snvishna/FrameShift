@@ -1,9 +1,6 @@
 package io.github.snvishna.frameshift.ui
 
-import android.app.Activity
-import android.content.Intent
 import android.net.Uri
-import androidx.activity.result.IntentSenderRequest
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -11,8 +8,6 @@ import androidx.work.WorkInfo
 import io.github.snvishna.frameshift.AppContainer
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.local.PhotoEntity
-import io.github.snvishna.frameshift.data.photos.GoogleAuthOutcome
-import io.github.snvishna.frameshift.data.photos.GooglePhotosAuthManager
 import io.github.snvishna.frameshift.data.preferences.IntervalUnit
 import io.github.snvishna.frameshift.data.preferences.RotationSettings
 import io.github.snvishna.frameshift.data.preferences.SettingsRepository
@@ -22,7 +17,6 @@ import io.github.snvishna.frameshift.data.preferences.LockMode
 import io.github.snvishna.frameshift.data.preferences.Screen
 import io.github.snvishna.frameshift.data.preferences.WallpaperTarget
 import io.github.snvishna.frameshift.data.repository.AlbumRepository
-import io.github.snvishna.frameshift.data.repository.PickerSessionProgress
 import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.UiText
 import io.github.snvishna.frameshift.data.work.ImportWork
@@ -33,7 +27,6 @@ import io.github.snvishna.frameshift.wallpaper.WallpaperRotator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,8 +43,6 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 sealed class UiEvent {
-    data class LaunchGoogleConsent(val intentSenderRequest: IntentSenderRequest) : UiEvent()
-    data class OpenPickerUri(val pickerUri: String) : UiEvent()
     data class ShowSnackbar(val message: UiText) : UiEvent()
 }
 
@@ -61,7 +52,6 @@ data class FrameShiftUiState(
     val activeAlbum: AlbumWithCount? = null,
     val currentHomePhoto: PhotoEntity? = null,
     val currentLockPhoto: PhotoEntity? = null,
-    val pickerProgress: PickerSessionProgress = PickerSessionProgress.Idle,
     val isImportingLocal: Boolean = false,
     val localImportProgressText: UiText? = null,
     val syncingAlbumId: Long? = null,
@@ -72,13 +62,10 @@ data class FrameShiftUiState(
 class FrameShiftViewModel(
     private val albumRepository: AlbumRepository,
     private val settingsRepository: SettingsRepository,
-    private val googlePhotosAuthManager: GooglePhotosAuthManager,
     private val wallpaperRotator: WallpaperRotator,
     private val rotationScheduler: RotationScheduler,
     private val importWorkScheduler: ImportWorkScheduler
 ) : ViewModel() {
-
-    private val _pickerProgress = MutableStateFlow<PickerSessionProgress>(PickerSessionProgress.Idle)
 
     /** Progress text of an in-process (non-WorkManager) local import, or null when idle. */
     private val _inlineImportText = MutableStateFlow<UiText?>(null)
@@ -101,18 +88,12 @@ class FrameShiftViewModel(
     private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<UiEvent> = _events.asSharedFlow()
 
-    private var pendingGoogleAlbumId: Long? = null
-    private var pendingGoogleAlbumName: String = "Google Photos Album"
-    private var pickerSessionJob: Job? = null
-    private var pickerWorkId: UUID? = null
-
     /**
      * Import work observed in a non-finished state by this ViewModel (or enqueued by it). Completion
      * snackbars are only shown for these, so finished work from an earlier session is not replayed.
      */
     private val seenActiveWorkIds = mutableSetOf<UUID>()
     private val handledFinishedWorkIds = mutableSetOf<UUID>()
-    private val cancelledWorkIds = mutableSetOf<UUID>()
 
     private val currentHomePhotoFlow: Flow<PhotoEntity?> = settingsRepository.settingsFlow
         .flatMapLatest { settings ->
@@ -127,7 +108,6 @@ class FrameShiftViewModel(
         }
 
     private data class BusyState(
-        val pickerProgress: PickerSessionProgress,
         val isImportingLocal: Boolean,
         val localImportText: UiText?,
         val syncingAlbumId: Long?,
@@ -135,12 +115,11 @@ class FrameShiftViewModel(
     )
 
     private val busyStateFlow: Flow<BusyState> = combine(
-        _pickerProgress,
         localImportTextFlow,
         _syncingAlbumId,
         _isRotatingNow
-    ) { picker, importText, syncingId, rotating ->
-        BusyState(picker, importText != null, importText, syncingId, rotating)
+    ) { importText, syncingId, rotating ->
+        BusyState(importText != null, importText, syncingId, rotating)
     }
 
     val uiState: StateFlow<FrameShiftUiState> = combine(
@@ -157,7 +136,6 @@ class FrameShiftViewModel(
             activeAlbum = activeAlbum,
             currentHomePhoto = homePhoto,
             currentLockPhoto = lockPhoto,
-            pickerProgress = busy.pickerProgress,
             isImportingLocal = busy.isImportingLocal,
             localImportProgressText = busy.localImportText,
             syncingAlbumId = busy.syncingAlbumId,
@@ -170,7 +148,6 @@ class FrameShiftViewModel(
     )
 
     init {
-        observeImportWork(ImportWork.GOOGLE_PHOTOS_PICKER, ::onPickerWorkActive, ::onPickerWorkFinished)
         observeImportWork(
             ImportWork.SYSTEM_PICKER,
             onActive = { info ->
@@ -227,7 +204,7 @@ class FrameShiftViewModel(
                 infos.filterNot { it.state.isFinished }.forEach { seenActiveWorkIds += it.id }
                 infos.filter { it.state.isFinished && it.id in seenActiveWorkIds && handledFinishedWorkIds.add(it.id) }
                     .forEach(onFinished)
-                val active = infos.filter { !it.state.isFinished && it.id !in cancelledWorkIds }
+                val active = infos.filter { !it.state.isFinished }
                 onActive(active.firstOrNull { it.state == WorkInfo.State.RUNNING } ?: active.firstOrNull())
             }
         }
@@ -236,49 +213,6 @@ class FrameShiftViewModel(
     // Workers localize their own progress text (they have a Context), so it is shown verbatim.
     private fun WorkInfo.progressText(): UiText? =
         progress.getString(ImportWork.KEY_PROGRESS_TEXT)?.takeIf { it.isNotBlank() }?.let { UiText.Dynamic(it) }
-
-    private fun onPickerWorkActive(info: WorkInfo?) {
-        if (info == null) return
-        pickerWorkId = info.id
-        val progress = info.progress
-        if (progress.getString(ImportWork.KEY_PHASE) == ImportWork.PHASE_DOWNLOADING) {
-            _pickerProgress.value = PickerSessionProgress.DownloadingPhotos(
-                completed = progress.getInt(ImportWork.KEY_PROGRESS_DONE, 0),
-                total = progress.getInt(ImportWork.KEY_PROGRESS_TOTAL, 0)
-            )
-        } else if (_pickerProgress.value !is PickerSessionProgress.AwaitingUserSelection) {
-            // E.g. the app was restarted while the user was still picking.
-            _pickerProgress.value = PickerSessionProgress.AwaitingUserSelection(
-                sessionId = progress.getString(ImportWork.KEY_SESSION_ID).orEmpty(),
-                pickerUri = progress.getString(ImportWork.KEY_PICKER_URI).orEmpty()
-            )
-        }
-    }
-
-    private fun onPickerWorkFinished(info: WorkInfo) {
-        when (info.state) {
-            WorkInfo.State.SUCCEEDED -> {
-                val albumId = info.outputData.getLong(ImportWork.KEY_ALBUM_ID, ImportWork.NO_ALBUM)
-                val count = info.outputData.getInt(ImportWork.KEY_IMPORTED_COUNT, 0)
-                _pickerProgress.value = PickerSessionProgress.Completed(albumId, count)
-                val message = if (count > 0) {
-                    UiText.Plural(R.plurals.snackbar_google_synced, count, count)
-                } else {
-                    UiText.Resource(R.string.snackbar_google_up_to_date)
-                }
-                _events.tryEmit(UiEvent.ShowSnackbar(message))
-                startFirstRotationIfNeeded()
-            }
-            WorkInfo.State.FAILED -> {
-                val msg = info.outputData.getString(ImportWork.KEY_ERROR)?.let { UiText.Dynamic(it) }
-                    ?: UiText.Resource(R.string.snackbar_google_import_failed)
-                _pickerProgress.value = PickerSessionProgress.Failed(msg)
-                _events.tryEmit(UiEvent.ShowSnackbar(msg))
-            }
-            // Cancelled by the user (state already reset) or replaced by a newer session.
-            else -> Unit
-        }
-    }
 
     fun observePhotosForAlbum(albumId: Long): Flow<List<PhotoEntity>> =
         albumRepository.observePhotosInAlbum(albumId)
@@ -301,92 +235,6 @@ class FrameShiftViewModel(
                 _events.tryEmit(UiEvent.ShowSnackbar(UiText.Plural(R.plurals.snackbar_auto_synced_local, added, added)))
             }
         }
-    }
-
-    // --- Online Google Photos Picker API Flow ---
-
-    fun startGooglePhotosApiFlow(
-        activity: Activity,
-        targetAlbumId: Long? = null,
-        newAlbumName: String = "Google Photos Album"
-    ) {
-        pendingGoogleAlbumId = targetAlbumId
-        pendingGoogleAlbumName = newAlbumName.trim().ifBlank { "Google Photos Album" }
-        _pickerProgress.value = PickerSessionProgress.CreatingSession
-
-        googlePhotosAuthManager.requestPickerAuthorization(activity) { outcome ->
-            when (outcome) {
-                is GoogleAuthOutcome.TokenReady -> launchPickerSessionWithToken(outcome.accessToken)
-                is GoogleAuthOutcome.NeedsConsent -> {
-                    _pickerProgress.value = PickerSessionProgress.Idle
-                    _events.tryEmit(UiEvent.LaunchGoogleConsent(outcome.intentSenderRequest))
-                }
-                is GoogleAuthOutcome.Error -> {
-                    val message = UiText.Dynamic(outcome.message)
-                    _pickerProgress.value = PickerSessionProgress.Failed(message)
-                    _events.tryEmit(UiEvent.ShowSnackbar(message))
-                }
-            }
-        }
-    }
-
-    fun handleGoogleAuthActivityResult(activity: Activity, resultCode: Int, data: Intent?) {
-        if (resultCode != Activity.RESULT_OK) {
-            _pickerProgress.value = PickerSessionProgress.Idle
-            _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_google_sign_in_cancelled)))
-            return
-        }
-        when (val outcome = googlePhotosAuthManager.parseAuthorizationIntent(activity, data)) {
-            is GoogleAuthOutcome.TokenReady -> launchPickerSessionWithToken(outcome.accessToken)
-            is GoogleAuthOutcome.Error -> {
-                val message = UiText.Dynamic(outcome.message)
-                _pickerProgress.value = PickerSessionProgress.Failed(message)
-                _events.tryEmit(UiEvent.ShowSnackbar(message))
-            }
-            is GoogleAuthOutcome.NeedsConsent -> Unit
-        }
-    }
-
-    private fun launchPickerSessionWithToken(accessToken: String) {
-        pickerSessionJob?.cancel()
-        pickerSessionJob = viewModelScope.launch {
-            _pickerProgress.value = PickerSessionProgress.CreatingSession
-            val sessionResult = albumRepository.createGooglePhotosPickerSession(accessToken)
-            if (sessionResult.isFailure) {
-                val msg = sessionResult.exceptionOrNull()?.localizedMessage?.let { UiText.Dynamic(it) }
-                    ?: UiText.Resource(R.string.snackbar_google_picker_start_failed)
-                _pickerProgress.value = PickerSessionProgress.Failed(msg)
-                _events.tryEmit(UiEvent.ShowSnackbar(msg))
-                return@launch
-            }
-
-            val session = sessionResult.getOrThrow()
-            val pickerUri = session.pickerUri.orEmpty()
-            // Polling (up to 5 minutes while the user is in the Custom Tab) and downloading run in
-            // WorkManager so they survive FrameShift being backgrounded or killed meanwhile.
-            val workId = importWorkScheduler.enqueueGooglePhotosImport(
-                accessToken = accessToken,
-                session = session,
-                targetAlbumId = pendingGoogleAlbumId,
-                newAlbumName = pendingGoogleAlbumName
-            )
-            seenActiveWorkIds += workId
-            pickerWorkId = workId
-            _pickerProgress.value = PickerSessionProgress.AwaitingUserSelection(session.id, pickerUri)
-            _events.tryEmit(UiEvent.OpenPickerUri(pickerUri))
-        }
-    }
-
-    fun cancelPickerSession() {
-        pickerSessionJob?.cancel()
-        pickerWorkId?.let { cancelledWorkIds += it }
-        pickerWorkId = null
-        importWorkScheduler.cancelGooglePhotosImport()
-        _pickerProgress.value = PickerSessionProgress.Idle
-    }
-
-    fun dismissPickerStatus() {
-        _pickerProgress.value = PickerSessionProgress.Idle
     }
 
     // --- Android Cloud Photo Picker (Google Photos & Device) ---
@@ -760,7 +608,6 @@ class FrameShiftViewModel(
                     return FrameShiftViewModel(
                         albumRepository = container.albumRepository,
                         settingsRepository = container.settingsRepository,
-                        googlePhotosAuthManager = container.googlePhotosAuthManager,
                         wallpaperRotator = container.wallpaperRotator,
                         rotationScheduler = container.rotationScheduler,
                         importWorkScheduler = container.importWorkScheduler

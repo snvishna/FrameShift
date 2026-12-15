@@ -23,7 +23,7 @@
 
 - **Two taps to start.** Choose a folder or pick photos, and your wallpaper starts changing right away. Change how often later in Settings.
 - **Auto-syncing folders.** Link any folder on your phone; photos you add later join the rotation automatically. Uses the Storage Access Framework, so FrameShift never asks for broad storage permission.
-- **Google Photos.** Pick photos and albums with Android's built-in photo picker (no setup), or the Google Photos Picker API.
+- **Google Photos.** Pick photos with Android's built-in photo picker, which includes Google Photos. No sign-in or setup.
 - **Home, lock, or both.** Rotate one screen and leave the other untouched, or rotate both with the same or different photos.
 - **Any interval** from 5 seconds to a week, with one-tap picks like 1 hour, 12 hours, 1 day and 1 week, with a no-repeat shuffle that shows every photo once before reshuffling.
 - **On This Day.** On anniversaries, the rotation switches to photos taken on today's date in earlier years, using the date stored in each photo. Normal rotation resumes the next day.
@@ -45,9 +45,9 @@ Download `FrameShift-vX.Y.Z.apk` from the [latest release](https://github.com/sn
           │
  ┌────────┴─────────────────────┐
  │ Data                         │ Wallpaper engine
- │  AlbumRepository (SAF, APIs) │  RotationScheduler ── < 15 min ─▶ foreground timer service
+ │  AlbumRepository (SAF, picker)│  RotationScheduler ── < 15 min ─▶ foreground timer service
  │  Room · DataStore            │                     └─ ≥ 15 min ─▶ WorkManager
- │  Google Photos Picker API    │  WallpaperRotator (shuffle deck, target isolation)
+ │                              │  WallpaperRotator (per-screen shuffle decks)
  └──────────────────────────────┘  WallpaperApplier (decode, frame, tone, apply)
 ```
 
@@ -65,14 +65,6 @@ Requirements: **JDK 21** and the Android SDK (platform 36). Android Studio's bun
 ```
 
 Debug builds use the application ID `io.github.snvishna.frameshift.debug`, so they install alongside a release build.
-
-### Google Photos Picker API (optional)
-
-The **Google Photos** button uses Android's system photo picker and needs no configuration. The separate *Cloud Picker* mode calls the [Google Photos Picker API](https://developers.google.com/photos/picker) and requires, in a Google Cloud project:
-
-1. The **Photos Picker API** enabled.
-2. An **Android OAuth client** for package `io.github.snvishna.frameshift` (or `.debug`) and the SHA-1 of the signing certificate.
-3. The scope `https://www.googleapis.com/auth/photospicker.mediaitems.readonly` on the OAuth consent screen.
 
 ## Releasing
 

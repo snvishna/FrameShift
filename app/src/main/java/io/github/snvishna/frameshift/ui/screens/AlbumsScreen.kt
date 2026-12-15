@@ -26,7 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudQueue
-import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FolderCopy
 import androidx.compose.material.icons.filled.Lightbulb
@@ -78,27 +77,22 @@ import coil.compose.AsyncImage
 import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
-import io.github.snvishna.frameshift.data.repository.PickerSessionProgress
 import io.github.snvishna.frameshift.ui.FrameShiftUiState
 import java.io.File
 
 @Composable
 fun AlbumsScreen(
     uiState: FrameShiftUiState,
-    onConnectGooglePhotosApi: (albumName: String, existingAlbumId: Long?) -> Unit,
     onOpenSystemPhotoPicker: (albumName: String, existingAlbumId: Long?) -> Unit,
     onLinkLocalFolder: (customAlbumName: String?, existingAlbumId: Long?) -> Unit,
     onSyncLocalFolder: (albumId: Long) -> Unit,
     onSetActiveAlbum: (albumId: Long) -> Unit,
     onOpenAlbumDetail: (albumId: Long) -> Unit,
     onDeleteAlbum: (albumId: Long) -> Unit,
-    onCancelGoogleSession: () -> Unit,
-    onDismissGoogleStatus: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     var albumToDelete by remember { mutableStateOf<AlbumWithCount?>(null) }
-    val defaultGoogleAlbumName = stringResource(R.string.default_album_name_google_photos)
     val defaultSelectionAlbumName = stringResource(R.string.default_album_name_google_selection)
 
     Box(
@@ -139,16 +133,6 @@ fun AlbumsScreen(
                     Icon(imageVector = Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(text = stringResource(R.string.action_add_photos_cta), style = MaterialTheme.typography.labelLarge)
-                }
-            }
-
-            if (uiState.pickerProgress !is PickerSessionProgress.Idle) {
-                item {
-                    PickerProgressCard(
-                        progress = uiState.pickerProgress,
-                        onCancel = onCancelGoogleSession,
-                        onDismiss = onDismissGoogleStatus
-                    )
                 }
             }
 
@@ -212,7 +196,6 @@ fun AlbumsScreen(
                         onSyncOrAdd = {
                             when {
                                 album.isLocalFolderSynced -> onSyncLocalFolder(album.id)
-                                album.isOnlineGoogleAlbum -> onConnectGooglePhotosApi(album.name, album.id)
                                 else -> onOpenSystemPhotoPicker(album.name, album.id)
                             }
                         },
@@ -270,10 +253,6 @@ fun AlbumsScreen(
             onPickPhotos = {
                 showAddSheet = false
                 onOpenSystemPhotoPicker(defaultSelectionAlbumName, null)
-            },
-            onGooglePhotosAlbums = {
-                showAddSheet = false
-                onConnectGooglePhotosApi(defaultGoogleAlbumName, null)
             }
         )
     }
@@ -310,8 +289,7 @@ fun AlbumsScreen(
 private fun AddPhotosSheet(
     onDismiss: () -> Unit,
     onChooseFolder: () -> Unit,
-    onPickPhotos: () -> Unit,
-    onGooglePhotosAlbums: () -> Unit
+    onPickPhotos: () -> Unit
 ) {
     // Open fully: the album tip sits below the options and must not hide under a half-open sheet.
     ModalBottomSheet(
@@ -347,16 +325,8 @@ private fun AddPhotosSheet(
                 onClick = onPickPhotos,
                 testTag = "add_option_pick"
             )
-            AddPhotosOption(
-                icon = Icons.Filled.CloudSync,
-                title = stringResource(R.string.add_option_google_api),
-                description = stringResource(R.string.add_option_google_api_desc),
-                emphasized = false,
-                onClick = onGooglePhotosAlbums,
-                testTag = "add_option_google_api"
-            )
-            // Neither the Android photo picker nor Google's APIs let an app take a whole Google
-            // Photos album, so point people at the folder route instead of letting them hunt for it.
+            // The photo picker cannot take a whole Google Photos album, so point people at the
+            // folder route instead of letting them hunt for it.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -419,93 +389,6 @@ private fun AddPhotosOption(
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PickerProgressCard(
-    progress: PickerSessionProgress,
-    onCancel: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            when (progress) {
-                is PickerSessionProgress.CreatingSession -> {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Text(stringResource(R.string.picker_connecting), style = MaterialTheme.typography.titleSmall)
-                    }
-                }
-                is PickerSessionProgress.AwaitingUserSelection -> {
-                    Text(
-                        text = stringResource(R.string.picker_waiting_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        text = stringResource(R.string.picker_waiting_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    TextButton(onClick = onCancel) {
-                        Text(stringResource(R.string.action_cancel_session))
-                    }
-                }
-                is PickerSessionProgress.DownloadingPhotos -> {
-                    Text(
-                        text = pluralStringResource(
-                            R.plurals.picker_downloading_progress,
-                            progress.total,
-                            progress.completed,
-                            progress.total
-                        ),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    val fraction = if (progress.total > 0) progress.completed.toFloat() / progress.total else 0f
-                    LinearProgressIndicator(
-                        progress = { fraction },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                is PickerSessionProgress.Completed -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = pluralStringResource(
-                                R.plurals.picker_synced_count,
-                                progress.importedCount,
-                                progress.importedCount
-                            ),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
-                    }
-                }
-                is PickerSessionProgress.Failed -> {
-                    Text(
-                        text = progress.message.asString(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_dismiss)) }
-                }
-                PickerSessionProgress.Idle -> Unit
             }
         }
     }
@@ -625,14 +508,13 @@ private fun AlbumListCard(
                                 Text(
                                     when {
                                         album.isLocalFolderSynced -> stringResource(R.string.action_sync_now)
-                                        album.isOnlineGoogleAlbum -> stringResource(R.string.action_sync_google)
                                         else -> stringResource(R.string.action_add_photos)
                                     }
                                 )
                             },
                             leadingIcon = {
                                 Icon(
-                                    if (album.isLocalFolderSynced || album.isOnlineGoogleAlbum) Icons.Filled.Sync else Icons.Filled.AddPhotoAlternate,
+                                    if (album.isLocalFolderSynced) Icons.Filled.Sync else Icons.Filled.AddPhotoAlternate,
                                     contentDescription = null
                                 )
                             },
@@ -640,7 +522,7 @@ private fun AlbumListCard(
                             onClick = { menuOpen = false; onSyncOrAdd() },
                             modifier = Modifier.testTag("sync_album_${album.id}")
                         )
-                        if (!album.isLocalFolderSynced && !album.isOnlineGoogleAlbum) {
+                        if (!album.isLocalFolderSynced) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_auto_sync)) },
                                 leadingIcon = { Icon(Icons.Filled.Link, contentDescription = null) },
@@ -660,7 +542,7 @@ private fun AlbumListCard(
 
             // Picked albums can only grow by picking again (the photo picker caps one pick at
             // 100), so keep that action one tap away instead of inside the menu.
-            if (!album.isLocalFolderSynced && !album.isOnlineGoogleAlbum) {
+            if (!album.isLocalFolderSynced) {
                 TextButton(
                     onClick = onSyncOrAdd,
                     enabled = !isSyncing,

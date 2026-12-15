@@ -104,10 +104,9 @@ class ReadmeScreenshots {
     fun albums() = capture("albums") {
         AlbumsScreen(
             uiState = sampleState,
-            onConnectGooglePhotosApi = { _, _ -> }, onOpenSystemPhotoPicker = { _, _ -> },
+            onOpenSystemPhotoPicker = { _, _ -> },
             onLinkLocalFolder = { _, _ -> }, onSyncLocalFolder = {}, onSetActiveAlbum = {},
-            onOpenAlbumDetail = {}, onDeleteAlbum = {}, onCancelGoogleSession = {},
-            onDismissGoogleStatus = {},
+            onOpenAlbumDetail = {}, onDeleteAlbum = {},
         )
     }
 

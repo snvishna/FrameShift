@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 - Your current settings carry over. If you had different photos on each screen, the lock screen starts with a copy of your home screen settings.
 
+### Removed
+- **Google Photos albums (advanced).** This option needed a Google sign-in that was never set up for the published app, so it could only show "Sign in cancelled". *Pick photos* still includes your Google Photos, with no sign-in. Albums you already imported this way keep working, and *Add more photos* now opens the photo picker. The app is also smaller without the sign-in and network libraries.
+
 ## [2.1.2] - 2026-12-14
 
 ### Added

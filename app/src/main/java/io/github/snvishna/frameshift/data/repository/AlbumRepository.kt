@@ -13,31 +13,16 @@ import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.local.PhotoEntity
 import io.github.snvishna.frameshift.data.photos.CaptureDates
-import io.github.snvishna.frameshift.data.photos.GooglePhotosApiFactory
-import io.github.snvishna.frameshift.data.photos.GooglePhotosPickerApi
-import io.github.snvishna.frameshift.data.photos.PickedMediaItem
-import io.github.snvishna.frameshift.data.photos.PickerSessionResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
-
-sealed class PickerSessionProgress {
-    data object Idle : PickerSessionProgress()
-    data object CreatingSession : PickerSessionProgress()
-    data class AwaitingUserSelection(val sessionId: String, val pickerUri: String) : PickerSessionProgress()
-    data class DownloadingPhotos(val completed: Int, val total: Int) : PickerSessionProgress()
-    data class Completed(val albumId: Long, val importedCount: Int) : PickerSessionProgress()
-    data class Failed(val message: UiText) : PickerSessionProgress()
-}
 
 data class LocalFolderSyncResult(
     val albumId: Long,
@@ -48,9 +33,7 @@ data class LocalFolderSyncResult(
 
 class AlbumRepository(
     private val context: Context,
-    private val albumDao: AlbumDao,
-    private val pickerApi: GooglePhotosPickerApi,
-    private val okHttpClient: OkHttpClient
+    private val albumDao: AlbumDao
 ) {
     private val albumsRootDir: File
         get() = File(context.filesDir, "albums").apply { mkdirs() }
@@ -421,179 +404,6 @@ class AlbumRepository(
             )
         }
         Pair(albumId, insertedEntities.size)
-    }
-
-    /**
-     * Creates a Google Photos Picker API session using the user's OAuth access token.
-     */
-    suspend fun createGooglePhotosPickerSession(accessToken: String): Result<PickerSessionResponse> =
-        withContext(Dispatchers.IO) {
-            try {
-                val response = pickerApi.createSession(bearerToken = "Bearer $accessToken")
-                val body = response.body()
-                if (response.isSuccessful && body != null) {
-                    if (!GooglePhotosApiFactory.isTrustedPickerUri(body.pickerUri)) {
-                        return@withContext Result.failure(
-                            SecurityException(context.getString(R.string.error_untrusted_picker_url))
-                        )
-                    }
-                    Result.success(body)
-                } else {
-                    val code = response.code()
-                    val msg = when (code) {
-                        401 -> context.getString(R.string.error_google_session_expired_reconnect)
-                        403 -> context.getString(R.string.error_google_picker_api_disabled)
-                        else -> context.getString(R.string.error_google_api_http, code)
-                    }
-                    Result.failure(IllegalStateException(msg))
-                }
-            } catch (e: Exception) {
-                Result.failure(IllegalStateException(context.getString(R.string.error_google_network, e.localizedMessage.toString())))
-            }
-        }
-
-    /**
-     * Polls a Google Photos Picker API session until the user finishes choosing their album/photos,
-     * then downloads the selected images into local storage before temporary baseUrls expire.
-     */
-    suspend fun pollAndImportPickerSession(
-        accessToken: String,
-        session: PickerSessionResponse,
-        targetAlbumId: Long?,
-        newAlbumName: String,
-        onProgress: (PickerSessionProgress) -> Unit
-    ): Result<Pair<Long, Int>> = withContext(Dispatchers.IO) {
-        val bearer = "Bearer $accessToken"
-        val pollDelayMs = GooglePhotosApiFactory.parseDurationSeconds(
-            session.pollingConfig?.pollInterval,
-            defaultSeconds = 4L
-        ) * 1000L
-
-        val deadline = System.currentTimeMillis() + 5L * 60L * 1000L
-        var isReady = session.mediaItemsSet
-
-        while (!isReady && System.currentTimeMillis() < deadline) {
-            delay(pollDelayMs)
-            val statusResp = runCatching { pickerApi.getSession(bearer, session.id) }.getOrNull()
-            if (statusResp?.isSuccessful == true) {
-                isReady = statusResp.body()?.mediaItemsSet == true
-            } else if (statusResp != null && statusResp.code() in listOf(401, 404, 410)) {
-                return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_google_picker_session_expired)))
-            }
-        }
-
-        if (!isReady) {
-            return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_google_selection_timeout)))
-        }
-
-        val allPickedPhotos = mutableListOf<PickedMediaItem>()
-        var pageToken: String? = null
-        do {
-            val pageResp = try {
-                pickerApi.listMediaItems(
-                    bearerToken = bearer,
-                    sessionId = session.id,
-                    pageSize = 100,
-                    pageToken = pageToken
-                )
-            } catch (e: IOException) {
-                return@withContext Result.failure(
-                    IllegalStateException(context.getString(R.string.error_google_fetch_network), e)
-                )
-            }
-            if (!pageResp.isSuccessful) {
-                return@withContext Result.failure(
-                    IllegalStateException(context.getString(R.string.error_google_fetch_http, pageResp.code()))
-                )
-            }
-            val body = pageResp.body()
-            val items = body?.mediaItems.orEmpty().filter { item ->
-                val mime = item.mediaFile?.mimeType.orEmpty()
-                item.type != "VIDEO" && (mime.isBlank() || mime.startsWith("image/"))
-            }
-            allPickedPhotos.addAll(items)
-            pageToken = body?.nextPageToken?.takeIf { it.isNotBlank() }
-        } while (pageToken != null && allPickedPhotos.size < 500)
-
-        if (allPickedPhotos.isEmpty()) {
-            runCatching { pickerApi.deleteSession(bearer, session.id) }
-            return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_no_images_selected)))
-        }
-
-        val albumId = targetAlbumId ?: createAlbum(newAlbumName, AlbumSourceType.GOOGLE_PHOTOS_API)
-        val albumDir = resolveAlbumDir(albumId) ?: return@withContext Result.failure(
-            IllegalStateException(context.getString(R.string.error_prepare_album_storage))
-        )
-
-        val existingRemoteIds = albumDao.getPhotosInAlbum(albumId)
-            .mapNotNull { it.remoteMediaId }
-            .toSet()
-
-        val savedEntities = mutableListOf<PhotoEntity>()
-        allPickedPhotos.forEachIndexed { idx, item ->
-            onProgress(PickerSessionProgress.DownloadingPhotos(idx + 1, allPickedPhotos.size))
-            if (item.id in existingRemoteIds) return@forEachIndexed
-            val baseUrl = item.mediaFile?.baseUrl
-            if (GooglePhotosApiFactory.isTrustedMediaDownloadUrl(baseUrl)) {
-                val downloadUrl = "${baseUrl}=w1440-h3120"
-                val file = downloadPhotoBytes(downloadUrl, bearer, albumDir)
-                if (file != null) {
-                    savedEntities.add(
-                        PhotoEntity(
-                            albumId = albumId,
-                            localFilePath = file.absolutePath,
-                            fileName = item.mediaFile?.filename ?: "photo_${idx + 1}.jpg",
-                            remoteMediaId = item.id,
-                            addedAt = System.currentTimeMillis() + idx
-                        )
-                    )
-                }
-            }
-        }
-
-        runCatching { pickerApi.deleteSession(bearer, session.id) }
-
-        if (savedEntities.isEmpty() && existingRemoteIds.isEmpty()) {
-            return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_google_download_failed)))
-        }
-
-        if (savedEntities.isNotEmpty()) {
-            albumDao.insertPhotos(savedEntities)
-        }
-        val cover = savedEntities.firstOrNull()?.localFilePath
-            ?: albumDao.getPhotosInAlbum(albumId).firstOrNull()?.localFilePath
-        albumDao.updateAlbumSync(
-            albumId = albumId,
-            timestamp = System.currentTimeMillis(),
-            coverPath = cover
-        )
-
-        Result.success(Pair(albumId, savedEntities.size))
-    }
-
-    private fun downloadPhotoBytes(url: String, bearer: String, albumDir: File): File? {
-        if (!GooglePhotosApiFactory.isTrustedMediaDownloadUrl(url)) return null
-        val request = Request.Builder()
-            .url(url)
-            .header("Authorization", bearer)
-            .get()
-            .build()
-
-        return runCatching {
-            okHttpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                val bodyStream = response.body?.byteStream() ?: return@use null
-                val targetFile = File(albumDir, "gp_${UUID.randomUUID()}.jpg")
-                if (!isPathConfined(targetFile, albumsRootDir)) return@use null
-                FileOutputStream(targetFile).use { output ->
-                    bodyStream.copyTo(output)
-                }
-                if (targetFile.length() > 0L) targetFile else {
-                    targetFile.delete()
-                    null
-                }
-            }
-        }.getOrNull()
     }
 
     private fun copyUriToAlbumDir(uri: Uri, albumDir: File): File? {

@@ -185,14 +185,12 @@ class FrameShiftUiTest {
             FrameShiftTheme {
                 AlbumsScreen(
                     uiState = state,
-                    onConnectGooglePhotosApi = { _, _ -> calls += "google" },
                     onOpenSystemPhotoPicker = { _, _ -> calls += "pick" },
                     onLinkLocalFolder = { _, existing -> calls += "folder:$existing" },
                     onSyncLocalFolder = { calls += "sync:$it" },
                     onSetActiveAlbum = { calls += "active:$it" },
                     onOpenAlbumDetail = { calls += "view:$it" },
-                    onDeleteAlbum = { calls += "delete:$it" },
-                    onCancelGoogleSession = {}, onDismissGoogleStatus = {}
+                    onDeleteAlbum = { calls += "delete:$it" }
                 )
             }
         }
@@ -243,13 +241,11 @@ class FrameShiftUiTest {
             FrameShiftTheme {
                 AlbumsScreen(
                     uiState = state,
-                    onConnectGooglePhotosApi = { _, _ -> calls += "google" },
                     onOpenSystemPhotoPicker = { name, existing -> calls += "pick:$name:$existing" },
                     onLinkLocalFolder = { _, _ -> calls += "folder" },
                     onSyncLocalFolder = { calls += "sync:$it" },
                     onSetActiveAlbum = { calls += "active:$it" },
-                    onOpenAlbumDetail = {}, onDeleteAlbum = {},
-                    onCancelGoogleSession = {}, onDismissGoogleStatus = {}
+                    onOpenAlbumDetail = {}, onDeleteAlbum = {}
                 )
             }
         }

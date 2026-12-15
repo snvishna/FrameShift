@@ -47,4 +47,3 @@ Some phone makers (Samsung, Xiaomi, OnePlus, Huawei and others) add their own ba
 | *App not installed* / *package conflicts* when updating | The installed copy was signed with a different key (for example a build from Android Studio). Uninstall it first, then install the release APK. |
 | Wallpaper stops changing after a while | Some manufacturers aggressively stop background apps. Set FrameShift's battery usage to **Unrestricted** in **Settings → Apps → FrameShift → Battery**. See [dontkillmyapp.com](https://dontkillmyapp.com) for device-specific steps. |
 | Changes pause when the screen is off | Expected: *Pause when screen is off* saves battery. Turn it off in **Settings** if you prefer. |
-| *Google Photos Cloud Picker* sign-in fails | That optional mode needs an OAuth client configured for this app (see [README](../README.md#google-photos-picker-api-optional)). The **Google Photos** button using the system photo picker works without any setup. |

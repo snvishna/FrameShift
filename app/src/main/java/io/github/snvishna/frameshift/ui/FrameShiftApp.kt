@@ -10,7 +10,6 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -63,7 +62,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.snvishna.frameshift.R
-import io.github.snvishna.frameshift.data.photos.GooglePhotosApiFactory
 import io.github.snvishna.frameshift.ui.screens.AlbumDetailScreen
 import io.github.snvishna.frameshift.ui.screens.AlbumsScreen
 import io.github.snvishna.frameshift.ui.screens.ScheduleScreen
@@ -120,10 +118,9 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     val navController = rememberNavController()
 
-    val defaultGoogleAlbumName = stringResource(R.string.default_album_name_google_photos)
     val defaultSelectionAlbumName = stringResource(R.string.default_album_name_google_selection)
     val keepRunning = rememberKeepRunningState()
-    var pendingSystemPickerAlbumName by rememberSaveable { mutableStateOf(defaultGoogleAlbumName) }
+    var pendingSystemPickerAlbumName by rememberSaveable { mutableStateOf(defaultSelectionAlbumName) }
     var pendingSystemPickerAlbumId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pendingLocalFolderName by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingLocalFolderExistingAlbumId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -138,14 +135,6 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    val googleConsentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartIntentSenderForResult()
-    ) { result ->
-        if (activity != null) {
-            viewModel.handleGoogleAuthActivityResult(activity, result.resultCode, result.data)
-        }
     }
 
     val systemPhotoPickerLauncher = rememberLauncherForActivityResult(
@@ -184,19 +173,6 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                is UiEvent.LaunchGoogleConsent -> {
-                    googleConsentLauncher.launch(event.intentSenderRequest)
-                }
-                is UiEvent.OpenPickerUri -> {
-                    if (GooglePhotosApiFactory.isTrustedPickerUri(event.pickerUri)) {
-                        runCatching {
-                            CustomTabsIntent.Builder()
-                                .setShowTitle(true)
-                                .build()
-                                .launchUrl(context, Uri.parse(event.pickerUri))
-                        }
-                    }
-                }
                 is UiEvent.ShowSnackbar -> {
                     snackbarHostState.showSnackbar(event.message.asString(resources))
                 }
@@ -329,11 +305,6 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                         composable(FrameShiftRoutes.ALBUMS) {
                             AlbumsScreen(
                                 uiState = uiState,
-                                onConnectGooglePhotosApi = { name, existingId ->
-                                    if (activity != null) {
-                                        viewModel.startGooglePhotosApiFlow(activity, existingId, name)
-                                    }
-                                },
                                 onOpenSystemPhotoPicker = { name, existingId ->
                                     launchSystemPhotoPicker(name, existingId)
                                 },
@@ -351,9 +322,7 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                                 },
                                 onDeleteAlbum = { albumId ->
                                     viewModel.deleteAlbum(albumId)
-                                },
-                                onCancelGoogleSession = { viewModel.cancelPickerSession() },
-                                onDismissGoogleStatus = { viewModel.dismissPickerStatus() }
+                                }
                             )
                         }
 
@@ -397,8 +366,6 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                                     if (album == null) return@AlbumDetailScreen
                                     when {
                                         album.isLocalFolderSynced -> viewModel.syncLocalFolderAlbum(album.id)
-                                        album.isOnlineGoogleAlbum && activity != null ->
-                                            viewModel.startGooglePhotosApiFlow(activity, album.id, album.name)
                                         else -> launchSystemPhotoPicker(album.name, album.id)
                                     }
                                 },

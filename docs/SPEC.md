@@ -15,7 +15,7 @@
 | FR-1.1 | Users can link a local phone folder as a reference album without granting broad storage permissions. | Implemented (`OpenDocumentTree`) |
 | FR-1.2 | Newly added photos in a linked local folder (and immediate subfolders) automatically enter the shuffle without manual re-import; deleted source photos are pruned from cache. | Implemented (`ContentObserver` + `ON_RESUME` + `LocalFolderSyncWorker`) |
 | FR-1.3 | Users can upgrade an existing manual album to an auto-syncing local folder. | Implemented |
-| FR-1.4 | Users can import photos from Google Photos albums via Android's built-in Cloud Photo Picker or the Google Photos Picker API (`photospicker.mediaitems.readonly`). | Implemented |
+| FR-1.4 | Users can import photos from Google Photos albums via Android's built-in photo picker, without signing in. | Implemented |
 | FR-1.5 | Users can manage multiple reference albums, inspect cached photos, apply any single photo immediately, rename albums, and delete albums without touching original files. | Implemented |
 
 ### FR-2: Rotation Schedule & Playback
@@ -51,9 +51,8 @@
 
 ### NFR-2: Security & Privacy
 - **Zero Broad Storage Permissions:** Never declare `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`, or `READ_MEDIA_VIDEO`.
-- **Host Allowlisting:** Validate all Google Photos `pickerUri` values against `https://photos.google.com` or `https://photospicker.googleapis.com`, and validate all media download URLs against `https://*.googleusercontent.com` or `https://photospicker.googleapis.com` with `followRedirects(false)` before attaching OAuth Bearer headers.
+- **No Accounts:** Never ask for an account or hold access tokens; photos arrive only through Android's pickers.
 - **Path Confinement:** Every local cache read/write/delete MUST verify canonical path containment inside `context.filesDir/albums/`.
-- **Credential Hygiene:** OAuth access tokens remain strictly in memory and are never written to disk or logged.
 
 ### NFR-3: Accessibility & Adaptive UX
 - Full edge-to-edge rendering (`enableEdgeToEdge()`) respecting `WindowInsets.safeDrawing` across Android 15/16.
