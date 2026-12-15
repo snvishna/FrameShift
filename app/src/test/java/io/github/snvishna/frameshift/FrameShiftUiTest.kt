@@ -292,6 +292,6 @@ class FrameShiftUiTest {
         composeTestRule.onNodeWithTag("add_photos_button").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("add_sheet_album_tip").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithText("Up to 100 at a time", substring = true).performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("including your albums", substring = true).performScrollTo().assertIsDisplayed()
     }
 }

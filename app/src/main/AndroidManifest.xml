@@ -18,6 +18,11 @@
         android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
         tools:ignore="BatteryLife" />
 
+    <!-- Lets Pick photos open Google Photos' own picker when it is installed (Android 11+ package visibility). -->
+    <queries>
+        <package android:name="com.google.android.apps.photos" />
+    </queries>
+
     <!--
         Backup is disabled on purpose: the database stores absolute cache paths and Storage Access
         Framework grants that are not valid after restore, and the photo cache can easily exceed
