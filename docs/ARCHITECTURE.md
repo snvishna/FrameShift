@@ -16,8 +16,6 @@ app/src/main/java/io/github/snvishna/frameshift/
 │   │   ├── AlbumDao.kt              # Parameterized SQL queries & reactive Flow projections
 │   │   └── AppDatabase.kt           # Singleton Room database (frameshift_gallery.db)
 │   ├── photos/
-│   │   ├── GooglePhotosPickerApi.kt # Retrofit + Moshi API & strict HTTPS host allowlists
-│   │   └── GooglePhotosAuthManager.kt # Play Services Identity AuthorizationClient wrapper
 │   ├── preferences/
 │   │   └── SettingsRepository.kt    # Jetpack DataStore Preferences for rotation state & config
 │   ├── repository/
@@ -25,7 +23,6 @@ app/src/main/java/io/github/snvishna/frameshift/
 │   └── work/
 │       ├── ImportWork.kt            # Unique work names, data keys & ImportWorkScheduler (enqueue/observe)
 │       ├── ImportWorker.kt          # Base: expedited, foreground (dataSync) progress notification
-│       ├── GooglePhotosImportWorker.kt # Polls a Picker API session & downloads the selection
 │       ├── SystemPickerImportWorker.kt # Copies persisted photo-picker URIs into app storage
 │       └── LocalFolderLinkWorker.kt # Links a SAF folder & runs its initial sync
 ├── wallpaper/
@@ -82,21 +79,19 @@ FrameShift never declares `READ_EXTERNAL_STORAGE` or `READ_MEDIA_IMAGES`. Instea
 
 ### 3.2 Google Photos Integration
 - **Android Cloud Photo Picker (`PickMultipleVisualMedia`):** Zero-permission system UI that natively surfaces Google Photos albums via Android's Cloud Media Provider.
-- **Google Photos Picker API (`photospicker.googleapis.com/v1`):** Requests `photospicker.mediaitems.readonly` via Play Services `AuthorizationClient`, creates a picker session, opens the validated `pickerUri` in Chrome Custom Tabs, polls `mediaItemsSet`, downloads photos before the 60-minute `baseUrl` expiry, and deletes the session.
+- Picked photos are copied into `filesDir/albums/<id>/` when they are added, so rotation works offline. There is no Google sign-in: the Google Photos Picker API option was removed in 2.2.0, since it needed a Google Cloud OAuth client for each signing key.
 
 ### 3.3 Background Imports (WorkManager)
-User-initiated imports can take minutes (the Picker API flow polls for up to 5 minutes while the user is in a Custom Tab), so their long-running part runs in WorkManager instead of `viewModelScope` and survives the app being backgrounded, the ViewModel being cleared or the process being killed:
+User-initiated imports can take minutes (a large pick or folder copies hundreds of photos), so their long-running part runs in WorkManager instead of `viewModelScope` and survives the app being backgrounded, the ViewModel being cleared or the process being killed:
 
 | Import | Unique work name / policy | ViewModel does first | Worker (`data/work/`) |
 |---|---|---|---|
-| Google Photos Picker API | `import_google_photos_picker` / `REPLACE` (a new session supersedes an abandoned one) | Authorize, create the session, open `pickerUri` | `GooglePhotosImportWorker` → `pollAndImportPickerSession()` |
 | Local folder link | `import_local_folder` / `APPEND_OR_REPLACE` | `takePersistableUriPermission` on the tree (fails fast if refused) | `LocalFolderLinkWorker` → `linkAndSyncLocalFolder()`, then records the sync time and ensures the periodic sync |
 | Photo picker selection | `import_system_picker` / `APPEND_OR_REPLACE` | Persist read access to *every* URI, write the URI list to `noBackupFilesDir/pending_imports/` (input `Data` is capped at 10 KB) | `SystemPickerImportWorker` → `importFromSystemPhotoPicker()`, then releases the grants and deletes the list |
 
 - Workers are thin: `AlbumRepository` does the work, and every worker sets the new album active if none is (as the ViewModel used to).
 - Requests are expedited (`RUN_AS_NON_EXPEDITED_WORK_REQUEST` when out of quota) and promote themselves with `setForeground()` to a `dataSync` foreground service (`SystemForegroundService` is merged into the manifest with `foregroundServiceType="dataSync"`), showing a silent, low-importance progress notification on the *Photo Imports* channel.
-- Progress is published with `setProgress()` (text, done/total, picker phase). `FrameShiftViewModel` observes `getWorkInfosForUniqueWorkFlow()` and maps it to the existing `PickerSessionProgress`, `isImportingLocal` and `localImportProgressText` state, emitting the completion/failure snackbar once per work it saw running (finished work from an earlier app session is not replayed). *Cancel Session* cancels the unique work.
-- The OAuth access token is passed as worker input data and is therefore persisted in WorkManager's app-private database until the work is pruned; this is accepted because the token is short-lived (~1 h) and read-only scoped. It is never logged.
+- Progress is published with `setProgress()` (text, done/total). `FrameShiftViewModel` observes `getWorkInfosForUniqueWorkFlow()` and maps it to the `isImportingLocal` and `localImportProgressText` state, emitting the completion/failure snackbar once per work it saw running (finished work from an earlier app session is not replayed).
 - Photo-picker grants belong to the receiving activity, so if any selected URI cannot be persisted (e.g. a provider without persistable grants) that selection is copied in-process as before rather than risking unreadable URIs in the worker.
 
 ### 3.4 On This Day

@@ -3,8 +3,6 @@ package io.github.snvishna.frameshift
 import android.app.Application
 import android.util.Log
 import io.github.snvishna.frameshift.data.local.AppDatabase
-import io.github.snvishna.frameshift.data.photos.GooglePhotosApiFactory
-import io.github.snvishna.frameshift.data.photos.GooglePhotosAuthManager
 import io.github.snvishna.frameshift.data.preferences.SettingsRepository
 import io.github.snvishna.frameshift.data.repository.AlbumRepository
 import io.github.snvishna.frameshift.data.work.ImportWorkScheduler
@@ -31,18 +29,13 @@ class AppContainer(application: Application) {
         }
     )
 
-    private val okHttpClient = GooglePhotosApiFactory.createOkHttpClient()
-    private val pickerApi = GooglePhotosApiFactory.createPickerApi(okHttpClient)
     private val database = AppDatabase.getInstance(application)
 
     val settingsRepository = SettingsRepository(application)
     val albumRepository = AlbumRepository(
         context = application,
-        albumDao = database.albumDao(),
-        pickerApi = pickerApi,
-        okHttpClient = okHttpClient
+        albumDao = database.albumDao()
     )
-    val googlePhotosAuthManager = GooglePhotosAuthManager()
     val importWorkScheduler = ImportWorkScheduler(application)
     val wallpaperApplier = WallpaperApplier(application)
     val wallpaperRotator = WallpaperRotator(

@@ -34,7 +34,6 @@ HTML test reports are generated at:
 | Test Class | Type | Verified Behaviors |
 |---|---|---|
 | `RotationSettingsTest` | Pure JVM Unit | Interval millisecond calculations, 5-second minimum floor, 15-minute Foreground Service vs WorkManager boundary, interval formatting, safe default settings. |
-| `GooglePhotosSecurityTest` | Robolectric (`SDK 36`) | Strict HTTPS allowlisting for `pickerUri` and `baseUrl` media downloads, rejection of HTTP/JavaScript/spoofed-host URLs, polling duration parsing & clamping. |
 | `WallpaperEngineTest` | Robolectric (`SDK 36`) | Strict Lock-only (`FLAG_LOCK`) vs Home-only (`FLAG_SYSTEM`) target isolation, no-repeat Fisher-Yates shuffle bag, automatic insertion of newly synced photos into active shuffle queue, Smart Fit & System Theme bitmap composition for both landscape and portrait inputs. |
 | `FrameShiftUiTest` | Robolectric + Compose UI (`SDK 36`) | `StudioScreen` honest untouched-screen state in Lock-only mode, Home/Lock preview toggling, `ScheduleScreen` unit switching, framing/theme selection, and battery protection toggles. |
 | `RotationConcurrencyTest` | Robolectric (`SDK 36`) | Concurrent `rotateOnce()` calls (timer service + WorkManager + UI) draw every photo in the deck exactly once and record every switch. Fails without the rotation `Mutex`. |

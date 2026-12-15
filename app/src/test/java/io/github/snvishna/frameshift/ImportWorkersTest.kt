@@ -6,7 +6,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.workDataOf
-import io.github.snvishna.frameshift.data.work.GooglePhotosImportWorker
 import io.github.snvishna.frameshift.data.work.ImportWork
 import io.github.snvishna.frameshift.data.work.LocalFolderLinkWorker
 import io.github.snvishna.frameshift.data.work.SystemPickerImportWorker
@@ -104,19 +103,5 @@ class ImportWorkersTest {
 
         assertTrue(result is ListenableWorker.Result.Failure)
         assertEquals("Failed to link local folder.", result.outputData.getString(ImportWork.KEY_ERROR))
-    }
-
-    @Test
-    fun `google photos worker fails fast without a session or token`() = runBlocking {
-        val result = TestListenableWorkerBuilder<GooglePhotosImportWorker>(context)
-            .setInputData(workDataOf(ImportWork.KEY_SESSION_ID to "abc"))
-            .build()
-            .doWork()
-
-        assertTrue(result is ListenableWorker.Result.Failure)
-        assertEquals(
-            "Google Photos session is missing. Please try again.",
-            result.outputData.getString(ImportWork.KEY_ERROR)
-        )
     }
 }

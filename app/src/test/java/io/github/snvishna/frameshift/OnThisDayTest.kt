@@ -13,7 +13,6 @@ import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.local.AppDatabase
 import io.github.snvishna.frameshift.data.local.PhotoEntity
 import io.github.snvishna.frameshift.data.photos.CaptureDates
-import io.github.snvishna.frameshift.data.photos.GooglePhotosApiFactory
 import io.github.snvishna.frameshift.data.preferences.SettingsRepository
 import io.github.snvishna.frameshift.data.preferences.SystemThemeMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
@@ -72,12 +71,9 @@ class OnThisDayTest {
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        val okHttp = GooglePhotosApiFactory.createOkHttpClient()
         albumRepository = AlbumRepository(
             context = context,
-            albumDao = database.albumDao(),
-            pickerApi = GooglePhotosApiFactory.createPickerApi(okHttp),
-            okHttpClient = okHttp
+            albumDao = database.albumDao()
         )
         settingsRepository = SettingsRepository(context)
         applier = RecordingApplier(context)

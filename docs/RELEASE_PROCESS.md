@@ -65,4 +65,4 @@ Never re-use or move a published tag; devices may already have that build. Ship 
 
 ## Distributing through Google Play (optional)
 
-Upload `FrameShift-vX.Y.Z.aab` in **Play Console → Testing → Internal testing**, add testers' Google accounts, and share the opt-in link. Enroll in **Play App Signing** and register this repository's key as the *upload* key. The Google Photos Picker API OAuth client must then also allow the SHA-1 of Play's *app signing* key (shown in Play Console).
+Upload `FrameShift-vX.Y.Z.aab` in **Play Console → Testing → Internal testing**, add testers' Google accounts, and share the opt-in link. Enroll in **Play App Signing** and register this repository's key as the *upload* key.
