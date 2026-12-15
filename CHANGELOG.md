@@ -4,6 +4,14 @@ All notable changes to **FrameShift** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Separate home and lock screens.** Each screen can have its own album, how often it changes, fit and dimming. For example: family photos on the home screen, behind your PIN, and scenery on the lock screen that anyone can see. The lock screen can also stay *Same as home*, or be left alone.
+
+### Changed
+- Your current settings carry over. If you had different photos on each screen, the lock screen starts with a copy of your home screen settings.
+
 ## [2.1.2] - 2026-12-14
 
 ### Added

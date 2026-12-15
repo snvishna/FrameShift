@@ -18,6 +18,8 @@ import io.github.snvishna.frameshift.data.preferences.RotationSettings
 import io.github.snvishna.frameshift.data.preferences.SettingsRepository
 import io.github.snvishna.frameshift.data.preferences.SystemThemeMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
+import io.github.snvishna.frameshift.data.preferences.LockMode
+import io.github.snvishna.frameshift.data.preferences.Screen
 import io.github.snvishna.frameshift.data.preferences.WallpaperTarget
 import io.github.snvishna.frameshift.data.repository.AlbumRepository
 import io.github.snvishna.frameshift.data.repository.PickerSessionProgress
@@ -432,9 +434,7 @@ class FrameShiftViewModel(
                     _inlineImportText.value = UiText.Plural(R.plurals.progress_caching_photos, total, done, total)
                 }
             )
-            if (albumId > 0L && settingsRepository.getCurrentSettings().activeAlbumId == null) {
-                settingsRepository.setActiveAlbum(albumId)
-            }
+            settingsRepository.setAlbumWhereMissing(albumId)
             _events.tryEmit(UiEvent.ShowSnackbar(UiText.Plural(R.plurals.snackbar_photos_added, count, count)))
             startFirstRotationIfNeeded()
         } catch (e: CancellationException) {
@@ -503,6 +503,44 @@ class FrameShiftViewModel(
         }
     }
 
+    /** Chooses the album [screen] rotates through. */
+    fun setScreenAlbum(screen: Screen, albumId: Long) {
+        viewModelScope.launch {
+            settingsRepository.setScreenAlbum(screen, albumId)
+            rotationScheduler.rescheduleIfActive()
+            _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_active_album_updated)))
+        }
+    }
+
+    fun setScreenInterval(screen: Screen, value: Int, unit: IntervalUnit) {
+        viewModelScope.launch {
+            settingsRepository.setScreenInterval(screen, value, unit)
+            rotationScheduler.rescheduleIfActive()
+        }
+    }
+
+    fun setScreenScaleMode(screen: Screen, mode: WallpaperScaleMode) {
+        viewModelScope.launch { settingsRepository.setScreenScaleMode(screen, mode) }
+    }
+
+    fun setScreenDimAmount(screen: Screen, amount: Float) {
+        viewModelScope.launch { settingsRepository.setScreenDimAmount(screen, amount) }
+    }
+
+    fun setHomeEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setHomeEnabled(enabled)
+            rotationScheduler.rescheduleIfActive()
+        }
+    }
+
+    fun setLockMode(mode: LockMode) {
+        viewModelScope.launch {
+            settingsRepository.setLockMode(mode)
+            rotationScheduler.rescheduleIfActive()
+        }
+    }
+
     fun renameAlbum(albumId: Long, newName: String) {
         viewModelScope.launch {
             albumRepository.renameAlbum(albumId, newName)
@@ -511,13 +549,19 @@ class FrameShiftViewModel(
 
     fun deleteAlbum(albumId: Long) {
         viewModelScope.launch {
-            val wasActive = uiState.value.settings.activeAlbumId == albumId
+            val settings = settingsRepository.getCurrentSettings()
             albumRepository.deleteAlbum(albumId)
-            if (wasActive) {
-                rotationScheduler.stopRotation()
-                val nextAlbum = uiState.value.albums.firstOrNull { it.id != albumId }
-                settingsRepository.setActiveAlbum(nextAlbum?.id)
+            val nextAlbum = uiState.value.albums.firstOrNull { it.id != albumId }
+            var changed = false
+            if (settings.activeAlbumId == albumId) {
+                settingsRepository.setScreenAlbum(Screen.HOME, nextAlbum?.id)
+                changed = true
             }
+            if (settings.lockAlbumId == albumId) {
+                settingsRepository.setScreenAlbum(Screen.LOCK, nextAlbum?.id)
+                changed = true
+            }
+            if (changed) rotationScheduler.rescheduleIfActive()
             _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_album_removed)))
         }
     }
@@ -563,6 +607,15 @@ class FrameShiftViewModel(
         }
     }
 
+    /** At least one scheduled screen has an album with photos in it. */
+    private fun hasPhotosToShow(): Boolean {
+        val state = uiState.value
+        return state.settings.scheduledScreens.any { screen ->
+            val albumId = state.settings.screen(screen).albumId
+            (state.albums.firstOrNull { it.id == albumId }?.photoCount ?: 0) > 0
+        }
+    }
+
     fun toggleRotation() {
         viewModelScope.launch {
             val current = uiState.value.settings
@@ -570,8 +623,7 @@ class FrameShiftViewModel(
                 rotationScheduler.stopRotation()
                 _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_rotation_paused)))
             } else {
-                val active = uiState.value.activeAlbum
-                if (active == null || active.photoCount == 0) {
+                if (!hasPhotosToShow()) {
                     _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_need_album_with_photos)))
                     return@launch
                 }
@@ -596,8 +648,7 @@ class FrameShiftViewModel(
 
     fun shuffleNow() {
         viewModelScope.launch {
-            val active = uiState.value.activeAlbum
-            if (active == null || active.photoCount == 0) {
+            if (!hasPhotosToShow()) {
                 _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_add_photos_to_shuffle)))
                 return@launch
             }

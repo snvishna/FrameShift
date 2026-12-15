@@ -31,9 +31,9 @@ class RotationSettingsTest {
 
     @Test
     fun `usesForegroundTimer switches cleanly at 15-minute WorkManager boundary`() {
-        val fourteenMin = RotationSettings(intervalValue = 14, intervalUnit = IntervalUnit.MINUTES)
-        val fifteenMin = RotationSettings(intervalValue = 15, intervalUnit = IntervalUnit.MINUTES)
-        val oneHour = RotationSettings(intervalValue = 1, intervalUnit = IntervalUnit.HOURS)
+        val fourteenMin = RotationSettings(activeAlbumId = 1, intervalValue = 14, intervalUnit = IntervalUnit.MINUTES)
+        val fifteenMin = RotationSettings(activeAlbumId = 1, intervalValue = 15, intervalUnit = IntervalUnit.MINUTES)
+        val oneHour = RotationSettings(activeAlbumId = 1, intervalValue = 1, intervalUnit = IntervalUnit.HOURS)
 
         assertTrue(fourteenMin.usesForegroundTimer)
         assertFalse(fifteenMin.usesForegroundTimer)

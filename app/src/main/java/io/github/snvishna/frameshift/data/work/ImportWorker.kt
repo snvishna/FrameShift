@@ -86,9 +86,7 @@ abstract class ImportWorker(
         Result.failure(workDataOf(ImportWork.KEY_ERROR to message))
 
     protected suspend fun SettingsRepository.setActiveAlbumIfNone(albumId: Long) {
-        if (albumId > 0L && getCurrentSettings().activeAlbumId == null) {
-            setActiveAlbum(albumId)
-        }
+        setAlbumWhereMissing(albumId)
     }
 
     private fun buildForegroundInfo(text: String, done: Int, total: Int): ForegroundInfo {

@@ -14,7 +14,7 @@ import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.preferences.IntervalUnit
 import io.github.snvishna.frameshift.data.preferences.RotationSettings
-import io.github.snvishna.frameshift.data.preferences.WallpaperTarget
+import io.github.snvishna.frameshift.data.preferences.LockMode
 import io.github.snvishna.frameshift.ui.FrameShiftUiState
 import io.github.snvishna.frameshift.ui.screens.AlbumsScreen
 import io.github.snvishna.frameshift.ui.screens.ScheduleScreen
@@ -56,7 +56,9 @@ class ReadmeScreenshots {
             activeAlbumId = 1,
             intervalValue = 30,
             intervalUnit = IntervalUnit.MINUTES,
-            wallpaperTarget = WallpaperTarget.INDEPENDENT_BOTH,
+            lockMode = LockMode.OWN,
+            lockAlbumId = 1,
+            lockIntervalValue = 30,
             totalSwitchesCount = 1284,
             lastRotatedAtMillis = System.currentTimeMillis() - 12 * 60_000,
             nextRotationAtMillis = System.currentTimeMillis() + 18 * 60_000,
