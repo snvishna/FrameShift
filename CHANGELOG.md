@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-15
+
 ### Changed
 - **Smarter Smart Fit.** Photos now fill the screen whenever the crop keeps everyone's face and most of the photo. 3:4 photos fill the screen, and square photos do when the people fit. Only wide shots, panoramas and spread-out groups are shown whole.
 - **Softer framing.** Photos shown whole no longer sit in a box with a shadow. Their edges fade into a lighter blur of the photo that keeps its colors.
