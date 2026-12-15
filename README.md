@@ -10,10 +10,11 @@
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-<img src="docs/screenshots/studio.webp" width="23%" alt="Home: live wallpaper preview with Pause and Next photo" />
-<img src="docs/screenshots/albums.webp" width="23%" alt="Albums: tap an album to use it, one Add photos button" />
-<img src="docs/screenshots/schedule.webp" width="23%" alt="Settings: how often and which screens" />
-<img src="docs/screenshots/empty-state.webp" width="23%" alt="First run: Add your photos" />
+<img src="docs/screenshots/home.webp" width="19%" alt="Home: both screens side by side with Next and Pause" />
+<img src="docs/screenshots/lock-screen.webp" width="19%" alt="Lock screen page: its own album, timing, fit and dimming" />
+<img src="docs/screenshots/albums.webp" width="19%" alt="Albums: badges show which screen uses each album" />
+<img src="docs/screenshots/settings.webp" width="19%" alt="Settings: grouped toggles in one place" />
+<img src="docs/screenshots/empty-state.webp" width="19%" alt="First run: Add your photos" />
 
 [**Download**](https://github.com/snvishna/FrameShift/releases/latest) · [Install guide](docs/INSTALL.md) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
 
@@ -21,10 +22,10 @@
 
 ## Features
 
-- **Two taps to start.** Choose a folder or pick photos, and your wallpaper starts changing right away. Change how often later in Settings.
+- **Two taps to start.** Choose a folder or pick photos, and your wallpaper starts changing right away. Tap a screen to change its album or how often it changes.
 - **Auto-syncing folders.** Link any folder on your phone; photos you add later join the rotation automatically. Uses the Storage Access Framework, so FrameShift never asks for broad storage permission.
 - **Google Photos.** Pick photos with Android's built-in photo picker, which includes Google Photos. No sign-in or setup.
-- **Home, lock, or both.** Rotate one screen and leave the other untouched, or rotate both with the same or different photos.
+- **Separate home and lock screens.** Give each screen its own album, timing, fit and dimming (say, people on the home screen and scenery on the lock screen), keep them in step, or leave one untouched.
 - **Any interval** from 5 seconds to a week, with one-tap picks like 1 hour, 12 hours, 1 day and 1 week, with a no-repeat shuffle that shows every photo once before reshuffling.
 - **On This Day.** On anniversaries, the rotation switches to photos taken on today's date in earlier years, using the date stored in each photo. Normal rotation resumes the next day.
 - **Smart framing.** Landscape photos are shown whole over a blurred backdrop instead of being cropped into a portrait screen; portraits fill the screen, and on-device face detection keeps heads from being cut off.

@@ -77,7 +77,10 @@ import coil.compose.AsyncImage
 import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
+import io.github.snvishna.frameshift.data.preferences.LockMode
+import io.github.snvishna.frameshift.data.preferences.RotationSettings
 import io.github.snvishna.frameshift.ui.FrameShiftUiState
+import io.github.snvishna.frameshift.ui.components.BackTitleBar
 import java.io.File
 
 @Composable
@@ -86,12 +89,13 @@ fun AlbumsScreen(
     onOpenSystemPhotoPicker: (albumName: String, existingAlbumId: Long?) -> Unit,
     onLinkLocalFolder: (customAlbumName: String?, existingAlbumId: Long?) -> Unit,
     onSyncLocalFolder: (albumId: Long) -> Unit,
-    onSetActiveAlbum: (albumId: Long) -> Unit,
     onOpenAlbumDetail: (albumId: Long) -> Unit,
     onDeleteAlbum: (albumId: Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    openAddSheet: Boolean = false
 ) {
-    var showAddSheet by rememberSaveable { mutableStateOf(false) }
+    var showAddSheet by rememberSaveable { mutableStateOf(openAddSheet) }
     var albumToDelete by remember { mutableStateOf<AlbumWithCount?>(null) }
     val defaultSelectionAlbumName = stringResource(R.string.default_album_name_google_selection)
 
@@ -108,11 +112,15 @@ fun AlbumsScreen(
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = stringResource(R.string.albums_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
+                    if (onBack != null) {
+                        BackTitleBar(title = stringResource(R.string.albums_title), onBack = onBack)
+                    } else {
+                        Text(
+                            text = stringResource(R.string.albums_title),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
                     Text(
                         text = stringResource(R.string.albums_header_body),
                         style = MaterialTheme.typography.bodyMedium,
@@ -184,15 +192,14 @@ fun AlbumsScreen(
                 }
 
                 items(uiState.albums, key = { it.id }) { album ->
-                    val isActive = uiState.settings.activeAlbumId == album.id
+                    val usedOn = albumUsage(uiState.settings, album.id)
                     val isSyncing = uiState.syncingAlbumId == album.id
                     AlbumListCard(
                         album = album,
-                        isActive = isActive,
+                        usedOn = usedOn,
                         isSyncing = isSyncing,
                         autoSyncEnabled = uiState.settings.autoSyncLocalFolders,
                         onViewPhotos = { onOpenAlbumDetail(album.id) },
-                        onSetActive = { onSetActiveAlbum(album.id) },
                         onSyncOrAdd = {
                             when {
                                 album.isLocalFolderSynced -> onSyncLocalFolder(album.id)
@@ -397,11 +404,10 @@ private fun AddPhotosOption(
 @Composable
 private fun AlbumListCard(
     album: AlbumWithCount,
-    isActive: Boolean,
+    usedOn: String?,
     isSyncing: Boolean,
     autoSyncEnabled: Boolean,
     onViewPhotos: () -> Unit,
-    onSetActive: () -> Unit,
     onSyncOrAdd: () -> Unit,
     onUpgradeToAutoSyncFolder: () -> Unit,
     onDelete: () -> Unit
@@ -414,20 +420,18 @@ private fun AlbumListCard(
     }
     var menuOpen by remember { mutableStateOf(false) }
 
-    // Tapping a card is the one primary action: use this album for the wallpaper. Everything
-    // else (view, sync, link a folder, delete) lives in the overflow menu.
+    // Tapping a card opens its photos. Which screen uses an album is chosen on that screen's
+    // page, so here the card only says where the album is in use.
     Card(
+        onClick = onViewPhotos,
         modifier = Modifier
             .fillMaxWidth()
-            .selectable(selected = isActive, onClick = onSetActive, role = Role.RadioButton)
             .testTag("album_card_${album.id}"),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = if (isActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
-            width = if (isActive) 2.dp else 1.dp,
-            color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+            width = if (usedOn != null) 1.5.dp else 1.dp,
+            color = if (usedOn != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
         )
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -477,12 +481,19 @@ private fun AlbumListCard(
                     )
                 }
 
-                if (isActive) {
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = stringResource(R.string.cd_in_use),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
+                if (usedOn != null) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.testTag("album_used_on_${album.id}")
+                    ) {
+                        Text(
+                            text = usedOn,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                 }
 
                 Box {
@@ -558,5 +569,22 @@ private fun AlbumListCard(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
         }
+    }
+}
+
+/** "Home", "Lock" or "Home · Lock" when a screen shows photos from this album, else null. */
+@Composable
+private fun albumUsage(settings: RotationSettings, albumId: Long): String? {
+    val home = settings.homeEnabled && settings.activeAlbumId == albumId
+    val lock = when (settings.lockMode) {
+        LockMode.SAME_AS_HOME -> settings.homeEnabled && settings.activeAlbumId == albumId
+        LockMode.OWN -> settings.lockAlbumId == albumId
+        LockMode.OFF -> false
+    }
+    return when {
+        home && lock -> stringResource(R.string.album_used_on_both)
+        home -> stringResource(R.string.album_used_on_home)
+        lock -> stringResource(R.string.album_used_on_lock)
+        else -> null
     }
 }

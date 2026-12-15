@@ -507,6 +507,24 @@ class FrameShiftViewModel(
         }
     }
 
+    /**
+     * Shows the next photo on [screen] now. A lock screen that follows the home screen changes
+     * with it, so asking for it changes the home screen.
+     */
+    fun changeNow(screen: Screen) {
+        viewModelScope.launch {
+            val settings = settingsRepository.getCurrentSettings()
+            val target = if (screen == Screen.LOCK && settings.lockFollowsHome) Screen.HOME else screen
+            _isRotatingNow.value = true
+            val outcome = try {
+                wallpaperRotator.rotateOnce(scheduleNext = settings.isRotationEnabled, screens = setOf(target))
+            } finally {
+                _isRotatingNow.value = false
+            }
+            _events.tryEmit(UiEvent.ShowSnackbar(outcome.message))
+        }
+    }
+
     fun applyPhotoNow(photo: PhotoEntity) {
         viewModelScope.launch {
             _isRotatingNow.value = true

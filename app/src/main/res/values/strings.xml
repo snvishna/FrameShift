@@ -2,58 +2,14 @@
     <string name="app_name">FrameShift</string>
 
     <!-- Navigation -->
-    <string name="nav_studio">Home</string>
-    <string name="nav_albums">Albums</string>
-    <string name="nav_schedule">Settings</string>
 
     <!-- Studio / Home Screen -->
-    <string name="studio_tagline">Your photos, as your wallpaper</string>
-    <string name="status_paused">Paused</string>
-    <string name="status_no_album">No photos yet</string>
     <string name="action_start_shuffle">Start</string>
     <string name="action_pause_shuffle">Pause</string>
-    <string name="action_shuffle_now">Next photo</string>
-    <string name="preview_home_tab">Home</string>
-    <string name="preview_lock_tab">Lock</string>
-    <string name="label_active_album">Album</string>
-    <string name="label_interval">Changes every</string>
-    <string name="label_target_screen">Screens</string>
-    <string name="label_total_shifts">Changes</string>
     <string name="empty_studio_title">Add your photos</string>
 
     <!-- Studio / Home Screen (continued) -->
-    <string name="empty_studio_body">Choose a folder on your phone (new photos join automatically) or pick specific photos. Your wallpaper starts changing right away.</string>
-    <string name="studio_home_untouched">Home Screen Untouched</string>
-    <string name="studio_lock_untouched">Lock Screen Untouched</string>
-    <string name="studio_only_home_rotates">Only your Home screen wallpaper changes.</string>
-    <string name="studio_only_lock_rotates">Only your Lock screen wallpaper changes.</string>
-    <string name="studio_protected_caption">Protected — only %1$s updates</string>
-    <plurals name="studio_ready_to_shuffle">
-        <item quantity="one">Using \"%1$s\" (%2$d photo)</item>
-        <item quantity="other">Using \"%1$s\" (%2$d photos)</item>
-    </plurals>
-    <string name="studio_preview_placeholder_caption">Preview — your photos will appear here</string>
-    <string name="action_local_folder">Choose folder</string>
-    <string name="summary_no_album_selected">None selected</string>
-    <plurals name="summary_album_photos_source">
-        <item quantity="one">%1$d photo • %2$s</item>
-        <item quantity="other">%1$d photos • %2$s</item>
-    </plurals>
-    <string name="summary_tap_to_choose">Tap to choose</string>
-    <string name="summary_interval_supporting">Change it in Settings</string>
-    <string name="summary_scale_theme">%1$s • %2$s</string>
-    <string name="summary_shifts_supporting">Wallpapers changed</string>
-    <string name="target_short_home">Home Only</string>
-    <string name="target_short_lock">Lock Only</string>
-    <string name="target_short_both">Home &amp; Lock</string>
-    <string name="target_short_independent">Different photos</string>
-    <string name="scale_short_smart_fit">Smart Fit</string>
-    <string name="scale_short_fill_crop">Fill Crop</string>
-    <string name="scale_short_fit_blur">Fit + Blur</string>
-    <string name="scale_short_fit_solid">Fit Solid</string>
-    <string name="theme_short_adapt_system">System Tone</string>
-    <string name="theme_short_accent_harmony">Dynamic Tint</string>
-    <string name="theme_short_original">Original</string>
+    <string name="empty_studio_body">Choose a folder (new photos join automatically) or pick photos. Your wallpaper starts changing right away.</string>
 
     <!-- Albums & Google Photos Connection -->
     <string name="albums_title">Albums</string>
@@ -63,17 +19,16 @@
     <string name="action_rename">Rename</string>
 
     <!-- Albums Screen -->
-    <string name="albums_header_body">Choose which photos become your wallpaper.</string>
+    <string name="albums_header_body">Add, view and sync your photos. Each screen picks its album on its own page.</string>
     <string name="albums_syncing_album">Syncing album…</string>
     <string name="albums_connected_count">Your albums (%1$d)</string>
-    <string name="albums_tap_to_inspect">Tap an album to use it</string>
+    <string name="albums_tap_to_inspect">Tap an album to see its photos</string>
     <string name="albums_empty_title">No albums yet</string>
     <string name="albums_empty_body">Tap Add photos to choose a folder or pick photos.</string>
     <string name="default_album_name_google_selection">My photos</string>
     <string name="dialog_delete_album_title">Delete \"%1$s\"?</string>
     <string name="dialog_delete_album_body">This removes the album and its copies in FrameShift. Your original photos on your phone and in Google Photos are never deleted.</string>
     <string name="action_delete">Delete</string>
-    <string name="source_google_photos">Google Photos</string>
     <string name="source_badge_auto_sync_folder">Auto-syncing folder</string>
     <string name="source_badge_linked_folder">Phone folder</string>
     <string name="source_badge_google_photos_api">Google Photos</string>
@@ -96,23 +51,16 @@
     <string name="action_save">Save</string>
 
     <!-- Schedule / Timer Screen -->
-    <string name="schedule_title">Settings</string>
-    <string name="schedule_subtitle">How often your wallpaper changes, and on which screens.</string>
     <string name="section_frequency">Change every</string>
-    <string name="section_target">Screens</string>
     <string name="unit_seconds">Seconds</string>
     <string name="unit_minutes">Minutes</string>
     <string name="unit_hours">Hours</string>
     <string name="unit_days">Days</string>
-    <string name="target_home">Home Screen</string>
-    <string name="target_lock">Lock Screen</string>
-    <string name="target_both">Home &amp; Lock (Same)</string>
-    <string name="target_independent">Home &amp; Lock (Different)</string>
     <string name="toggle_shuffle_bag">No repeats</string>
-    <string name="toggle_shuffle_bag_desc">Shows every photo in your album once before any repeats.</string>
-    <string name="label_scrim_dim">Wallpaper Dimming</string>
-    <string name="label_scrim_dim_desc">Subtly darken photos so home screen icons and clock stay crisp.</string>
-    <string name="engine_battery_saver_note">At 15 minutes or longer, Android changes your wallpaper in the background without keeping the app running, so hourly, daily or weekly changes use almost no battery.</string>
+    <string name="toggle_shuffle_bag_desc">Every photo once before any repeats.</string>
+    <string name="label_scrim_dim">Dimming</string>
+    <string name="label_scrim_dim_desc">Darkens photos so icons and the clock stay easy to read.</string>
+    <string name="engine_battery_saver_note">At 15 minutes or longer, Android changes the wallpaper in the background, using almost no battery.</string>
 
     <!-- Notification -->
     <string name="notif_channel_name">Wallpaper changes</string>
@@ -130,52 +78,42 @@
     <!-- Schedule / Timer Screen (continued) -->
     <string name="cd_decrease_interval">Decrease interval</string>
     <string name="cd_increase_interval">Increase interval</string>
-    <string name="interval_suffix_seconds">sec</string>
-    <string name="interval_suffix_minutes">min</string>
-    <string name="interval_suffix_hours">hr</string>
-    <string name="interval_suffix_days">days</string>
     <string name="interval_preset_seconds">%1$ds</string>
     <string name="interval_preset_minutes">%1$dm</string>
     <string name="interval_preset_hours">%1$dh</string>
     <string name="interval_preset_days">%1$dd</string>
     <string name="interval_preset_week">1w</string>
     <string name="cd_interval_preset">Change every %1$s</string>
-    <string name="engine_live_timer_note">Screen-aware live timer: pauses completely while screen is off so battery stays protected.</string>
-    <string name="target_lock_desc">Changes only the lock screen. Your home screen stays as it is.</string>
-    <string name="target_home_desc">Changes only the home screen. Your lock screen stays as it is.</string>
-    <string name="target_both_desc">The same photo on both screens.</string>
-    <string name="target_independent_desc">A different photo on each screen.</string>
+    <string name="engine_live_timer_note">Under 15 minutes, FrameShift shows a small notification while it runs, and pauses while the screen is off.</string>
     <string name="section_framing">Photo fit</string>
     <string name="scale_smart_fit">Smart Fit (Recommended)</string>
-    <string name="scale_smart_fit_desc">Auto-detects each photo\'s aspect ratio: frames wide shots over a soft ambient blur so nothing zooms in, and fills the screen with portrait shots, keeping faces in frame.</string>
+    <string name="scale_smart_fit_desc">Fills the screen with portrait photos and frames wide ones over a soft blur. Keeps faces in view.</string>
     <string name="scale_fit_blur">Fit Entire Photo (Blur Backdrop)</string>
-    <string name="scale_fit_blur_desc">Always shows 100% of every photo uncropped over a matching blurred backdrop.</string>
+    <string name="scale_fit_blur_desc">The whole photo over a blurred copy of itself.</string>
     <string name="scale_fit_solid">Fit Entire Photo (Theme Canvas)</string>
-    <string name="scale_fit_solid_desc">Shows 100% of each photo centered on a clean system-themed solid canvas.</string>
+    <string name="scale_fit_solid_desc">The whole photo on a plain background.</string>
     <string name="scale_fill_crop">Fill Screen (Smart Crop)</string>
-    <string name="scale_fill_crop_desc">Edge-to-edge fill that keeps faces in frame, using on-device face detection.</string>
+    <string name="scale_fill_crop_desc">Fills the screen edge to edge, keeping faces in view.</string>
     <string name="section_theme">Colors</string>
-    <string name="theme_adapt_system">Adapt to System Dark / Light</string>
-    <string name="theme_adapt_system_desc">Automatically tones down harsh highlights in Dark Mode and brightens shadows in Light Mode.</string>
+    <string name="theme_adapt_system">Adapt to dark and light mode</string>
+    <string name="theme_adapt_system_desc">Softens bright photos in dark mode and lifts dark ones in light mode.</string>
     <string name="theme_accent_harmony">Match Material You colors</string>
-    <string name="theme_accent_harmony_desc">Adapts to Dark/Light AND subtly harmonizes photos and app colors with your phone\'s Material You theme.</string>
-    <string name="theme_original">Original Photo Colors</string>
-    <string name="theme_original_desc">Keep original colors untouched regardless of system theme.</string>
-    <string name="section_battery_playback">Battery &amp; extras</string>
-    <string name="toggle_pause_screen_off">Pause When Screen Is Off</string>
-    <string name="toggle_pause_screen_off_desc">Zero wakeups or decoding in your pocket. Resumes cleanly when your screen turns on.</string>
-    <string name="toggle_respect_battery_saver">Respect Battery Saver</string>
-    <string name="toggle_respect_battery_saver_desc">Automatically pauses shuffling when Battery Saver is active or battery drops below 15%.</string>
-    <string name="toggle_auto_sync_folders">Auto-Sync Linked Local Folders</string>
-    <string name="toggle_auto_sync_folders_desc">Automatically watches linked phone folders and adds new pictures to your shuffle.</string>
-    <string name="toggle_on_this_day">On This Day</string>
-    <string name="toggle_on_this_day_desc">On anniversaries, shows photos taken on today\'s date in past years. Uses the date saved in each photo.</string>
+    <string name="theme_accent_harmony_desc">Also tints photos toward your phone\'s theme colors.</string>
+    <string name="theme_original">Original colors</string>
+    <string name="theme_original_desc">Photos exactly as taken.</string>
+    <string name="toggle_pause_screen_off">Pause while the screen is off</string>
+    <string name="toggle_pause_screen_off_desc">Short intervals wait until you look at your phone.</string>
+    <string name="toggle_respect_battery_saver">Pause on low battery</string>
+    <string name="toggle_respect_battery_saver_desc">While Battery Saver is on or below 15%.</string>
+    <string name="toggle_auto_sync_folders">Keep folders in sync</string>
+    <string name="toggle_auto_sync_folders_desc">New photos in linked folders join automatically.</string>
+    <string name="toggle_on_this_day">On this day</string>
+    <string name="toggle_on_this_day_desc">On anniversaries, shows photos taken on this date in past years.</string>
     <plurals name="rotation_on_this_day">
         <item quantity="one">On this day, %1$d year ago</item>
         <item quantity="other">On this day, %1$d years ago</item>
     </plurals>
     <string name="dim_amount_percent">%1$d%%</string>
-    <string name="cd_selected">Selected</string>
 
     <!-- Content descriptions -->
     <string name="cd_phone_preview">Live phone wallpaper preview</string>
@@ -312,20 +250,50 @@
     <string name="action_add_more_photos">Add more photos</string>
     <string name="cd_album_options">Options for %1$s</string>
     <string name="action_view_photos">View photos</string>
-    <string name="cd_in_use">In use</string>
     <string name="snackbar_first_rotation_started">Your wallpaper now changes every %1$s. You can change this in Settings.</string>
 
     <!-- Keep it running (battery optimization and app hibernation) -->
     <string name="keep_running_title">Keep your wallpaper changing</string>
     <string name="section_keep_running">Keep it running</string>
-    <string name="keep_running_body">Android slows down or pauses apps you rarely open, and FrameShift works best when you never have to. Two quick settings keep it on schedule.</string>
+    <string name="keep_running_body">Two Android settings keep FrameShift on schedule.</string>
     <string name="keep_running_all_set">All set. Android won\'t slow down or pause FrameShift.</string>
     <string name="keep_running_battery_title">Unrestricted battery</string>
-    <string name="keep_running_battery_desc">Lets changes happen on time. In App info, tap Battery (or App battery usage), then Unrestricted. FrameShift only wakes briefly to swap a photo.</string>
+    <string name="keep_running_battery_desc">In App info: Battery, then Unrestricted.</string>
     <string name="keep_running_unused_title">Don\'t pause if unused</string>
-    <string name="keep_running_unused_desc">Android stops apps you haven\'t opened for a few months. Turn off Pause app activity if unused (or Manage app if unused).</string>
-    <string name="keep_running_brand_tip">Samsung, Xiaomi, OnePlus and some other phones add their own battery limits. If changes still stop, look up your phone on dontkillmyapp.com.</string>
+    <string name="keep_running_unused_desc">Turn off Pause app activity if unused.</string>
+    <string name="keep_running_brand_tip">Some phones add their own battery limits. If changes stop, see dontkillmyapp.com.</string>
     <string name="keep_running_open">Open</string>
     <string name="keep_running_done">Done</string>
     <string name="keep_running_dismiss">Not now</string>
+    <!-- Main screen, per-screen settings and Settings (2.2) -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_version">FrameShift %1$s</string>
+    <string name="screen_home">Home screen</string>
+    <string name="screen_lock">Lock screen</string>
+    <string name="screen_not_changed">FrameShift leaves this screen alone</string>
+    <string name="screen_not_changed_short">Not changed</string>
+    <string name="screen_off_short">Off</string>
+    <string name="screen_choose_photos">Choose photos</string>
+    <string name="screen_choose_photos_status">Tap to choose an album</string>
+    <string name="every_interval">Every %1$s</string>
+    <string name="screen_status_paused">Paused · %1$s</string>
+    <string name="screen_status_next_in">Next in %1$s</string>
+    <string name="action_next_photo">Next</string>
+    <string name="action_manage_albums">Manage albums</string>
+    <string name="section_screen_show">Show</string>
+    <string name="section_photos">Photos</string>
+    <string name="section_battery">Battery</string>
+    <string name="home_change_toggle">Change the home screen</string>
+    <string name="home_change_toggle_desc">Turn off to keep your current home screen wallpaper.</string>
+    <string name="lock_same_as_home">Same as home screen</string>
+    <string name="lock_same_as_home_desc">The same photo on both screens.</string>
+    <string name="lock_same_as_home_status">Changes with the home screen</string>
+    <string name="lock_own">Its own photos</string>
+    <string name="lock_own_desc">Pick an album, timing, fit and dimming just for the lock screen.</string>
+    <string name="lock_off">Don\'t change</string>
+    <string name="lock_off_desc">Keep your current lock screen wallpaper.</string>
+    <string name="interval_custom">Custom</string>
+    <string name="album_used_on_home">Home</string>
+    <string name="album_used_on_lock">Lock</string>
+    <string name="album_used_on_both">Home · Lock</string>
 </resources>

@@ -35,12 +35,14 @@ app/src/main/java/io/github/snvishna/frameshift/
 │   └── RotationScheduler.kt         # Unified orchestrator switching FGS vs WorkManager
 └── ui/
     ├── FrameShiftViewModel.kt       # Unidirectional StateFlow + SharedFlow events
-    ├── FrameShiftApp.kt             # Adaptive NavigationBar/Rail shell & ActivityResult launchers
+    ├── FrameShiftApp.kt             # Single-screen NavHost shell & ActivityResult launchers
     ├── screens/
-    │   ├── StudioScreen.kt          # "Home" tab: first-run Add photos card, Home/Lock preview, quick controls
-    │   ├── AlbumsScreen.kt          # Add photos sheet; tap a card to use it, ⋮ for view/sync/delete
-    │   ├── AlbumDetailScreen.kt     # Cached photo grid with quick-apply & management
-    │   └── ScheduleScreen.kt        # Frequency, target, framing, theme & battery settings
+    │   ├── HomeScreen.kt            # Main screen: Home & Lock cards with Next, Pause, first-run card
+    │   ├── ScreenSettingsScreen.kt  # One screen's album, timing, fit & dimming (lock: same/own/off)
+    │   ├── SettingsScreen.kt        # Grouped app-wide settings: keep running, photos, battery, colors
+    │   ├── AlbumsScreen.kt          # Add photos sheet; Home/Lock badges; ⋮ for view/sync/delete
+    │   └── AlbumDetailScreen.kt     # Cached photo grid with quick-apply & management
+    ├── components/                  # PhonePreview and shared settings controls
     └── theme/
         ├── Color.kt                 # Editorial Darkroom & Alabaster Gallery palettes
         ├── Type.kt                  # Bundled Playfair Display, Plus Jakarta Sans & JetBrains Mono

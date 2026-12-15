@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Separate home and lock screens.** Each screen can have its own album, how often it changes, fit and dimming. For example: family photos on the home screen, behind your PIN, and scenery on the lock screen that anyone can see. The lock screen can also stay *Same as home*, or be left alone.
 
 ### Changed
+- **One main screen instead of three tabs.** Home shows both screens side by side, each with *Next*, plus one *Pause* button. Tap a screen to choose its photos and timing. Albums and Settings open from the top bar.
+- **Settings in one place, grouped** into Keep running, Photos, Battery and Colors, with shorter text throughout.
+- Albums now show which screen uses them (*Home*, *Lock* or *Both*). Tapping an album opens its photos.
 - Your current settings carry over. If you had different photos on each screen, the lock screen starts with a copy of your home screen settings.
 
 ### Removed
