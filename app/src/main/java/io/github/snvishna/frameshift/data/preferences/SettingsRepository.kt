@@ -76,6 +76,8 @@ data class ScreenSettings(
     val intervalUnit: IntervalUnit,
     val scaleMode: WallpaperScaleMode,
     val dimAmount: Float,
+    /** How far photos shown whole are zoomed toward filling the screen: 0 whole photo, 1 fills. */
+    val fillAmount: Float = DEFAULT_FILL_AMOUNT,
     val currentPhotoId: Long?,
     val shuffleQueueIds: List<Long>,
     val sequentialIndex: Int,
@@ -105,6 +107,8 @@ data class RotationSettings(
     val intervalUnit: IntervalUnit = IntervalUnit.MINUTES,
     val scaleMode: WallpaperScaleMode = WallpaperScaleMode.SMART_FIT,
     val dimAmount: Float = 0f,
+    val fillAmount: Float = DEFAULT_FILL_AMOUNT,
+    val lockFillAmount: Float = DEFAULT_FILL_AMOUNT,
     val lockAlbumId: Long? = null,
     val lockIntervalValue: Int = 5,
     val lockIntervalUnit: IntervalUnit = IntervalUnit.MINUTES,
@@ -148,6 +152,7 @@ data class RotationSettings(
             intervalUnit = intervalUnit,
             scaleMode = scaleMode,
             dimAmount = dimAmount,
+            fillAmount = fillAmount,
             currentPhotoId = currentHomePhotoId,
             shuffleQueueIds = shuffleQueueIds,
             sequentialIndex = sequentialIndex,
@@ -163,6 +168,7 @@ data class RotationSettings(
             intervalUnit = lockIntervalUnit,
             scaleMode = lockScaleMode,
             dimAmount = lockDimAmount,
+            fillAmount = lockFillAmount,
             currentPhotoId = currentLockPhotoId,
             shuffleQueueIds = lockShuffleQueueIds,
             sequentialIndex = lockSequentialIndex,
@@ -238,6 +244,8 @@ internal object SettingsKeys {
     val LOCK_INTERVAL_UNIT = stringPreferencesKey("lock_interval_unit")
     val LOCK_SCALE_MODE = stringPreferencesKey("lock_scale_mode")
     val LOCK_DIM_AMOUNT = floatPreferencesKey("lock_dim_amount")
+    val FILL_AMOUNT = floatPreferencesKey("fill_amount")
+    val LOCK_FILL_AMOUNT = floatPreferencesKey("lock_fill_amount")
     /** Pre-2.2 screen choice; read only by [PerScreenSettingsMigration]. */
     val WALLPAPER_TARGET = stringPreferencesKey("wallpaper_target")
     val SYSTEM_THEME_MODE = stringPreferencesKey("system_theme_mode")
@@ -305,6 +313,7 @@ internal fun MutablePreferences.copyHomeToLock() {
     this[SettingsKeys.INTERVAL_UNIT]?.let { this[SettingsKeys.LOCK_INTERVAL_UNIT] = it }
     this[SettingsKeys.SCALE_MODE]?.let { this[SettingsKeys.LOCK_SCALE_MODE] = it }
     this[SettingsKeys.DIM_AMOUNT]?.let { this[SettingsKeys.LOCK_DIM_AMOUNT] = it }
+    this[SettingsKeys.FILL_AMOUNT]?.let { this[SettingsKeys.LOCK_FILL_AMOUNT] = it }
     this[SettingsKeys.LOCK_SHUFFLE_QUEUE] = ""
     this[SettingsKeys.LOCK_SEQUENTIAL_INDEX] = 0
 }
@@ -333,6 +342,8 @@ internal fun Preferences.toRotationSettings(): RotationSettings {
         intervalUnit = enumOr(this[k.INTERVAL_UNIT], IntervalUnit.MINUTES),
         scaleMode = enumOr(this[k.SCALE_MODE], WallpaperScaleMode.SMART_FIT),
         dimAmount = (this[k.DIM_AMOUNT] ?: 0f).coerceIn(0f, MAX_DIM),
+        fillAmount = (this[k.FILL_AMOUNT] ?: DEFAULT_FILL_AMOUNT).coerceIn(0f, 1f),
+        lockFillAmount = (this[k.LOCK_FILL_AMOUNT] ?: DEFAULT_FILL_AMOUNT).coerceIn(0f, 1f),
         lockAlbumId = this[k.LOCK_ALBUM_ID]?.takeIf { it > 0L },
         lockIntervalValue = (this[k.LOCK_INTERVAL_VALUE] ?: 5).coerceAtLeast(1),
         lockIntervalUnit = enumOr(this[k.LOCK_INTERVAL_UNIT], IntervalUnit.MINUTES),
@@ -363,6 +374,9 @@ internal fun Preferences.toRotationSettings(): RotationSettings {
 }
 
 internal const val MAX_DIM = 0.45f
+
+/** A little zoom by default, so photos shown whole have slimmer bands. */
+const val DEFAULT_FILL_AMOUNT = 0.3f
 
 class SettingsRepository(private val context: Context) {
 
@@ -486,6 +500,11 @@ class SettingsRepository(private val context: Context) {
 
     /** Pre-2.2 single dimming: sets both screens. */
     suspend fun setDimAmount(amount: Float) = Screen.entries.forEach { setScreenDimAmount(it, amount) }
+
+    suspend fun setScreenFillAmount(screen: Screen, amount: Float) {
+        val key = if (screen == Screen.HOME) SettingsKeys.FILL_AMOUNT else SettingsKeys.LOCK_FILL_AMOUNT
+        context.dataStore.edit { prefs -> prefs[key] = amount.coerceIn(0f, 1f) }
+    }
 
     suspend fun setScreenDimAmount(screen: Screen, amount: Float) {
         context.dataStore.edit { prefs -> prefs[keysFor(screen).dimAmount] = amount.coerceIn(0f, MAX_DIM) }

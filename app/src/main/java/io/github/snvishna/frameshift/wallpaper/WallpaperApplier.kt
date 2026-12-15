@@ -12,6 +12,8 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.ImageDecoder
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
@@ -19,6 +21,7 @@ import android.os.Build
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.createBitmap
 import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.data.preferences.SystemThemeMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
@@ -31,6 +34,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** How far framed photos fade into the backdrop, as a share of the screen. */
+private const val EDGE_FADE_SHARE = 0.07f
+
 open class WallpaperApplier(
     private val context: Context,
     private val faceLocator: FaceLocator = MlKitFaceLocator()
@@ -41,38 +47,19 @@ open class WallpaperApplier(
         flags: Int,
         scaleMode: WallpaperScaleMode,
         systemThemeMode: SystemThemeMode,
-        dimAmount: Float
+        dimAmount: Float,
+        fillAmount: Float
     ): Result<Unit> = withContext(Dispatchers.IO) {
         val file = File(filePath)
         if (!file.exists() || file.length() == 0L) {
             return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_photo_missing_from_cache)))
         }
 
-        val (targetWidth, targetHeight) = resolveScreenSize()
-        var decoded: Bitmap? = null
+        val (targetWidth, targetHeight) = screenSize()
         var composed: Bitmap? = null
         try {
-            decoded = decodeScaledBitmap(file, targetWidth, targetHeight)
+            composed = renderPhoto(file, targetWidth, targetHeight, scaleMode, fillAmount, systemThemeMode, dimAmount)
                 ?: return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_decode_wallpaper)))
-
-            // Face detection only matters when the photo will be cropped to fill the screen.
-            val faces = if (willCrop(decoded, targetWidth, targetHeight, scaleMode)) {
-                faceLocator.locateFaces(decoded)
-            } else {
-                emptyList()
-            }
-
-            val isSystemDark = isSystemInDarkMode()
-            composed = composeWallpaperBitmap(
-                source = decoded,
-                targetWidth = targetWidth,
-                targetHeight = targetHeight,
-                scaleMode = scaleMode,
-                systemThemeMode = systemThemeMode,
-                isSystemDark = isSystemDark,
-                dimAmount = dimAmount,
-                faces = faces
-            )
 
             val wallpaperManager = WallpaperManager.getInstance(context)
 
@@ -90,10 +77,45 @@ open class WallpaperApplier(
         } catch (e: Exception) {
             Result.failure(e)
         } finally {
-            if (composed != null && composed !== decoded) {
-                composed.recycle()
+            composed?.recycle()
+        }
+    }
+
+    /**
+     * Draws [file] exactly as it would look as a wallpaper of [targetWidth] x [targetHeight]. Used
+     * for the real wallpaper and, at a smaller size, for the in-app preview. Call off the main thread.
+     */
+    suspend fun renderPhoto(
+        file: File,
+        targetWidth: Int,
+        targetHeight: Int,
+        scaleMode: WallpaperScaleMode,
+        fillAmount: Float,
+        systemThemeMode: SystemThemeMode,
+        dimAmount: Float,
+        isSystemDark: Boolean = isSystemInDarkMode()
+    ): Bitmap? {
+        val decoded = decodeScaledBitmap(file, targetWidth, targetHeight) ?: return null
+        try {
+            val targetRatio = targetWidth.toFloat() / targetHeight.coerceAtLeast(1)
+            val faces = if (FitGeometry.needsFaces(scaleMode, decoded.width, decoded.height, targetRatio, fillAmount)) {
+                faceLocator.locateFaces(decoded)
+            } else {
+                emptyList()
             }
-            decoded?.recycle()
+            return composeWallpaperBitmap(
+                source = decoded,
+                targetWidth = targetWidth,
+                targetHeight = targetHeight,
+                scaleMode = scaleMode,
+                fillAmount = fillAmount,
+                systemThemeMode = systemThemeMode,
+                isSystemDark = isSystemDark,
+                dimAmount = dimAmount,
+                faces = faces
+            )
+        } finally {
+            decoded.recycle()
         }
     }
 
@@ -102,7 +124,8 @@ open class WallpaperApplier(
         return nightMask == Configuration.UI_MODE_NIGHT_YES
     }
 
-    private fun resolveScreenSize(): Pair<Int, Int> {
+    /** The full screen size in pixels, portrait, as wallpapers are drawn. */
+    fun screenSize(): Pair<Int, Int> {
         val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val bounds = wm.maximumWindowMetrics.bounds
@@ -165,6 +188,7 @@ open class WallpaperApplier(
         targetWidth: Int,
         targetHeight: Int,
         scaleMode: WallpaperScaleMode,
+        fillAmount: Float,
         systemThemeMode: SystemThemeMode,
         isSystemDark: Boolean,
         dimAmount: Float,
@@ -172,8 +196,6 @@ open class WallpaperApplier(
     ): Bitmap {
         val output = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
-
-        val srcRatio = source.width.toFloat() / source.height.coerceAtLeast(1).toFloat()
         val targetRatio = targetWidth.toFloat() / targetHeight.coerceAtLeast(1).toFloat()
 
         val themeColorFilter = buildSystemThemeColorFilter(systemThemeMode, isSystemDark)
@@ -181,50 +203,18 @@ open class WallpaperApplier(
             colorFilter = themeColorFilter
         }
 
-        val shouldUseAmbientFrame = usesAmbientFrame(scaleMode, srcRatio, targetRatio)
-
-        if (shouldUseAmbientFrame) {
+        if (FitGeometry.fillsScreen(scaleMode, source.width, source.height, targetRatio, faces)) {
+            // Fill the screen, keeping detected faces (or, without faces, the upper-middle band) in frame
+            val srcRect = FaceAwareCrop.computeCropRect(source.width, source.height, targetRatio, faces)
+            canvas.drawBitmap(source, srcRect, Rect(0, 0, targetWidth, targetHeight), photoPaint)
+        } else {
             if (scaleMode == WallpaperScaleMode.FIT_SOLID) {
                 canvas.drawColor(resolveSolidBackdropColor(systemThemeMode, isSystemDark))
             } else {
                 drawBlurredBackdrop(canvas, source, targetWidth, targetHeight, systemThemeMode, isSystemDark)
             }
-
-            // Fit entire image cleanly inside screen with subtle breathing margin on wide shots
-            val horizontalPad = if (srcRatio > 1.05f) (targetWidth * 0.025f) else 0f
-            val availW = targetWidth - horizontalPad * 2f
-            val availH = targetHeight.toFloat()
-            val fitScale = min(availW / source.width, availH / source.height)
-            val drawW = source.width * fitScale
-            val drawH = source.height * fitScale
-            val left = (targetWidth - drawW) / 2f
-            // Position slightly below lock-screen clock zone if vertical space is generous
-            val freeVertical = targetHeight - drawH
-            val top = if (freeVertical > targetHeight * 0.22f) {
-                (freeVertical * 0.52f)
-            } else {
-                freeVertical / 2f
-            }
-
-            // Soft elevation shadow behind framed photo
-            val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(if (isSystemDark) 130 else 60, 0, 0, 0)
-            }
-            val dstRect = RectF(left, top, left + drawW, top + drawH)
-            canvas.drawRoundRect(
-                RectF(dstRect.left - 4f, dstRect.top + 10f, dstRect.right + 4f, dstRect.bottom + 14f),
-                24f,
-                24f,
-                shadowPaint
-            )
-
-            // Draw full uncropped sharp photo
-            canvas.drawBitmap(source, null, dstRect, photoPaint)
-        } else {
-            // Fill the screen, keeping detected faces (or, without faces, the upper-middle band) in frame
-            val srcRect = FaceAwareCrop.computeCropRect(source.width, source.height, targetRatio, faces)
-            val dstRect = Rect(0, 0, targetWidth, targetHeight)
-            canvas.drawBitmap(source, srcRect, dstRect, photoPaint)
+            val framed = FitGeometry.framedLayout(source.width, source.height, targetWidth, targetHeight, fillAmount, faces)
+            drawWithSoftEdges(canvas, source, framed, targetWidth, targetHeight, photoPaint)
         }
 
         // Apply subtle System Accent Harmony gradient wash if enabled
@@ -255,20 +245,41 @@ open class WallpaperApplier(
         return output
     }
 
-    private fun willCrop(source: Bitmap, targetWidth: Int, targetHeight: Int, scaleMode: WallpaperScaleMode): Boolean {
-        val srcRatio = source.width.toFloat() / source.height.coerceAtLeast(1).toFloat()
-        val targetRatio = targetWidth.toFloat() / targetHeight.coerceAtLeast(1).toFloat()
-        return !usesAmbientFrame(scaleMode, srcRatio, targetRatio)
-    }
+    /**
+     * Draws the framed photo and fades its edges into the backdrop wherever there is a band, so it
+     * reads as part of the wallpaper instead of a picture in a box.
+     */
+    private fun drawWithSoftEdges(
+        canvas: Canvas,
+        source: Bitmap,
+        framed: FitGeometry.Framed,
+        targetWidth: Int,
+        targetHeight: Int,
+        photoPaint: Paint
+    ) {
+        val dst = framed.dst
+        val layer = canvas.saveLayer(dst, null)
+        canvas.drawBitmap(source, framed.src, dst, photoPaint)
 
-    /** Whether the whole photo is shown over a backdrop (true) or cropped to fill the screen (false). */
-    private fun usesAmbientFrame(scaleMode: WallpaperScaleMode, srcRatio: Float, targetRatio: Float): Boolean =
-        when (scaleMode) {
-            WallpaperScaleMode.SMART_FIT -> srcRatio > targetRatio * 1.28f || srcRatio < targetRatio * 0.65f
-            WallpaperScaleMode.FIT_BLUR -> true
-            WallpaperScaleMode.FIT_SOLID -> true
-            WallpaperScaleMode.FILL_CROP -> false
+        val fadeMask = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
+        val opaque = Color.BLACK
+        val clear = Color.TRANSPARENT
+        if (dst.top > 1f) {
+            val fade = min(targetHeight * EDGE_FADE_SHARE, dst.height() * 0.25f)
+            fadeMask.shader = LinearGradient(0f, dst.top, 0f, dst.top + fade, clear, opaque, Shader.TileMode.CLAMP)
+            canvas.drawRect(dst.left, dst.top, dst.right, dst.top + fade, fadeMask)
+            fadeMask.shader = LinearGradient(0f, dst.bottom - fade, 0f, dst.bottom, opaque, clear, Shader.TileMode.CLAMP)
+            canvas.drawRect(dst.left, dst.bottom - fade, dst.right, dst.bottom, fadeMask)
         }
+        if (dst.left > 1f) {
+            val fade = min(targetWidth * EDGE_FADE_SHARE, dst.width() * 0.25f)
+            fadeMask.shader = LinearGradient(dst.left, 0f, dst.left + fade, 0f, clear, opaque, Shader.TileMode.CLAMP)
+            canvas.drawRect(dst.left, dst.top, dst.left + fade, dst.bottom, fadeMask)
+            fadeMask.shader = LinearGradient(dst.right - fade, 0f, dst.right, 0f, opaque, clear, Shader.TileMode.CLAMP)
+            canvas.drawRect(dst.right - fade, dst.top, dst.right, dst.bottom, fadeMask)
+        }
+        canvas.restoreToCount(layer)
+    }
 
     private fun drawBlurredBackdrop(
         canvas: Canvas,
@@ -281,24 +292,31 @@ open class WallpaperApplier(
         // Downscale sharply to ~48px wide, apply fast multi-pass box blur, then scale smoothly up
         val tinyW = 48
         val tinyH = ((targetHeight.toFloat() / targetWidth.toFloat()) * tinyW).roundToInt().coerceIn(48, 128)
-        val tiny = Bitmap.createScaledBitmap(source, tinyW, tinyH, true)
+        // Crop to the screen's shape first, so the backdrop is not stretched.
+        val coverRect = FaceAwareCrop.computeCropRect(source.width, source.height, targetWidth.toFloat() / targetHeight, emptyList())
+        val tiny = createBitmap(tinyW, tinyH).also { bmp ->
+            Canvas(bmp).drawBitmap(source, coverRect, Rect(0, 0, tinyW, tinyH), Paint(Paint.FILTER_BITMAP_FLAG))
+        }
         val blurred = fastBoxBlur(tiny, radius = 4)
         if (blurred !== tiny) tiny.recycle()
 
-        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        // Keep the photo's own colors, slightly richer, so the backdrop reads as part of the picture.
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.15f) })
+        }
         canvas.drawBitmap(blurred, null, Rect(0, 0, targetWidth, targetHeight), bgPaint)
         blurred.recycle()
 
         // Harmonize ambient backdrop brightness with system theme
         val overlayColor = when {
-            systemThemeMode == SystemThemeMode.ORIGINAL -> Color.argb(95, 10, 12, 16)
+            systemThemeMode == SystemThemeMode.ORIGINAL -> Color.argb(40, 10, 12, 16)
             isSystemDark -> {
                 val base = resolveSystemNeutralColor(dark = true)
-                Color.argb(140, Color.red(base), Color.green(base), Color.blue(base))
+                Color.argb(85, Color.red(base), Color.green(base), Color.blue(base))
             }
             else -> {
                 val base = resolveSystemNeutralColor(dark = false)
-                Color.argb(115, Color.red(base), Color.green(base), Color.blue(base))
+                Color.argb(55, Color.red(base), Color.green(base), Color.blue(base))
             }
         }
         canvas.drawColor(overlayColor)

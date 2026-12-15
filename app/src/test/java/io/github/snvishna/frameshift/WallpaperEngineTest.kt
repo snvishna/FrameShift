@@ -56,7 +56,8 @@ class WallpaperEngineTest {
             flags: Int,
             scaleMode: WallpaperScaleMode,
             systemThemeMode: SystemThemeMode,
-            dimAmount: Float
+            dimAmount: Float,
+            fillAmount: Float
         ): Result<Unit> {
             calls.add(ApplyCall(filePath, flags, scaleMode, systemThemeMode, dimAmount))
             return Result.success(Unit)
@@ -211,7 +212,8 @@ class WallpaperEngineTest {
             flags = WallpaperManager.FLAG_LOCK,
             scaleMode = WallpaperScaleMode.SMART_FIT,
             systemThemeMode = SystemThemeMode.ADAPT_SYSTEM,
-            dimAmount = 0.1f
+            dimAmount = 0.1f,
+            fillAmount = 0.3f
         )
         assertTrue(
             "Expected wideResult success, got: ${wideResult.exceptionOrNull()?.stackTraceToString()}",
@@ -224,7 +226,8 @@ class WallpaperEngineTest {
             flags = WallpaperManager.FLAG_SYSTEM,
             scaleMode = WallpaperScaleMode.FILL_CROP,
             systemThemeMode = SystemThemeMode.SYSTEM_ACCENT_HARMONY,
-            dimAmount = 0f
+            dimAmount = 0f,
+            fillAmount = 0f
         )
         assertTrue(
             "Expected tallResult success, got: ${tallResult.exceptionOrNull()?.stackTraceToString()}",

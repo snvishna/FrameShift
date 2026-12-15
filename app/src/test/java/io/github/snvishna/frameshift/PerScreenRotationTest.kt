@@ -58,7 +58,8 @@ class PerScreenRotationTest {
             flags: Int,
             scaleMode: WallpaperScaleMode,
             systemThemeMode: SystemThemeMode,
-            dimAmount: Float
+            dimAmount: Float,
+            fillAmount: Float
         ): Result<Unit> {
             calls.add(ApplyCall(filePath, flags, scaleMode, dimAmount))
             return Result.success(Unit)

@@ -26,7 +26,7 @@ app/src/main/java/io/github/snvishna/frameshift/
 │       ├── SystemPickerImportWorker.kt # Copies persisted photo-picker URIs into app storage
 │       └── LocalFolderLinkWorker.kt # Links a SAF folder & runs its initial sync
 ├── wallpaper/
-│   ├── WallpaperApplier.kt          # ImageDecoder, Smart Fit, blur engine, theme toning & setStream
+│   ├── WallpaperApplier.kt          # ImageDecoder, rendering (also used for the in-app preview), theme toning & setStream
 │   ├── WallpaperRotator.kt          # Fisher-Yates bag shuffle & strict target isolation
 │   ├── WallpaperRotationService.kt  # Screen-aware & battery-aware <15m foreground service
 │   ├── WallpaperRotationWorker.kt   # WorkManager periodic worker for >=15m schedules
@@ -111,10 +111,11 @@ On a photo's anniversary (same month and day, earlier year), `WallpaperRotator` 
 
 1. **Memory-Safe Decoding:** Uses `ImageDecoder` (API 28+) with EXIF orientation support and target size clamping (`1.25x` display max dimension), falling back to two-pass `BitmapFactory` (`inSampleSize`) on API 24–27.
 2. **Smart Fit Classifier:**
-   - Computes `srcRatio = srcW / srcH` vs `targetRatio = screenW / screenH`.
-   - If `SMART_FIT` and `srcRatio > targetRatio * 1.28f` (landscape on portrait screen) or `< 0.65f`: draws a downscaled 2-pass box-blurred ambient backdrop (48px wide, fast O(1) memory) tinted to the active system theme, then draws the complete uncropped sharp image centered with subtle drop shadow.
-   - Otherwise fills edge-to-edge with a **face-aware crop** (`FaceAwareCrop`):
-     - Faces are found on-device with ML Kit through Google Play services (`MlKitFaceLocator`), on a copy downscaled to 720 px, only when the photo will actually be cropped. The model is delivered by Play services (`com.google.mlkit.vision.DEPENDENCIES` = `face`), so the APK stays small and nothing leaves the phone.
+   - `FitGeometry` computes the share of the photo a full-screen crop would keep (`keep = min(srcRatio, targetRatio) / max(...)`).
+   - `SMART_FIT` fills the screen when `keep ≥ 0.88`; otherwise when there are no faces and `keep ≥ 0.5` (3:4 photos fill a ~9:20 phone); or when there are faces, `keep ≥ 0.4` and the face-aware crop contains every prominent face with room around it. Everything else (landscapes, panoramas, spread-out groups) is shown whole.
+   - Photos shown whole (Smart Fit, *Fit Entire Photo*) are zoomed by the per-screen **fill amount** slider (`0` = whole photo, `1` = fills the screen, geometric so each step looks even); any overflow is cropped around faces. The photo fades into the backdrop over ~7% of the screen on each banded edge (no frame or shadow). The backdrop is a face-free cover crop of the photo, downscaled to 48 px wide, 2-pass box-blurred, slightly saturated and lightly toned to the system theme (or a plain theme color for *Theme Canvas*).
+   - Photos that fill the screen use a **face-aware crop** (`FaceAwareCrop`):
+     - Faces are found on-device with ML Kit through Google Play services (`MlKitFaceLocator`), on a copy downscaled to 720 px, only when they can change the result (`FitGeometry.needsFaces`). The model is delivered by Play services (`com.google.mlkit.vision.DEPENDENCIES` = `face`), so the APK stays small and nothing leaves the phone.
      - The crop keeps every prominent face (faces under 12% of the largest face's area count as background) with room for hair and chin, placed just above the middle of the screen, below the lock-screen clock. If the group cannot fit, it keeps the largest face.
      - Without faces, or if detection is unavailable or takes over 5 s, it falls back to the centre for wide photos and an upper-middle band (`36%` from top) for tall ones. Detection failures never fail the wallpaper change.
 3. **System Theme Toning:**

@@ -153,7 +153,8 @@ class WallpaperRotator(
             flags = flags,
             scaleMode = config.scaleMode,
             systemThemeMode = settings.systemThemeMode,
-            dimAmount = config.dimAmount
+            dimAmount = config.dimAmount,
+            fillAmount = config.fillAmount
         )
         if (res.isFailure) {
             val fallback = when {
@@ -229,7 +230,8 @@ class WallpaperRotator(
                 flags = flags,
                 scaleMode = config.scaleMode,
                 systemThemeMode = settings.systemThemeMode,
-                dimAmount = config.dimAmount
+                dimAmount = config.dimAmount,
+                fillAmount = config.fillAmount
             )
             if (res.isFailure && error == null) error = res.errorText(R.string.rotation_failed_apply_photo)
             return res.isSuccess

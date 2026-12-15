@@ -1,5 +1,8 @@
 package io.github.snvishna.frameshift
 
+import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.assertIsSelected
@@ -155,6 +158,29 @@ class FrameShiftUiTest {
         composeTestRule.onNodeWithTag("lock_mode_same_as_home").assertIsSelected()
         assertEquals(0, composeTestRule.onAllNodesWithTag("choose_album_1").fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithTag("preset_1h").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `the zoom slider shows for photos shown whole and hides for Fill Screen`() {
+        var fill = -1f
+        var state by mutableStateOf(twoScreenState(LockMode.OWN))
+        composeTestRule.setContent {
+            FrameShiftTheme {
+                ScreenSettingsScreen(
+                    screen = Screen.LOCK, uiState = state,
+                    onBack = {}, onSetHomeEnabled = {}, onSetLockMode = {}, onSelectAlbum = {},
+                    onSetInterval = { _, _ -> }, onSetScaleMode = {}, onSetDimAmount = {},
+                    onAddPhotos = {}, onManageAlbums = {}, onSetFillAmount = { fill = it }
+                )
+            }
+        }
+        composeTestRule.onNodeWithTag("fill_amount_slider").performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(0.8f) }
+        assertEquals(0.8f, fill, 0.01f)
+
+        state = state.copy(settings = state.settings.copy(lockScaleMode = WallpaperScaleMode.FILL_CROP))
+        composeTestRule.waitForIdle()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("fill_amount_slider").fetchSemanticsNodes().size)
     }
 
     @Test

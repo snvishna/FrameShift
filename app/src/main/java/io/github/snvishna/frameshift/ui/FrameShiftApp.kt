@@ -256,6 +256,7 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                     onSetInterval = { value, unit -> viewModel.setScreenInterval(screen, value, unit) },
                     onSetScaleMode = { mode -> viewModel.setScreenScaleMode(screen, mode) },
                     onSetDimAmount = { dim -> viewModel.setScreenDimAmount(screen, dim) },
+                    onSetFillAmount = { fill -> viewModel.setScreenFillAmount(screen, fill) },
                     onAddPhotos = { navController.navigate(FrameShiftRoutes.albums(openAddSheet = true)) },
                     onManageAlbums = { navController.navigate(FrameShiftRoutes.albums()) }
                 )

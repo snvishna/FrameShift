@@ -58,7 +58,8 @@ class OnThisDayTest {
             flags: Int,
             scaleMode: WallpaperScaleMode,
             systemThemeMode: SystemThemeMode,
-            dimAmount: Float
+            dimAmount: Float,
+            fillAmount: Float
         ): Result<Unit> {
             appliedPaths += filePath
             return Result.success(Unit)
