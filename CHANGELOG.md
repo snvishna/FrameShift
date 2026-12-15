@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Separate home and lock screens.** Each screen can have its own album, how often it changes, fit and dimming. For example: family photos on the home screen, behind your PIN, and scenery on the lock screen that anyone can see. The lock screen can also stay *Same as home*, or be left alone.
 
 ### Changed
+- **Pick photos opens Google Photos** when it's installed. It's full screen, includes your albums and search, and keeps your selection while you scroll. Before, Android's picker sheet could close on a fast scroll and lose the selection. Phones without Google Photos still use Android's picker.
 - **One main screen instead of three tabs.** Home shows both screens side by side, each with *Next*, plus one *Pause* button. Tap a screen to choose its photos and timing. Albums and Settings open from the top bar.
 - **Settings in one place, grouped** into Keep running, Photos, Battery and Colors, with shorter text throughout.
 - Albums now show which screen uses them (*Home*, *Lock* or *Both*). Tapping an album opens its photos.

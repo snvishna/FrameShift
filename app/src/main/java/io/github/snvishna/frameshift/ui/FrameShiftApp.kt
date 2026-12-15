@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -111,7 +110,7 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
     }
 
     val systemPhotoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 100)
+        contract = PickPhotosContract()
     ) { uris ->
         if (uris.isNotEmpty()) {
             viewModel.importFromSystemPicker(
@@ -172,9 +171,7 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
     fun launchSystemPhotoPicker(albumName: String, existingAlbumId: Long?) {
         pendingSystemPickerAlbumName = albumName
         pendingSystemPickerAlbumId = existingAlbumId
-        systemPhotoPickerLauncher.launch(
-            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-        )
+        systemPhotoPickerLauncher.launch(Unit)
     }
 
     fun launchLocalFolderSync(customName: String?, existingAlbumId: Long? = null) {
