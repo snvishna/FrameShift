@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-15
+
 ### Added
 - **Setup on first launch.** A short guide walks through adding photos, how often to change, the lock screen, and the permissions that keep changes on time, then *Done*. Every step can be skipped, and *Run setup again* is in Settings. If you already have photos in FrameShift, you won't see it after updating.
 - **One-tap battery permission.** *Allow* now opens Android's "Let app always run in background?" dialog instead of sending you through App info.
