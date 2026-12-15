@@ -1,5 +1,6 @@
 package io.github.snvishna.frameshift.ui
 
+import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -102,6 +103,7 @@ class KeepRunningState(
  * Reads the status on every resume, so returning from Android settings updates the checkmarks.
  * Until the first read finishes the status reads as all set, so nothing flashes on screen.
  */
+@SuppressLint("BatteryLife") // Sideloaded app; see openBatterySettings.
 @Composable
 fun rememberKeepRunningState(): KeepRunningState {
     val context = LocalContext.current
@@ -119,16 +121,22 @@ fun rememberKeepRunningState(): KeepRunningState {
     return KeepRunningState(
         status = status,
         openBatterySettings = {
-            // App info is where "App battery usage -> Unrestricted" lives. The direct
-            // REQUEST_IGNORE_BATTERY_OPTIMIZATIONS prompt is restricted by Google Play policy.
+            // Android's own "Let app always run in background?" dialog: one tap on Allow. This
+            // app is sideloaded, not on Google Play, whose policy limits this request. Falls back
+            // to App info (Battery -> Unrestricted) on phones that do not offer the dialog.
+            val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null))
             val appInfo = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-            try {
-                context.startActivity(appInfo.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: ActivityNotFoundException) {
-                runCatching {
-                    context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val opened = listOf(request, appInfo, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)).any { intent ->
+                try {
+                    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    true
+                } catch (_: ActivityNotFoundException) {
+                    false
+                } catch (_: SecurityException) {
+                    false
                 }
             }
+            if (!opened) refresh()
         },
         openPauseIfUnusedSettings = {
             runCatching {
@@ -169,7 +177,8 @@ fun KeepRunningCard(
                 description = stringResource(R.string.keep_running_battery_desc),
                 done = status.batteryUnrestricted,
                 onOpen = onOpenBatterySettings,
-                testTag = "keep_running_battery"
+                testTag = "keep_running_battery",
+                actionLabel = stringResource(R.string.onboarding_allow)
             )
             KeepRunningRow(
                 icon = Icons.Filled.HourglassDisabled,
@@ -194,13 +203,14 @@ fun KeepRunningCard(
 }
 
 @Composable
-private fun KeepRunningRow(
+internal fun KeepRunningRow(
     icon: ImageVector,
     title: String,
     description: String,
     done: Boolean,
     onOpen: () -> Unit,
-    testTag: String
+    testTag: String,
+    actionLabel: String = stringResource(R.string.keep_running_open)
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -221,7 +231,7 @@ private fun KeepRunningRow(
             )
         } else {
             FilledTonalButton(onClick = onOpen, modifier = Modifier.testTag("${testTag}_open")) {
-                Text(stringResource(R.string.keep_running_open))
+                Text(actionLabel)
             }
         }
     }

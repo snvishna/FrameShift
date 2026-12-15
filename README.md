@@ -14,7 +14,7 @@
 <img src="docs/screenshots/lock-screen.webp" width="19%" alt="Lock screen page: its own album, timing, fit and dimming" />
 <img src="docs/screenshots/albums.webp" width="19%" alt="Albums: badges show which screen uses each album" />
 <img src="docs/screenshots/settings.webp" width="19%" alt="Settings: grouped toggles in one place" />
-<img src="docs/screenshots/empty-state.webp" width="19%" alt="First run: Add your photos" />
+<img src="docs/screenshots/setup.webp" width="19%" alt="Setup: one-tap permissions that keep changes on time" />
 
 [**Download**](https://github.com/snvishna/FrameShift/releases/latest) · [Install guide](docs/INSTALL.md) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
 

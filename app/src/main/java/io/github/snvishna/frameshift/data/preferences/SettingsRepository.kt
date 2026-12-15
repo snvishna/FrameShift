@@ -118,6 +118,8 @@ data class RotationSettings(
     val onThisDayEnabled: Boolean = true,
     /** The user closed the "Keep your wallpaper changing" card on Home. */
     val keepRunningTipDismissed: Boolean = false,
+    /** The first-run setup was finished or skipped. Existing installs that already had photos count as done. */
+    val onboardingDone: Boolean = false,
     val currentHomePhotoId: Long? = null,
     val currentLockPhotoId: Long? = null,
     val lastRotatedAtMillis: Long = 0L,
@@ -245,6 +247,7 @@ internal object SettingsKeys {
     val AUTO_SYNC_LOCAL_FOLDERS = booleanPreferencesKey("auto_sync_local_folders")
     val ON_THIS_DAY_ENABLED = booleanPreferencesKey("on_this_day_enabled")
     val KEEP_RUNNING_TIP_DISMISSED = booleanPreferencesKey("keep_running_tip_dismissed")
+    val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
     val CURRENT_HOME_PHOTO_ID = longPreferencesKey("current_home_photo_id")
     val CURRENT_LOCK_PHOTO_ID = longPreferencesKey("current_lock_photo_id")
     val LAST_ROTATED_AT = longPreferencesKey("last_rotated_at")
@@ -342,6 +345,8 @@ internal fun Preferences.toRotationSettings(): RotationSettings {
         autoSyncLocalFolders = this[k.AUTO_SYNC_LOCAL_FOLDERS] ?: true,
         onThisDayEnabled = this[k.ON_THIS_DAY_ENABLED] ?: true,
         keepRunningTipDismissed = this[k.KEEP_RUNNING_TIP_DISMISSED] ?: false,
+        onboardingDone = this[k.ONBOARDING_DONE]
+            ?: ((this[k.TOTAL_SWITCHES] ?: 0) > 0 || (this[k.ACTIVE_ALBUM_ID] ?: 0L) > 0L),
         currentHomePhotoId = this[k.CURRENT_HOME_PHOTO_ID]?.takeIf { it > 0L },
         currentLockPhotoId = this[k.CURRENT_LOCK_PHOTO_ID]?.takeIf { it > 0L },
         lastRotatedAtMillis = this[k.LAST_ROTATED_AT] ?: 0L,
@@ -372,6 +377,7 @@ class SettingsRepository(private val context: Context) {
         val AUTO_SYNC_LOCAL_FOLDERS = SettingsKeys.AUTO_SYNC_LOCAL_FOLDERS
         val ON_THIS_DAY_ENABLED = SettingsKeys.ON_THIS_DAY_ENABLED
         val KEEP_RUNNING_TIP_DISMISSED = SettingsKeys.KEEP_RUNNING_TIP_DISMISSED
+        val ONBOARDING_DONE = SettingsKeys.ONBOARDING_DONE
         val CURRENT_HOME_PHOTO_ID = SettingsKeys.CURRENT_HOME_PHOTO_ID
         val CURRENT_LOCK_PHOTO_ID = SettingsKeys.CURRENT_LOCK_PHOTO_ID
         val LAST_FOLDER_SYNC_AT = SettingsKeys.LAST_FOLDER_SYNC_AT
@@ -549,6 +555,12 @@ class SettingsRepository(private val context: Context) {
     suspend fun setOnThisDayEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.ON_THIS_DAY_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setOnboardingDone(done: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ONBOARDING_DONE] = done
         }
     }
 
