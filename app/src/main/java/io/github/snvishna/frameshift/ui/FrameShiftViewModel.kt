@@ -434,9 +434,7 @@ class FrameShiftViewModel(
                     _inlineImportText.value = UiText.Plural(R.plurals.progress_caching_photos, total, done, total)
                 }
             )
-            if (albumId > 0L && settingsRepository.getCurrentSettings().activeAlbumId == null) {
-                settingsRepository.setActiveAlbum(albumId)
-            }
+            settingsRepository.setAlbumWhereMissing(albumId)
             _events.tryEmit(UiEvent.ShowSnackbar(UiText.Plural(R.plurals.snackbar_photos_added, count, count)))
             startFirstRotationIfNeeded()
         } catch (e: CancellationException) {

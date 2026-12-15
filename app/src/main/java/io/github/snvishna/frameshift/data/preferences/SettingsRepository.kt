@@ -430,8 +430,20 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    /** Sets the home screen album. Kept under its old name: most of the app means the home screen. */
-    suspend fun setActiveAlbum(albumId: Long?) = setScreenAlbum(Screen.HOME, albumId)
+    /**
+     * Pre-2.2 single album choice: sets the album for both screens. The screen-specific settings
+     * use [setScreenAlbum].
+     */
+    suspend fun setActiveAlbum(albumId: Long?) = Screen.entries.forEach { setScreenAlbum(it, albumId) }
+
+    /** Gives [albumId] to every screen that has no album yet, e.g. after the first import. */
+    suspend fun setAlbumWhereMissing(albumId: Long) {
+        if (albumId <= 0L) return
+        val settings = getCurrentSettings()
+        Screen.entries
+            .filter { settings.screen(it).albumId == null }
+            .forEach { setScreenAlbum(it, albumId) }
+    }
 
     suspend fun setScreenAlbum(screen: Screen, albumId: Long?) {
         val keys = keysFor(screen)
@@ -447,8 +459,9 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    /** Sets the home screen interval. */
-    suspend fun setInterval(value: Int, unit: IntervalUnit) = setScreenInterval(Screen.HOME, value, unit)
+    /** Pre-2.2 single interval: sets both screens. */
+    suspend fun setInterval(value: Int, unit: IntervalUnit) =
+        Screen.entries.forEach { setScreenInterval(it, value, unit) }
 
     suspend fun setScreenInterval(screen: Screen, value: Int, unit: IntervalUnit) {
         val keys = keysFor(screen)
@@ -458,15 +471,15 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    /** Sets the home screen fit. */
-    suspend fun setScaleMode(mode: WallpaperScaleMode) = setScreenScaleMode(Screen.HOME, mode)
+    /** Pre-2.2 single fit: sets both screens. */
+    suspend fun setScaleMode(mode: WallpaperScaleMode) = Screen.entries.forEach { setScreenScaleMode(it, mode) }
 
     suspend fun setScreenScaleMode(screen: Screen, mode: WallpaperScaleMode) {
         context.dataStore.edit { prefs -> prefs[keysFor(screen).scaleMode] = mode.name }
     }
 
-    /** Sets the home screen dimming. */
-    suspend fun setDimAmount(amount: Float) = setScreenDimAmount(Screen.HOME, amount)
+    /** Pre-2.2 single dimming: sets both screens. */
+    suspend fun setDimAmount(amount: Float) = Screen.entries.forEach { setScreenDimAmount(it, amount) }
 
     suspend fun setScreenDimAmount(screen: Screen, amount: Float) {
         context.dataStore.edit { prefs -> prefs[keysFor(screen).dimAmount] = amount.coerceIn(0f, MAX_DIM) }
