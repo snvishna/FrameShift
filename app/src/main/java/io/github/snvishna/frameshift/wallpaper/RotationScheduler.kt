@@ -8,9 +8,11 @@ import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.UiText
 import io.github.snvishna.frameshift.data.preferences.RotationSettings
+import io.github.snvishna.frameshift.data.preferences.Screen
 import io.github.snvishna.frameshift.data.preferences.SettingsRepository
 import java.util.concurrent.TimeUnit
 
@@ -22,19 +24,19 @@ class RotationScheduler(
 
     suspend fun startOrUpdateRotation(applyImmediately: Boolean = true): RotationOutcome? {
         val settings = settingsRepository.getCurrentSettings()
-        if (settings.activeAlbumId == null) {
+        if (!settings.hasSomethingToRotate) {
             stopRotation()
             return RotationOutcome(false, UiText.Resource(R.string.rotation_select_active_album_first))
         }
 
-        val nextAt = System.currentTimeMillis() + settings.intervalMillis
-        settingsRepository.setRotationEnabled(true, nextAt)
+        settingsRepository.setRotationEnabled(true)
 
         if (settings.autoSyncLocalFolders) {
             ensurePeriodicLocalFolderSync()
         }
 
         return if (settings.usesForegroundTimer) {
+            // The timer service drives every screen, so the two schedules never run twice.
             cancelWorkManager()
             startForegroundTimerService(applyImmediately = applyImmediately)
             null
@@ -50,15 +52,18 @@ class RotationScheduler(
     }
 
     suspend fun stopRotation() {
-        settingsRepository.setRotationEnabled(false, 0L)
+        settingsRepository.setRotationEnabled(false)
         stopForegroundTimerService()
         cancelWorkManager()
     }
 
     suspend fun rescheduleIfActive() {
         val settings = settingsRepository.getCurrentSettings()
-        if (settings.isRotationEnabled && settings.activeAlbumId != null) {
+        if (!settings.isRotationEnabled) return
+        if (settings.hasSomethingToRotate) {
             startOrUpdateRotation(applyImmediately = false)
+        } else {
+            stopRotation()
         }
     }
 
@@ -68,7 +73,7 @@ class RotationScheduler(
      */
     suspend fun ensureForegroundTimerRunning() {
         val settings = settingsRepository.getCurrentSettings()
-        if (!settings.isRotationEnabled || settings.activeAlbumId == null || !settings.usesForegroundTimer) {
+        if (!settings.isRotationEnabled || !settings.hasSomethingToRotate || !settings.usesForegroundTimer) {
             return
         }
         val intent = Intent(context, WallpaperRotationService::class.java).apply {
@@ -121,28 +126,44 @@ class RotationScheduler(
     }
 
     private fun scheduleWorkManager(settings: RotationSettings) {
-        val minutes = (settings.intervalMillis / 60_000L).coerceAtLeast(15L)
-        val constraints = Constraints.Builder()
-            .setRequiresBatteryNotLow(settings.respectBatterySaver)
-            .build()
-        val request = PeriodicWorkRequestBuilder<WallpaperRotationWorker>(minutes, TimeUnit.MINUTES)
-            .setConstraints(constraints)
-            .build()
-
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            UNIQUE_WORK_NAME,
-            ExistingPeriodicWorkPolicy.UPDATE,
-            request
-        )
+        val workManager = WorkManager.getInstance(context)
+        for (screen in Screen.entries) {
+            if (screen !in settings.scheduledScreens) {
+                workManager.cancelUniqueWork(workNameFor(screen))
+                continue
+            }
+            val minutes = (settings.screen(screen).intervalMillis / 60_000L).coerceAtLeast(15L)
+            val constraints = Constraints.Builder()
+                .setRequiresBatteryNotLow(settings.respectBatterySaver)
+                .build()
+            val request = PeriodicWorkRequestBuilder<WallpaperRotationWorker>(minutes, TimeUnit.MINUTES)
+                .setConstraints(constraints)
+                .setInitialDelay(minutes, TimeUnit.MINUTES)
+                .setInputData(workDataOf(WallpaperRotationWorker.KEY_SCREEN to screen.name))
+                .build()
+            workManager.enqueueUniquePeriodicWork(
+                workNameFor(screen),
+                ExistingPeriodicWorkPolicy.UPDATE,
+                request
+            )
+        }
     }
 
     private fun cancelWorkManager() {
-        WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK_NAME)
+        val workManager = WorkManager.getInstance(context)
+        Screen.entries.forEach { workManager.cancelUniqueWork(workNameFor(it)) }
     }
 
     companion object {
         private const val TAG = "RotationScheduler"
+        // The home screen keeps the pre-2.2 name, so an update replaces the old job instead of adding one.
         private const val UNIQUE_WORK_NAME = "frameshift_periodic_wallpaper_rotation"
+        private const val LOCK_WORK_NAME = "frameshift_periodic_wallpaper_rotation_lock"
+
+        internal fun workNameFor(screen: Screen): String = when (screen) {
+            Screen.HOME -> UNIQUE_WORK_NAME
+            Screen.LOCK -> LOCK_WORK_NAME
+        }
         private const val LOCAL_SYNC_WORK_NAME = "frameshift_periodic_local_folder_sync"
     }
 }

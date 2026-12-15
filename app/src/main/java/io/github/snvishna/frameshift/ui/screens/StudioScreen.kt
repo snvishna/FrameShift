@@ -130,15 +130,15 @@ fun StudioScreen(
     }
 
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(settings.isRotationEnabled, settings.nextRotationAtMillis) {
+    LaunchedEffect(settings.isRotationEnabled, settings.nextChangeAtMillis) {
         while (settings.isRotationEnabled) {
             nowMillis = System.currentTimeMillis()
             delay(1_000L)
         }
     }
 
-    val remainingSeconds = if (settings.isRotationEnabled && settings.nextRotationAtMillis > nowMillis) {
-        ((settings.nextRotationAtMillis - nowMillis) / 1000L).coerceAtLeast(0L)
+    val remainingSeconds = if (settings.isRotationEnabled && settings.nextChangeAtMillis > nowMillis) {
+        ((settings.nextChangeAtMillis - nowMillis) / 1000L).coerceAtLeast(0L)
     } else {
         0L
     }

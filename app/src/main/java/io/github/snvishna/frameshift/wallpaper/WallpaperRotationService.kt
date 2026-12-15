@@ -26,6 +26,7 @@ import io.github.snvishna.frameshift.FrameShiftApplication
 import io.github.snvishna.frameshift.MainActivity
 import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.data.local.AlbumSourceType
+import io.github.snvishna.frameshift.data.preferences.Screen
 import io.github.snvishna.frameshift.intervalText
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -45,9 +46,9 @@ class WallpaperRotationService : Service() {
         }
     )
     private var timerJob: Job? = null
-    private var folderSyncJob: Job? = null
-    private var folderObserver: ContentObserver? = null
-    private var observedFolderUri: Uri? = null
+    private val folderSyncJobs = mutableMapOf<Long, Job>()
+    /** Album id to the folder URI being watched and its observer. */
+    private val folderObservers = mutableMapOf<Long, Pair<Uri, ContentObserver>>()
     private var isReceiverRegistered = false
 
     private val screenAndPowerReceiver = object : BroadcastReceiver() {
@@ -67,9 +68,8 @@ class WallpaperRotationService : Service() {
                     serviceScope.launch {
                         val settings = appContainer().settingsRepository.getCurrentSettings()
                         if (settings.isRotationEnabled && settings.usesForegroundTimer) {
-                            val elapsed = System.currentTimeMillis() - settings.lastRotatedAtMillis
-                            val dueNow = elapsed >= settings.intervalMillis
-                            restartRotationLoop(applyImmediately = dueNow)
+                            // Screens that came due while the display was off change now.
+                            restartRotationLoop(applyImmediately = false)
                         }
                     }
                 }
@@ -113,11 +113,7 @@ class WallpaperRotationService : Service() {
                 ensureNotificationChannel()
                 startForegroundSafe(buildNotification(getString(R.string.notif_status_active)))
                 if (timerJob?.isActive != true) {
-                    serviceScope.launch {
-                        val settings = container.settingsRepository.getCurrentSettings()
-                        val dueNow = System.currentTimeMillis() - settings.lastRotatedAtMillis >= settings.intervalMillis
-                        restartRotationLoop(applyImmediately = dueNow)
-                    }
+                    restartRotationLoop(applyImmediately = false)
                 }
                 return START_STICKY
             }
@@ -147,13 +143,14 @@ class WallpaperRotationService : Service() {
             var shouldApplyNow = applyImmediately
             while (isActive) {
                 val settings = container.settingsRepository.getCurrentSettings()
-                if (!settings.isRotationEnabled || settings.activeAlbumId == null || !settings.usesForegroundTimer) {
+                if (!settings.isRotationEnabled || !settings.hasSomethingToRotate || !settings.usesForegroundTimer) {
                     stopSelf()
                     break
                 }
 
-                // Keep ContentObserver attached to active local phone folder for instant auto-sync
-                ensureLocalFolderObserver(settings.activeAlbumId, settings.autoSyncLocalFolders)
+                // Keep ContentObservers attached to the scheduled local phone folders for instant auto-sync
+                val albumIds = settings.scheduledScreens.mapNotNull { settings.screen(it).albumId }.toSet()
+                ensureLocalFolderObservers(albumIds, settings.autoSyncLocalFolders)
 
                 // Battery protection #1: Do not decode/apply while screen is off
                 if (settings.pauseWhenScreenOff && !isScreenInteractive()) {
@@ -168,22 +165,45 @@ class WallpaperRotationService : Service() {
                     continue
                 }
 
-                val albumName = container.albumRepository.getAlbumById(settings.activeAlbumId)?.name
+                val lead = settings.screen(settings.scheduledScreens.first())
+                val albumName = lead.albumId?.let { container.albumRepository.getAlbumById(it)?.name }
                     ?: getString(R.string.notif_active_album_fallback)
                 updateNotification(
                     getString(
                         R.string.notif_status_shuffling_album,
                         albumName,
-                        intervalText(settings.intervalValue, settings.intervalUnit).asString(resources)
+                        intervalText(lead.intervalValue, lead.intervalUnit).asString(resources)
                     )
                 )
 
+                val now = System.currentTimeMillis()
                 if (shouldApplyNow) {
                     container.wallpaperRotator.rotateOnce(scheduleNext = true)
                     shouldApplyNow = false
                 } else {
-                    val nextAt = System.currentTimeMillis() + settings.intervalMillis
-                    container.settingsRepository.updateNextRotationTimestamp(nextAt)
+                    // Each screen keeps its own countdown: change the ones that are due, and give a
+                    // countdown to any screen that has none yet.
+                    val due = mutableSetOf<Screen>()
+                    for (screen in settings.scheduledScreens) {
+                        val config = settings.screen(screen)
+                        when {
+                            config.nextRotationAtMillis <= 0L ||
+                                config.nextRotationAtMillis > now + config.intervalMillis ->
+                                container.settingsRepository.updateNextRotationTimestamp(screen, now + config.intervalMillis)
+                            config.nextRotationAtMillis <= now -> due += screen
+                        }
+                    }
+                    if (due.isNotEmpty()) {
+                        // Move the countdown first, so a failed change waits a full interval
+                        // instead of retrying every few seconds.
+                        for (screen in due) {
+                            container.settingsRepository.updateNextRotationTimestamp(
+                                screen,
+                                now + settings.screen(screen).intervalMillis
+                            )
+                        }
+                        container.wallpaperRotator.rotateOnce(scheduleNext = true, screens = due)
+                    }
                 }
 
                 val latest = container.settingsRepository.getCurrentSettings()
@@ -192,60 +212,64 @@ class WallpaperRotationService : Service() {
                     break
                 }
 
-                val waitMs = latest.intervalMillis.coerceAtLeast(5_000L)
-                delay(waitMs)
-                shouldApplyNow = true
+                val nextAt = latest.nextChangeAtMillis
+                val waitMs = if (nextAt > 0L) nextAt - System.currentTimeMillis() else latest.intervalMillis
+                delay(waitMs.coerceAtLeast(MIN_WAIT_MS))
             }
         }
     }
 
-    private suspend fun ensureLocalFolderObserver(albumId: Long, autoSyncEnabled: Boolean) {
-        if (!autoSyncEnabled) {
-            unregisterLocalFolderObserver()
-            return
+    private suspend fun ensureLocalFolderObservers(albumIds: Set<Long>, autoSyncEnabled: Boolean) {
+        val wanted = mutableMapOf<Long, Uri>()
+        if (autoSyncEnabled) {
+            for (albumId in albumIds) {
+                val album = appContainer().albumRepository.getAlbumById(albumId) ?: continue
+                val treeUriString = album.localTreeUri
+                if (album.sourceType != AlbumSourceType.LOCAL_FOLDER_SYNC.name || treeUriString.isNullOrBlank()) continue
+                val childrenUri = runCatching {
+                    val treeUri = Uri.parse(treeUriString)
+                    val docId = DocumentsContract.getTreeDocumentId(treeUri)
+                    DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
+                }.getOrNull() ?: continue
+                wanted[albumId] = childrenUri
+            }
         }
-        val album = appContainer().albumRepository.getAlbumById(albumId)
-        val treeUriString = album?.localTreeUri
-        if (album?.sourceType != AlbumSourceType.LOCAL_FOLDER_SYNC.name || treeUriString.isNullOrBlank()) {
-            unregisterLocalFolderObserver()
-            return
+
+        // Drop observers for folders that are no longer scheduled or have moved.
+        folderObservers.keys.filter { wanted[it] != folderObservers[it]?.first }.forEach { albumId ->
+            folderObservers.remove(albumId)?.let { (_, obs) ->
+                runCatching { contentResolver.unregisterContentObserver(obs) }
+            }
         }
-        val treeUri = runCatching { Uri.parse(treeUriString) }.getOrNull() ?: return
-        val childrenUri = runCatching {
-            val docId = DocumentsContract.getTreeDocumentId(treeUri)
-            DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
-        }.getOrNull() ?: return
 
-        if (observedFolderUri == childrenUri && folderObserver != null) return
-
-        unregisterLocalFolderObserver()
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                super.onChange(selfChange)
-                // Debounce bursts when multiple photos are copied into the folder
-                folderSyncJob?.cancel()
-                folderSyncJob = serviceScope.launch {
-                    delay(2_500L)
-                    runCatching {
-                        appContainer().albumRepository.syncLocalFolderAlbum(albumId)
-                        appContainer().settingsRepository.recordFolderSyncTimestamp(System.currentTimeMillis())
+        for ((albumId, childrenUri) in wanted) {
+            if (albumId in folderObservers) continue
+            val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    super.onChange(selfChange)
+                    // Debounce bursts when multiple photos are copied into the folder
+                    folderSyncJobs[albumId]?.cancel()
+                    folderSyncJobs[albumId] = serviceScope.launch {
+                        delay(2_500L)
+                        runCatching {
+                            appContainer().albumRepository.syncLocalFolderAlbum(albumId)
+                            appContainer().settingsRepository.recordFolderSyncTimestamp(System.currentTimeMillis())
+                        }
                     }
                 }
             }
-        }
-        runCatching {
-            contentResolver.registerContentObserver(childrenUri, true, observer)
-            folderObserver = observer
-            observedFolderUri = childrenUri
+            runCatching {
+                contentResolver.registerContentObserver(childrenUri, true, observer)
+                folderObservers[albumId] = childrenUri to observer
+            }
         }
     }
 
-    private fun unregisterLocalFolderObserver() {
-        folderObserver?.let { obs ->
+    private fun unregisterLocalFolderObservers() {
+        folderObservers.values.forEach { (_, obs) ->
             runCatching { contentResolver.unregisterContentObserver(obs) }
         }
-        folderObserver = null
-        observedFolderUri = null
+        folderObservers.clear()
     }
 
     private fun isScreenInteractive(): Boolean {
@@ -360,9 +384,9 @@ class WallpaperRotationService : Service() {
             runCatching { unregisterReceiver(screenAndPowerReceiver) }
             isReceiverRegistered = false
         }
-        unregisterLocalFolderObserver()
+        unregisterLocalFolderObservers()
         timerJob?.cancel()
-        folderSyncJob?.cancel()
+        folderSyncJobs.values.forEach { it.cancel() }
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -376,5 +400,6 @@ class WallpaperRotationService : Service() {
         const val ACTION_SHUFFLE_NOW = "io.github.snvishna.frameshift.action.SHUFFLE_NOW"
         const val ACTION_STOP_ROTATION = "io.github.snvishna.frameshift.action.STOP_ROTATION"
         const val EXTRA_APPLY_IMMEDIATELY = "extra_apply_immediately"
+        private const val MIN_WAIT_MS = 5_000L
     }
 }

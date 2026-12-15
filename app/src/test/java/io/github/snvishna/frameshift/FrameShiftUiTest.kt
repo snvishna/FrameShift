@@ -15,6 +15,7 @@ import io.github.snvishna.frameshift.data.preferences.IntervalUnit
 import io.github.snvishna.frameshift.data.preferences.RotationSettings
 import io.github.snvishna.frameshift.data.preferences.SystemThemeMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
+import io.github.snvishna.frameshift.data.preferences.LockMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperTarget
 import io.github.snvishna.frameshift.ui.FrameShiftUiState
 import io.github.snvishna.frameshift.ui.FrameShiftViewModel
@@ -41,7 +42,7 @@ class FrameShiftUiTest {
     @Test
     fun `StudioScreen clearly marks Home screen untouched when Lock Screen only mode is active`() {
         val lockOnlyState = FrameShiftUiState(
-            settings = RotationSettings(wallpaperTarget = WallpaperTarget.LOCK)
+            settings = RotationSettings(homeEnabled = false, lockMode = LockMode.OWN)
         )
 
         composeTestRule.setContent {
