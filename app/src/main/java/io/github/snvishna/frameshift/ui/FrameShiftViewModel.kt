@@ -55,7 +55,9 @@ data class FrameShiftUiState(
     val isImportingLocal: Boolean = false,
     val localImportProgressText: UiText? = null,
     val syncingAlbumId: Long? = null,
-    val isRotatingNow: Boolean = false
+    val isRotatingNow: Boolean = false,
+    /** False until settings and albums have been read once; the first screen waits for this. */
+    val isLoaded: Boolean = false
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -139,7 +141,8 @@ class FrameShiftViewModel(
             isImportingLocal = busy.isImportingLocal,
             localImportProgressText = busy.localImportText,
             syncingAlbumId = busy.syncingAlbumId,
-            isRotatingNow = busy.isRotatingNow
+            isRotatingNow = busy.isRotatingNow,
+            isLoaded = true
         )
     }.stateIn(
         scope = viewModelScope,
@@ -602,6 +605,14 @@ class FrameShiftViewModel(
     fun setOnThisDayEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setOnThisDayEnabled(enabled)
+        }
+    }
+
+    /** Ends the setup wizard and makes sure the wallpaper is changing if there are photos. */
+    fun finishOnboarding() {
+        viewModelScope.launch {
+            settingsRepository.setOnboardingDone(true)
+            if (!uiState.value.settings.isRotationEnabled && hasPhotosToShow()) toggleRotation()
         }
     }
 

@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Setup on first launch.** A short guide walks through adding photos, how often to change, the lock screen, and the permissions that keep changes on time, then *Done*. Every step can be skipped, and *Run setup again* is in Settings. If you already have photos in FrameShift, you won't see it after updating.
+- **One-tap battery permission.** *Allow* now opens Android's "Let app always run in background?" dialog instead of sending you through App info.
 - **Separate home and lock screens.** Each screen can have its own album, how often it changes, fit and dimming. For example: family photos on the home screen, behind your PIN, and scenery on the lock screen that anyone can see. The lock screen can also stay *Same as home*, or be left alone.
 
 ### Changed

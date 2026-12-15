@@ -255,10 +255,10 @@
     <!-- Keep it running (battery optimization and app hibernation) -->
     <string name="keep_running_title">Keep your wallpaper changing</string>
     <string name="section_keep_running">Keep it running</string>
-    <string name="keep_running_body">Two Android settings keep FrameShift on schedule.</string>
+    <string name="keep_running_body">Allow these so changes happen on time.</string>
     <string name="keep_running_all_set">All set. Android won\'t slow down or pause FrameShift.</string>
     <string name="keep_running_battery_title">Unrestricted battery</string>
-    <string name="keep_running_battery_desc">In App info: Battery, then Unrestricted.</string>
+    <string name="keep_running_battery_desc">So changes happen on time.</string>
     <string name="keep_running_unused_title">Don\'t pause if unused</string>
     <string name="keep_running_unused_desc">Turn off Pause app activity if unused.</string>
     <string name="keep_running_brand_tip">Some phones add their own battery limits. If changes stop, see dontkillmyapp.com.</string>
@@ -296,4 +296,26 @@
     <string name="album_used_on_home">Home</string>
     <string name="album_used_on_lock">Lock</string>
     <string name="album_used_on_both">Home · Lock</string>
+
+    <!-- First-run setup -->
+    <string name="onboarding_welcome_title">Your photos, on your screens</string>
+    <string name="onboarding_welcome_body">FrameShift changes your home and lock screen wallpaper using your own photos. Setup takes a minute.</string>
+    <string name="onboarding_get_started">Get started</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_back">Back</string>
+    <string name="onboarding_photos_title">Add your photos</string>
+    <string name="onboarding_photos_body">Choose a folder (new photos join automatically) or pick photos. You can add more later.</string>
+    <string name="onboarding_schedule_title">How it changes</string>
+    <string name="onboarding_lock_own_hint">Choose the lock screen\'s photos later by tapping it on the main screen.</string>
+    <string name="onboarding_permissions_title">Keep it running</string>
+    <string name="onboarding_notifications_title">Notifications</string>
+    <string name="onboarding_notifications_desc">Needed for fast timers and import progress.</string>
+    <string name="onboarding_allow">Allow</string>
+    <string name="onboarding_done_title">You\'re all set</string>
+    <string name="onboarding_done_body">Tap a screen on the main page to change its photos or timing.</string>
+    <string name="onboarding_done_body_no_photos">Add photos any time from the main page.</string>
+    <string name="onboarding_done">Done</string>
+    <string name="onboarding_step">Step %1$d of %2$d</string>
+    <string name="settings_run_setup">Run setup again</string>
 </resources>

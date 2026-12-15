@@ -12,6 +12,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Restores an active sub-15-minute rotation after a reboot or app update. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Lets setup show Android's one-tap "Let app always run in background?" dialog, so long
+         intervals are not deferred by Doze. FrameShift is distributed outside Google Play. -->
+    <uses-permission
+        android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+        tools:ignore="BatteryLife" />
 
     <!-- Lets Pick photos open Google Photos' own picker when it is installed (Android 11+ package visibility). -->
     <queries>

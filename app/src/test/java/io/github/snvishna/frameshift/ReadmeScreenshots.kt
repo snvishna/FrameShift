@@ -22,6 +22,7 @@ import io.github.snvishna.frameshift.ui.screens.SettingsScreen
 import io.github.snvishna.frameshift.ui.KeepRunningStatus
 import io.github.snvishna.frameshift.data.preferences.Screen
 import io.github.snvishna.frameshift.ui.screens.HomeScreen
+import io.github.snvishna.frameshift.ui.screens.OnboardingScreen
 import io.github.snvishna.frameshift.ui.theme.FrameShiftTheme
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -138,11 +139,22 @@ class ReadmeScreenshots {
     }
 
     @Test
-    fun empty_state() = capture("empty-state") {
-        HomeScreen(
-            uiState = FrameShiftUiState(),
-            onToggleRotation = {}, onChangeNow = {}, onOpenScreen = {}, onOpenAlbums = {},
-            onOpenSettings = {}, onPickPhotos = {}, onChooseFolder = {},
+    fun setup() = capture("setup") {
+        OnboardingScreen(
+            uiState = sampleState, initialPage = 3,
+            keepRunning = KeepRunningStatus(batteryUnrestricted = false, pauseIfUnusedOff = true),
+            notificationsAllowed = true,
+            onChooseFolder = {}, onPickPhotos = {}, onSetInterval = { _, _ -> }, onSetLockMode = {},
+            onAllowNotifications = {}, onOpenBatterySettings = {}, onOpenPauseIfUnusedSettings = {}, onFinish = {},
+        )
+    }
+
+    @Test
+    fun setup_welcome() = capture("setup-welcome") {
+        OnboardingScreen(
+            uiState = FrameShiftUiState(), keepRunning = KeepRunningStatus(true, true), notificationsAllowed = null,
+            onChooseFolder = {}, onPickPhotos = {}, onSetInterval = { _, _ -> }, onSetLockMode = {},
+            onAllowNotifications = {}, onOpenBatterySettings = {}, onOpenPauseIfUnusedSettings = {}, onFinish = {},
         )
     }
 }

@@ -1,38 +1,20 @@
 package io.github.snvishna.frameshift.ui
 
 import android.Manifest
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Wallpaper
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Wallpaper
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -42,22 +24,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.snvishna.frameshift.BuildConfig
@@ -67,10 +45,12 @@ import io.github.snvishna.frameshift.ui.screens.AlbumsScreen
 import io.github.snvishna.frameshift.ui.screens.ScreenSettingsScreen
 import io.github.snvishna.frameshift.ui.screens.SettingsScreen
 import io.github.snvishna.frameshift.ui.screens.HomeScreen
+import io.github.snvishna.frameshift.ui.screens.OnboardingScreen
 import io.github.snvishna.frameshift.data.preferences.Screen
 
 object FrameShiftRoutes {
     const val HOME = "home"
+    const val ONBOARDING = "onboarding"
     const val SCREEN = "screen/{screen}"
     const val SETTINGS = "settings"
     const val ALBUMS = "albums?add={add}"
@@ -142,6 +122,21 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
         }
     }
 
+    fun notificationsGranted(): Boolean? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        } else {
+            null
+        }
+    var notificationsAllowed by remember { mutableStateOf(notificationsGranted()) }
+    LifecycleResumeEffect(Unit) {
+        notificationsAllowed = notificationsGranted()
+        onPauseOrDispose { }
+    }
+    val setupNotificationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { notificationsAllowed = notificationsGranted() }
+
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
@@ -182,6 +177,15 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
 
     val versionName = BuildConfig.VERSION_NAME
 
+    // Wait for the first read of settings, so a returning user never sees setup flash by.
+    if (!uiState.isLoaded) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+        return
+    }
+    val startDestination = rememberSaveable {
+        if (uiState.settings.onboardingDone) FrameShiftRoutes.HOME else FrameShiftRoutes.ONBOARDING
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -190,11 +194,36 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = FrameShiftRoutes.HOME,
+            startDestination = startDestination,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            composable(FrameShiftRoutes.ONBOARDING) {
+                OnboardingScreen(
+                    uiState = uiState,
+                    keepRunning = keepRunning.status,
+                    notificationsAllowed = notificationsAllowed,
+                    onChooseFolder = { launchLocalFolderSync(null, null) },
+                    onPickPhotos = { launchSystemPhotoPicker(defaultSelectionAlbumName, null) },
+                    onSetInterval = { value, unit -> viewModel.setScreenInterval(Screen.HOME, value, unit) },
+                    onSetLockMode = { viewModel.setLockMode(it) },
+                    onAllowNotifications = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            setupNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    },
+                    onOpenBatterySettings = keepRunning.openBatterySettings,
+                    onOpenPauseIfUnusedSettings = keepRunning.openPauseIfUnusedSettings,
+                    onFinish = {
+                        viewModel.finishOnboarding()
+                        navController.navigate(FrameShiftRoutes.HOME) {
+                            popUpTo(navController.graph.id) { inclusive = true }
+                        }
+                    }
+                )
+            }
+
             composable(FrameShiftRoutes.HOME) {
                 HomeScreen(
                     uiState = uiState,
@@ -245,7 +274,8 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                     versionName = versionName,
                     keepRunning = keepRunning.status,
                     onOpenBatterySettings = keepRunning.openBatterySettings,
-                    onOpenPauseIfUnusedSettings = keepRunning.openPauseIfUnusedSettings
+                    onOpenPauseIfUnusedSettings = keepRunning.openPauseIfUnusedSettings,
+                    onRunSetup = { navController.navigate(FrameShiftRoutes.ONBOARDING) }
                 )
             }
 
