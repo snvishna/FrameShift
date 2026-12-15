@@ -1,7 +1,6 @@
 package io.github.snvishna.frameshift
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,14 +13,18 @@ import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.preferences.IntervalUnit
 import io.github.snvishna.frameshift.data.preferences.RotationSettings
 import io.github.snvishna.frameshift.data.preferences.SystemThemeMode
-import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
 import io.github.snvishna.frameshift.data.preferences.LockMode
-import io.github.snvishna.frameshift.data.preferences.WallpaperTarget
 import io.github.snvishna.frameshift.ui.FrameShiftUiState
 import io.github.snvishna.frameshift.ui.FrameShiftViewModel
 import io.github.snvishna.frameshift.ui.screens.AlbumsScreen
-import io.github.snvishna.frameshift.ui.screens.ScheduleScreen
-import io.github.snvishna.frameshift.ui.screens.StudioScreen
+import io.github.snvishna.frameshift.ui.screens.HomeScreen
+import io.github.snvishna.frameshift.ui.screens.ScreenSettingsScreen
+import io.github.snvishna.frameshift.ui.screens.SettingsScreen
+import io.github.snvishna.frameshift.data.preferences.Screen
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertTextEquals
 import io.github.snvishna.frameshift.ui.theme.FrameShiftTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,112 +42,145 @@ class FrameShiftUiTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    @Test
-    fun `StudioScreen clearly marks Home screen untouched when Lock Screen only mode is active`() {
-        val lockOnlyState = FrameShiftUiState(
-            settings = RotationSettings(homeEnabled = false, lockMode = LockMode.OWN)
+    private fun twoScreenState(lockMode: LockMode) = FrameShiftUiState(
+        albums = listOf(
+            album(1, "People", AlbumSourceType.CLOUD_PHOTO_PICKER, 12),
+            album(2, "Scenery", AlbumSourceType.CLOUD_PHOTO_PICKER, 30)
+        ),
+        settings = RotationSettings(
+            activeAlbumId = 1,
+            lockMode = lockMode,
+            lockAlbumId = 2,
+            lockIntervalValue = 1,
+            lockIntervalUnit = IntervalUnit.HOURS
         )
-
-        composeTestRule.setContent {
-            FrameShiftTheme {
-                StudioScreen(
-                    uiState = lockOnlyState,
-                    onToggleRotation = {},
-                    onShuffleNow = {},
-                    onNavigateToAlbums = {},
-                    onNavigateToSchedule = {},
-                    onQuickConnectGoogle = {},
-                    onQuickLinkLocalFolder = {}
-                )
-            }
-        }
-
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("preview_mode_home").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNodeWithText("Home Screen Untouched").performScrollTo().assertIsDisplayed()
-    }
+    )
 
     @Test
-    fun `ScheduleScreen quick picks reach long intervals from any unit and highlight equivalents`() {
-        val picked = mutableListOf<Pair<Int, IntervalUnit>>()
-
+    fun `HomeScreen shows both screens and opens each one's settings`() {
+        val calls = mutableListOf<String>()
         composeTestRule.setContent {
             FrameShiftTheme {
-                ScheduleScreen(
-                    // 60 minutes is the same interval as the 1h quick pick.
-                    settings = RotationSettings(intervalValue = 60, intervalUnit = IntervalUnit.MINUTES),
-                    onUpdateInterval = { value, unit -> picked += value to unit },
-                    onUpdateTarget = {},
-                    onUpdateScaleMode = {},
-                    onUpdateSystemThemeMode = {},
-                    onToggleShuffle = {},
-                    onUpdateDimAmount = {},
-                    onTogglePauseWhenScreenOff = {},
-                    onToggleRespectBatterySaver = {},
-                    onToggleAutoSyncLocalFolders = {},
-                    onToggleOnThisDay = {}
+                HomeScreen(
+                    uiState = twoScreenState(LockMode.OWN),
+                    onToggleRotation = { calls += "toggle" },
+                    onChangeNow = { calls += "next:$it" },
+                    onOpenScreen = { calls += "open:$it" },
+                    onOpenAlbums = { calls += "albums" },
+                    onOpenSettings = { calls += "settings" },
+                    onPickPhotos = {}, onChooseFolder = {}
                 )
             }
         }
 
-        composeTestRule.onNodeWithTag("preset_1h").performScrollTo().assertIsSelected()
-        composeTestRule.onNodeWithTag("preset_4h").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("preset_12h").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("preset_1d").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("preset_1w").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("unit_days").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("People").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Scenery").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("screen_card_lock").performClick()
+        composeTestRule.onNodeWithTag("change_now_home").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("change_now_lock").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("toggle_rotation_button").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("open_settings").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("open_albums").performScrollTo().performClick()
 
         assertEquals(
-            listOf(
-                4 to IntervalUnit.HOURS,
-                12 to IntervalUnit.HOURS,
-                1 to IntervalUnit.DAYS,
-                7 to IntervalUnit.DAYS,
-                1 to IntervalUnit.DAYS
-            ),
-            picked
+            listOf("open:LOCK", "next:HOME", "next:LOCK", "toggle", "settings", "albums"),
+            calls
         )
     }
 
     @Test
-    fun `ScheduleScreen allows selecting Seconds unit, Lock target, Smart Fit, and Dynamic Theme`() {
-        var capturedUnit: IntervalUnit? = null
-        var capturedTarget: WallpaperTarget? = null
-        var capturedScale: WallpaperScaleMode? = null
-        var capturedTheme: SystemThemeMode? = null
+    fun `HomeScreen marks a lock screen that follows home or is left alone`() {
+        var state by mutableStateOf(twoScreenState(LockMode.SAME_AS_HOME))
+        composeTestRule.setContent { FrameShiftTheme { HomeScreen(state, {}, {}, {}, {}, {}, {}, {}) } }
 
+        composeTestRule.onNodeWithTag("screen_status_lock", useUnmergedTree = true).assertTextEquals("Changes with the home screen")
+        assertEquals(0, composeTestRule.onAllNodesWithTag("change_now_lock").fetchSemanticsNodes().size)
+
+        state = twoScreenState(LockMode.OFF)
+        composeTestRule.onNodeWithTag("screen_status_lock", useUnmergedTree = true).assertTextEquals("Not changed")
+        composeTestRule.onNodeWithText("FrameShift leaves this screen alone").assertIsDisplayed()
+    }
+
+    @Test
+    fun `lock screen settings choose its own album, interval, fit and dimming`() {
+        val calls = mutableListOf<String>()
         composeTestRule.setContent {
             FrameShiftTheme {
-                ScheduleScreen(
-                    settings = RotationSettings(),
-                    onUpdateInterval = { _, unit -> capturedUnit = unit },
-                    onUpdateTarget = { capturedTarget = it },
-                    onUpdateScaleMode = { capturedScale = it },
-                    onUpdateSystemThemeMode = { capturedTheme = it },
-                    onToggleShuffle = {},
-                    onUpdateDimAmount = {},
-                    onTogglePauseWhenScreenOff = {},
-                    onToggleRespectBatterySaver = {},
-                    onToggleAutoSyncLocalFolders = {},
-                    onToggleOnThisDay = {}
+                ScreenSettingsScreen(
+                    screen = Screen.LOCK,
+                    uiState = twoScreenState(LockMode.OWN),
+                    onBack = { calls += "back" },
+                    onSetHomeEnabled = { calls += "home:$it" },
+                    onSetLockMode = { calls += "mode:$it" },
+                    onSelectAlbum = { calls += "album:$it" },
+                    // 60 minutes is the same interval as the 1h quick pick.
+                    onSetInterval = { value, unit -> calls += "every:$value$unit" },
+                    onSetScaleMode = { calls += "fit:$it" },
+                    onSetDimAmount = {},
+                    onAddPhotos = { calls += "add" },
+                    onManageAlbums = { calls += "manage" }
                 )
             }
         }
 
-        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("lock_mode_own").assertIsSelected()
+        composeTestRule.onNodeWithTag("choose_album_2").performScrollTo().assertIsSelected()
+        composeTestRule.onNodeWithTag("choose_album_1").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("preset_1h").performScrollTo().assertIsSelected()
+        composeTestRule.onNodeWithTag("preset_1w").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("interval_custom_toggle").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("unit_seconds").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("target_lock").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("scale_fit_blur").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("theme_dynamic_harmony").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("screen_add_photos").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("lock_mode_same_as_home").performScrollTo().performClick()
 
-        assertEquals(IntervalUnit.SECONDS, capturedUnit)
-        assertEquals(WallpaperTarget.LOCK, capturedTarget)
-        assertEquals(WallpaperScaleMode.FIT_BLUR, capturedScale)
-        assertEquals(SystemThemeMode.SYSTEM_ACCENT_HARMONY, capturedTheme)
+        assertEquals(
+            listOf("album:1", "every:7DAYS", "every:30SECONDS", "fit:FIT_BLUR", "add", "mode:SAME_AS_HOME"),
+            calls
+        )
+    }
+
+    @Test
+    fun `lock screen settings hide the photo controls while it follows home`() {
+        composeTestRule.setContent {
+            FrameShiftTheme {
+                ScreenSettingsScreen(
+                    screen = Screen.LOCK, uiState = twoScreenState(LockMode.SAME_AS_HOME),
+                    onBack = {}, onSetHomeEnabled = {}, onSetLockMode = {}, onSelectAlbum = {},
+                    onSetInterval = { _, _ -> }, onSetScaleMode = {}, onSetDimAmount = {},
+                    onAddPhotos = {}, onManageAlbums = {}
+                )
+            }
+        }
+        composeTestRule.onNodeWithTag("lock_mode_same_as_home").assertIsSelected()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("choose_album_1").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("preset_1h").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `SettingsScreen groups the shared settings`() {
+        var theme: SystemThemeMode? = null
+        var shuffle: Boolean? = null
+        composeTestRule.setContent {
+            FrameShiftTheme {
+                SettingsScreen(
+                    settings = RotationSettings(),
+                    onBack = {},
+                    onToggleShuffle = { shuffle = it },
+                    onToggleOnThisDay = {}, onToggleAutoSyncLocalFolders = {},
+                    onTogglePauseWhenScreenOff = {}, onToggleRespectBatterySaver = {},
+                    onUpdateSystemThemeMode = { theme = it },
+                    versionName = "2.2.0"
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("Photos").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Battery").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("No repeats").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("theme_system_accent_harmony").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("FrameShift 2.2.0").performScrollTo().assertIsDisplayed()
+        assertEquals(false, shuffle)
+        assertEquals(SystemThemeMode.SYSTEM_ACCENT_HARMONY, theme)
     }
 
     private fun album(id: Long, name: String, source: AlbumSourceType, count: Int) = AlbumWithCount(
@@ -153,33 +189,32 @@ class FrameShiftUiTest {
     )
 
     @Test
-    fun `StudioScreen first run leads with Add your photos and hides rotation controls`() {
+    fun `HomeScreen first run leads with Add your photos and hides rotation controls`() {
         var pickerOpened = false
         composeTestRule.setContent {
             FrameShiftTheme {
-                StudioScreen(
+                HomeScreen(
                     uiState = FrameShiftUiState(),
-                    onToggleRotation = {}, onShuffleNow = {}, onNavigateToAlbums = {},
-                    onNavigateToSchedule = {}, onQuickConnectGoogle = { pickerOpened = true },
-                    onQuickLinkLocalFolder = {}
+                    onToggleRotation = {}, onChangeNow = {}, onOpenScreen = {}, onOpenAlbums = {},
+                    onOpenSettings = {}, onPickPhotos = { pickerOpened = true }, onChooseFolder = {}
                 )
             }
         }
         composeTestRule.onNodeWithText("Add your photos").assertIsDisplayed()
         assertEquals(0, composeTestRule.onAllNodesWithTag("toggle_rotation_button").fetchSemanticsNodes().size)
-        composeTestRule.onNodeWithText("Pick photos").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("empty_pick_photos_button").performScrollTo().performClick()
         assertTrue(pickerOpened)
     }
 
     @Test
-    fun `AlbumsScreen add sheet routes each option and cards select the album`() {
+    fun `AlbumsScreen add sheet routes each option and cards show where albums are used`() {
         val calls = mutableListOf<String>()
         val state = FrameShiftUiState(
             albums = listOf(
                 album(1, "Family", AlbumSourceType.LOCAL_FOLDER_SYNC, 12),
                 album(2, "Trip", AlbumSourceType.CLOUD_PHOTO_PICKER, 5)
             ),
-            settings = RotationSettings(activeAlbumId = 1)
+            settings = RotationSettings(activeAlbumId = 1, lockMode = LockMode.OWN, lockAlbumId = 1)
         )
         composeTestRule.setContent {
             FrameShiftTheme {
@@ -188,15 +223,15 @@ class FrameShiftUiTest {
                     onOpenSystemPhotoPicker = { _, _ -> calls += "pick" },
                     onLinkLocalFolder = { _, existing -> calls += "folder:$existing" },
                     onSyncLocalFolder = { calls += "sync:$it" },
-                    onSetActiveAlbum = { calls += "active:$it" },
                     onOpenAlbumDetail = { calls += "view:$it" },
                     onDeleteAlbum = { calls += "delete:$it" }
                 )
             }
         }
 
-        composeTestRule.onNodeWithTag("album_card_1").assertIsSelected()
-        composeTestRule.onNodeWithTag("album_card_2").assertIsNotSelected()
+        composeTestRule.onNodeWithTag("album_used_on_1", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithText("Home · Lock").assertExists()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("album_used_on_2", useUnmergedTree = true).fetchSemanticsNodes().size)
         composeTestRule.onNodeWithTag("album_card_2").performScrollTo().performClick()
 
         composeTestRule.onNodeWithTag("album_menu_2").performScrollTo().performClick()
@@ -213,7 +248,7 @@ class FrameShiftUiTest {
             composeTestRule.waitForIdle()
         }
 
-        assertEquals(listOf("active:2", "view:2", "delete:2", "folder:null", "pick"), calls)
+        assertEquals(listOf("view:2", "view:2", "delete:2", "folder:null", "pick"), calls)
     }
 
     @Test
@@ -244,7 +279,6 @@ class FrameShiftUiTest {
                     onOpenSystemPhotoPicker = { name, existing -> calls += "pick:$name:$existing" },
                     onLinkLocalFolder = { _, _ -> calls += "folder" },
                     onSyncLocalFolder = { calls += "sync:$it" },
-                    onSetActiveAlbum = { calls += "active:$it" },
                     onOpenAlbumDetail = {}, onDeleteAlbum = {}
                 )
             }

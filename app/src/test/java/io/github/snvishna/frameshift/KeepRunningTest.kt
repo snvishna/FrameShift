@@ -12,7 +12,7 @@ import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.preferences.RotationSettings
 import io.github.snvishna.frameshift.ui.FrameShiftUiState
 import io.github.snvishna.frameshift.ui.KeepRunningStatus
-import io.github.snvishna.frameshift.ui.screens.StudioScreen
+import io.github.snvishna.frameshift.ui.screens.HomeScreen
 import io.github.snvishna.frameshift.ui.shouldShowKeepRunningCard
 import io.github.snvishna.frameshift.ui.theme.FrameShiftTheme
 import io.github.snvishna.frameshift.ui.unusedAppRestrictionsActive
@@ -65,10 +65,10 @@ class KeepRunningTest {
         )
         composeTestRule.setContent {
             FrameShiftTheme {
-                StudioScreen(
+                HomeScreen(
                     uiState = state,
-                    onToggleRotation = {}, onShuffleNow = {}, onNavigateToAlbums = {},
-                    onNavigateToSchedule = {}, onQuickConnectGoogle = {}, onQuickLinkLocalFolder = {},
+                    onToggleRotation = {}, onChangeNow = {}, onOpenScreen = {}, onOpenAlbums = {},
+                    onOpenSettings = {}, onPickPhotos = {}, onChooseFolder = {},
                     keepRunning = KeepRunningStatus(batteryUnrestricted = false, pauseIfUnusedOff = true),
                     onOpenBatterySettings = { calls += "battery" },
                     onOpenPauseIfUnusedSettings = { calls += "unused" },

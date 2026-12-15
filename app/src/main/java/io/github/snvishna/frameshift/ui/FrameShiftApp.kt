@@ -61,59 +61,32 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import io.github.snvishna.frameshift.BuildConfig
 import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.ui.screens.AlbumDetailScreen
 import io.github.snvishna.frameshift.ui.screens.AlbumsScreen
-import io.github.snvishna.frameshift.ui.screens.ScheduleScreen
-import io.github.snvishna.frameshift.ui.screens.StudioScreen
+import io.github.snvishna.frameshift.ui.screens.ScreenSettingsScreen
+import io.github.snvishna.frameshift.ui.screens.SettingsScreen
+import io.github.snvishna.frameshift.ui.screens.HomeScreen
+import io.github.snvishna.frameshift.data.preferences.Screen
 
 object FrameShiftRoutes {
-    const val STUDIO = "studio"
-    const val ALBUMS = "albums"
-    const val SCHEDULE = "schedule"
+    const val HOME = "home"
+    const val SCREEN = "screen/{screen}"
+    const val SETTINGS = "settings"
+    const val ALBUMS = "albums?add={add}"
     const val ALBUM_DETAIL = "album_detail/{albumId}"
 
+    fun screen(screen: Screen): String = "screen/${screen.name}"
+    fun albums(openAddSheet: Boolean = false): String = "albums?add=$openAddSheet"
     fun albumDetail(albumId: Long): String = "album_detail/$albumId"
 }
-
-private data class TopLevelDestination(
-    val route: String,
-    val labelRes: Int,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
-    val testTag: String
-)
-
-private val TopLevelDestinations = listOf(
-    TopLevelDestination(
-        route = FrameShiftRoutes.STUDIO,
-        labelRes = R.string.nav_studio,
-        selectedIcon = Icons.Filled.Wallpaper,
-        unselectedIcon = Icons.Outlined.Wallpaper,
-        testTag = "nav_studio"
-    ),
-    TopLevelDestination(
-        route = FrameShiftRoutes.ALBUMS,
-        labelRes = R.string.nav_albums,
-        selectedIcon = Icons.Filled.PhotoLibrary,
-        unselectedIcon = Icons.Outlined.PhotoLibrary,
-        testTag = "nav_albums"
-    ),
-    TopLevelDestination(
-        route = FrameShiftRoutes.SCHEDULE,
-        labelRes = R.string.nav_schedule,
-        selectedIcon = Icons.Filled.Schedule,
-        unselectedIcon = Icons.Outlined.Schedule,
-        testTag = "nav_schedule"
-    )
-)
 
 @Composable
 fun FrameShiftApp(viewModel: FrameShiftViewModel) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val activity = remember(context) { context.findActivity() }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val navController = rememberNavController()
@@ -210,177 +183,118 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
         localFolderPickerLauncher.launch(null)
     }
 
-    fun navigateTopLevel(route: String) {
-        navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
+    val versionName = BuildConfig.VERSION_NAME
 
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route
-    val showTopLevelNav = currentRoute in TopLevelDestinations.map { it.route }
-
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useNavRail = maxWidth >= 600.dp
-
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.background,
-            contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            bottomBar = {
-                if (showTopLevelNav && !useNavRail) {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ) {
-                        TopLevelDestinations.forEach { dest ->
-                            val selected = currentRoute == dest.route
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { navigateTopLevel(dest.route) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = stringResource(dest.labelRes)
-                                    )
-                                },
-                                label = { Text(stringResource(dest.labelRes)) },
-                                modifier = Modifier.testTag(dest.testTag)
-                            )
-                        }
-                    }
-                }
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = FrameShiftRoutes.HOME,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            composable(FrameShiftRoutes.HOME) {
+                HomeScreen(
+                    uiState = uiState,
+                    onToggleRotation = { requestToggleRotationWithPermissionCheck() },
+                    onChangeNow = { screen -> viewModel.changeNow(screen) },
+                    onOpenScreen = { screen -> navController.navigate(FrameShiftRoutes.screen(screen)) },
+                    onOpenAlbums = { navController.navigate(FrameShiftRoutes.albums()) },
+                    onOpenSettings = { navController.navigate(FrameShiftRoutes.SETTINGS) },
+                    onPickPhotos = { launchSystemPhotoPicker(defaultSelectionAlbumName, null) },
+                    onChooseFolder = { launchLocalFolderSync(null, null) },
+                    keepRunning = keepRunning.status,
+                    onOpenBatterySettings = keepRunning.openBatterySettings,
+                    onOpenPauseIfUnusedSettings = keepRunning.openPauseIfUnusedSettings,
+                    onDismissKeepRunning = { viewModel.dismissKeepRunningTip() }
+                )
             }
-        ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                if (showTopLevelNav && useNavRail) {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ) {
-                        TopLevelDestinations.forEach { dest ->
-                            val selected = currentRoute == dest.route
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { navigateTopLevel(dest.route) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = stringResource(dest.labelRes)
-                                    )
-                                },
-                                label = { Text(stringResource(dest.labelRes)) },
-                                modifier = Modifier.testTag(dest.testTag)
-                            )
-                        }
-                    }
-                }
 
-                Box(modifier = Modifier.weight(1f)) {
-                    NavHost(
-                        navController = navController,
-                        startDestination = FrameShiftRoutes.STUDIO
-                    ) {
-                        composable(FrameShiftRoutes.STUDIO) {
-                            StudioScreen(
-                                uiState = uiState,
-                                onToggleRotation = { requestToggleRotationWithPermissionCheck() },
-                                onShuffleNow = { viewModel.shuffleNow() },
-                                onNavigateToAlbums = { navigateTopLevel(FrameShiftRoutes.ALBUMS) },
-                                onNavigateToSchedule = { navigateTopLevel(FrameShiftRoutes.SCHEDULE) },
-                                onQuickConnectGoogle = { launchSystemPhotoPicker(defaultSelectionAlbumName, null) },
-                                onQuickLinkLocalFolder = { launchLocalFolderSync(null, null) },
-                                keepRunning = keepRunning.status,
-                                onOpenBatterySettings = keepRunning.openBatterySettings,
-                                onOpenPauseIfUnusedSettings = keepRunning.openPauseIfUnusedSettings,
-                                onDismissKeepRunning = { viewModel.dismissKeepRunningTip() }
-                            )
-                        }
+            composable(
+                route = FrameShiftRoutes.SCREEN,
+                arguments = listOf(navArgument("screen") { type = NavType.StringType })
+            ) { entry ->
+                val screen = Screen.entries.firstOrNull { it.name == entry.arguments?.getString("screen") } ?: Screen.HOME
+                ScreenSettingsScreen(
+                    screen = screen,
+                    uiState = uiState,
+                    onBack = { navController.popBackStack() },
+                    onSetHomeEnabled = { viewModel.setHomeEnabled(it) },
+                    onSetLockMode = { viewModel.setLockMode(it) },
+                    onSelectAlbum = { albumId -> viewModel.setScreenAlbum(screen, albumId) },
+                    onSetInterval = { value, unit -> viewModel.setScreenInterval(screen, value, unit) },
+                    onSetScaleMode = { mode -> viewModel.setScreenScaleMode(screen, mode) },
+                    onSetDimAmount = { dim -> viewModel.setScreenDimAmount(screen, dim) },
+                    onAddPhotos = { navController.navigate(FrameShiftRoutes.albums(openAddSheet = true)) },
+                    onManageAlbums = { navController.navigate(FrameShiftRoutes.albums()) }
+                )
+            }
 
-                        composable(FrameShiftRoutes.ALBUMS) {
-                            AlbumsScreen(
-                                uiState = uiState,
-                                onOpenSystemPhotoPicker = { name, existingId ->
-                                    launchSystemPhotoPicker(name, existingId)
-                                },
-                                onLinkLocalFolder = { customName, existingId ->
-                                    launchLocalFolderSync(customName, existingId)
-                                },
-                                onSyncLocalFolder = { albumId ->
-                                    viewModel.syncLocalFolderAlbum(albumId)
-                                },
-                                onSetActiveAlbum = { albumId ->
-                                    viewModel.setActiveAlbum(albumId)
-                                },
-                                onOpenAlbumDetail = { albumId ->
-                                    navController.navigate(FrameShiftRoutes.albumDetail(albumId))
-                                },
-                                onDeleteAlbum = { albumId ->
-                                    viewModel.deleteAlbum(albumId)
-                                }
-                            )
-                        }
+            composable(FrameShiftRoutes.SETTINGS) {
+                SettingsScreen(
+                    settings = uiState.settings,
+                    onBack = { navController.popBackStack() },
+                    onToggleShuffle = { viewModel.setShuffleEnabled(it) },
+                    onToggleOnThisDay = { viewModel.setOnThisDayEnabled(it) },
+                    onToggleAutoSyncLocalFolders = { viewModel.setAutoSyncLocalFolders(it) },
+                    onTogglePauseWhenScreenOff = { viewModel.setPauseWhenScreenOff(it) },
+                    onToggleRespectBatterySaver = { viewModel.setRespectBatterySaver(it) },
+                    onUpdateSystemThemeMode = { viewModel.updateSystemThemeMode(it) },
+                    versionName = versionName,
+                    keepRunning = keepRunning.status,
+                    onOpenBatterySettings = keepRunning.openBatterySettings,
+                    onOpenPauseIfUnusedSettings = keepRunning.openPauseIfUnusedSettings
+                )
+            }
 
-                        composable(FrameShiftRoutes.SCHEDULE) {
-                            ScheduleScreen(
-                                settings = uiState.settings,
-                                onUpdateInterval = { value, unit -> viewModel.updateInterval(value, unit) },
-                                onUpdateTarget = { target -> viewModel.updateWallpaperTarget(target) },
-                                onUpdateScaleMode = { mode -> viewModel.updateScaleMode(mode) },
-                                onUpdateSystemThemeMode = { mode -> viewModel.updateSystemThemeMode(mode) },
-                                onToggleShuffle = { enabled -> viewModel.setShuffleEnabled(enabled) },
-                                onUpdateDimAmount = { dim -> viewModel.setDimAmount(dim) },
-                                onTogglePauseWhenScreenOff = { enabled -> viewModel.setPauseWhenScreenOff(enabled) },
-                                onToggleRespectBatterySaver = { enabled -> viewModel.setRespectBatterySaver(enabled) },
-                                onToggleAutoSyncLocalFolders = { enabled -> viewModel.setAutoSyncLocalFolders(enabled) },
-                                onToggleOnThisDay = { enabled -> viewModel.setOnThisDayEnabled(enabled) },
-                                keepRunning = keepRunning.status,
-                                onOpenBatterySettings = keepRunning.openBatterySettings,
-                                onOpenPauseIfUnusedSettings = keepRunning.openPauseIfUnusedSettings
-                            )
-                        }
+            composable(
+                route = FrameShiftRoutes.ALBUMS,
+                arguments = listOf(navArgument("add") { type = NavType.BoolType; defaultValue = false })
+            ) { entry ->
+                AlbumsScreen(
+                    uiState = uiState,
+                    onOpenSystemPhotoPicker = { name, existingId -> launchSystemPhotoPicker(name, existingId) },
+                    onLinkLocalFolder = { customName, existingId -> launchLocalFolderSync(customName, existingId) },
+                    onSyncLocalFolder = { albumId -> viewModel.syncLocalFolderAlbum(albumId) },
+                    onOpenAlbumDetail = { albumId -> navController.navigate(FrameShiftRoutes.albumDetail(albumId)) },
+                    onDeleteAlbum = { albumId -> viewModel.deleteAlbum(albumId) },
+                    onBack = { navController.popBackStack() },
+                    openAddSheet = entry.arguments?.getBoolean("add") == true
+                )
+            }
 
-                        composable(
-                            route = FrameShiftRoutes.ALBUM_DETAIL,
-                            arguments = listOf(navArgument("albumId") { type = NavType.LongType })
-                        ) { backStackEntry ->
-                            val albumId = backStackEntry.arguments?.getLong("albumId") ?: return@composable
-                            val album = uiState.albums.firstOrNull { it.id == albumId }
-                            val photosFlow = remember(albumId) { viewModel.observePhotosForAlbum(albumId) }
-                            val photos by photosFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+            composable(
+                route = FrameShiftRoutes.ALBUM_DETAIL,
+                arguments = listOf(navArgument("albumId") { type = NavType.LongType })
+            ) { backStackEntry ->
+                val albumId = backStackEntry.arguments?.getLong("albumId") ?: return@composable
+                val album = uiState.albums.firstOrNull { it.id == albumId }
+                val photosFlow = remember(albumId) { viewModel.observePhotosForAlbum(albumId) }
+                val photos by photosFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
-                            AlbumDetailScreen(
-                                album = album,
-                                photos = photos,
-                                currentHomePhotoId = uiState.settings.currentHomePhotoId,
-                                currentLockPhotoId = uiState.settings.currentLockPhotoId,
-                                onBack = { navController.popBackStack() },
-                                onApplyPhotoNow = { photo -> viewModel.applyPhotoNow(photo) },
-                                onRemovePhoto = { photo -> viewModel.removePhoto(photo) },
-                                onSyncOrAddMore = {
-                                    if (album == null) return@AlbumDetailScreen
-                                    when {
-                                        album.isLocalFolderSynced -> viewModel.syncLocalFolderAlbum(album.id)
-                                        else -> launchSystemPhotoPicker(album.name, album.id)
-                                    }
-                                },
-                                onRenameAlbum = { newName -> viewModel.renameAlbum(albumId, newName) }
-                            )
+                AlbumDetailScreen(
+                    album = album,
+                    photos = photos,
+                    currentHomePhotoId = uiState.settings.currentHomePhotoId,
+                    currentLockPhotoId = uiState.settings.currentLockPhotoId,
+                    onBack = { navController.popBackStack() },
+                    onApplyPhotoNow = { photo -> viewModel.applyPhotoNow(photo) },
+                    onRemovePhoto = { photo -> viewModel.removePhoto(photo) },
+                    onSyncOrAddMore = {
+                        if (album == null) return@AlbumDetailScreen
+                        when {
+                            album.isLocalFolderSynced -> viewModel.syncLocalFolderAlbum(album.id)
+                            else -> launchSystemPhotoPicker(album.name, album.id)
                         }
-                    }
-                }
+                    },
+                    onRenameAlbum = { newName -> viewModel.renameAlbum(albumId, newName) }
+                )
             }
         }
     }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

@@ -17,8 +17,11 @@ import io.github.snvishna.frameshift.data.preferences.RotationSettings
 import io.github.snvishna.frameshift.data.preferences.LockMode
 import io.github.snvishna.frameshift.ui.FrameShiftUiState
 import io.github.snvishna.frameshift.ui.screens.AlbumsScreen
-import io.github.snvishna.frameshift.ui.screens.ScheduleScreen
-import io.github.snvishna.frameshift.ui.screens.StudioScreen
+import io.github.snvishna.frameshift.ui.screens.ScreenSettingsScreen
+import io.github.snvishna.frameshift.ui.screens.SettingsScreen
+import io.github.snvishna.frameshift.ui.KeepRunningStatus
+import io.github.snvishna.frameshift.data.preferences.Screen
+import io.github.snvishna.frameshift.ui.screens.HomeScreen
 import io.github.snvishna.frameshift.ui.theme.FrameShiftTheme
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -45,9 +48,9 @@ class ReadmeScreenshots {
     private val outputDir: File? = System.getProperty("frameshift.screenshotDir")?.let(::File)
 
     private val sampleAlbums = listOf(
-        AlbumWithCount(1, "Camera Roll", AlbumSourceType.LOCAL_FOLDER_SYNC.name, "content://tree", 0, System.currentTimeMillis(), null, 248),
+        AlbumWithCount(1, "Family", AlbumSourceType.LOCAL_FOLDER_SYNC.name, "content://tree", 0, System.currentTimeMillis(), null, 248),
         AlbumWithCount(2, "Kyoto Trip", AlbumSourceType.CLOUD_PHOTO_PICKER.name, null, 0, System.currentTimeMillis() - 86_400_000, null, 64),
-        AlbumWithCount(3, "Landscapes", AlbumSourceType.GOOGLE_PHOTOS_API.name, null, 0, System.currentTimeMillis() - 7 * 86_400_000, null, 112),
+        AlbumWithCount(3, "Landscapes", AlbumSourceType.CLOUD_PHOTO_PICKER.name, null, 0, System.currentTimeMillis() - 7 * 86_400_000, null, 112),
     )
 
     private val sampleState = FrameShiftUiState(
@@ -57,8 +60,11 @@ class ReadmeScreenshots {
             intervalValue = 30,
             intervalUnit = IntervalUnit.MINUTES,
             lockMode = LockMode.OWN,
-            lockAlbumId = 1,
-            lockIntervalValue = 30,
+            lockAlbumId = 3,
+            lockIntervalValue = 2,
+            lockIntervalUnit = IntervalUnit.HOURS,
+            lockDimAmount = 0.15f,
+            lockNextRotationAtMillis = System.currentTimeMillis() + 74 * 60_000,
             totalSwitchesCount = 1284,
             lastRotatedAtMillis = System.currentTimeMillis() - 12 * 60_000,
             nextRotationAtMillis = System.currentTimeMillis() + 18 * 60_000,
@@ -92,11 +98,11 @@ class ReadmeScreenshots {
     }
 
     @Test
-    fun studio() = capture("studio") {
-        StudioScreen(
+    fun home() = capture("home") {
+        HomeScreen(
             uiState = sampleState,
-            onToggleRotation = {}, onShuffleNow = {}, onNavigateToAlbums = {},
-            onNavigateToSchedule = {}, onQuickConnectGoogle = {}, onQuickLinkLocalFolder = {},
+            onToggleRotation = {}, onChangeNow = {}, onOpenScreen = {}, onOpenAlbums = {},
+            onOpenSettings = {}, onPickPhotos = {}, onChooseFolder = {},
         )
     }
 
@@ -105,29 +111,38 @@ class ReadmeScreenshots {
         AlbumsScreen(
             uiState = sampleState,
             onOpenSystemPhotoPicker = { _, _ -> },
-            onLinkLocalFolder = { _, _ -> }, onSyncLocalFolder = {}, onSetActiveAlbum = {},
-            onOpenAlbumDetail = {}, onDeleteAlbum = {},
+            onLinkLocalFolder = { _, _ -> }, onSyncLocalFolder = {},
+            onOpenAlbumDetail = {}, onDeleteAlbum = {}, onBack = {},
         )
     }
 
     @Test
-    fun schedule() = capture("schedule") {
-        ScheduleScreen(
-            settings = sampleState.settings,
-            onUpdateInterval = { _, _ -> }, onUpdateTarget = {}, onUpdateScaleMode = {},
-            onUpdateSystemThemeMode = {}, onToggleShuffle = {}, onUpdateDimAmount = {},
+    fun lock_screen() = capture("lock-screen") {
+        ScreenSettingsScreen(
+            screen = Screen.LOCK, uiState = sampleState,
+            onBack = {}, onSetHomeEnabled = {}, onSetLockMode = {}, onSelectAlbum = {},
+            onSetInterval = { _, _ -> }, onSetScaleMode = {}, onSetDimAmount = {},
+            onAddPhotos = {}, onManageAlbums = {},
+        )
+    }
+
+    @Test
+    fun settings() = capture("settings") {
+        SettingsScreen(
+            settings = sampleState.settings, onBack = {},
+            onToggleShuffle = {}, onToggleOnThisDay = {}, onToggleAutoSyncLocalFolders = {},
             onTogglePauseWhenScreenOff = {}, onToggleRespectBatterySaver = {},
-            onToggleAutoSyncLocalFolders = {},
-            onToggleOnThisDay = {},
+            onUpdateSystemThemeMode = {}, versionName = BuildConfig.VERSION_NAME,
+            keepRunning = KeepRunningStatus(batteryUnrestricted = true, pauseIfUnusedOff = false),
         )
     }
 
     @Test
     fun empty_state() = capture("empty-state") {
-        StudioScreen(
+        HomeScreen(
             uiState = FrameShiftUiState(),
-            onToggleRotation = {}, onShuffleNow = {}, onNavigateToAlbums = {},
-            onNavigateToSchedule = {}, onQuickConnectGoogle = {}, onQuickLinkLocalFolder = {},
+            onToggleRotation = {}, onChangeNow = {}, onOpenScreen = {}, onOpenAlbums = {},
+            onOpenSettings = {}, onPickPhotos = {}, onChooseFolder = {},
         )
     }
 }
