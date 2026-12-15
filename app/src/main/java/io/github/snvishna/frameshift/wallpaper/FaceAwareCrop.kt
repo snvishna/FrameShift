@@ -153,7 +153,7 @@ object FaceAwareCrop {
      * What the crop should keep, in order of preference: the bounds of all prominent faces, then
      * the largest face alone (used when the group is spread wider than the crop). Empty without faces.
      */
-    private fun subjectCandidates(faces: List<Rect>, srcW: Int, srcH: Int): List<Rect> {
+    internal fun subjectCandidates(faces: List<Rect>, srcW: Int, srcH: Int): List<Rect> {
         val inImage = faces.mapNotNull { face ->
             Rect(face).takeIf { it.intersect(0, 0, srcW, srcH) && !it.isEmpty }
         }

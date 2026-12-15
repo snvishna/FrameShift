@@ -87,11 +87,11 @@
     <string name="engine_live_timer_note">Under 15 minutes, FrameShift shows a small notification while it runs, and pauses while the screen is off.</string>
     <string name="section_framing">Photo fit</string>
     <string name="scale_smart_fit">Smart Fit (Recommended)</string>
-    <string name="scale_smart_fit_desc">Fills the screen with portrait photos and frames wide ones over a soft blur. Keeps faces in view.</string>
+    <string name="scale_smart_fit_desc">Fills the screen when faces and most of the photo fit. Wider shots are shown whole and fade into a soft blur.</string>
     <string name="scale_fit_blur">Fit Entire Photo (Blur Backdrop)</string>
-    <string name="scale_fit_blur_desc">The whole photo over a blurred copy of itself.</string>
+    <string name="scale_fit_blur_desc">The whole photo, fading into a soft blur of itself.</string>
     <string name="scale_fit_solid">Fit Entire Photo (Theme Canvas)</string>
-    <string name="scale_fit_solid_desc">The whole photo on a plain background.</string>
+    <string name="scale_fit_solid_desc">The whole photo, fading into a plain background.</string>
     <string name="scale_fill_crop">Fill Screen (Smart Crop)</string>
     <string name="scale_fill_crop_desc">Fills the screen edge to edge, keeping faces in view.</string>
     <string name="section_theme">Colors</string>
@@ -318,4 +318,7 @@
     <string name="onboarding_done">Done</string>
     <string name="onboarding_step">Step %1$d of %2$d</string>
     <string name="settings_run_setup">Run setup again</string>
+    <string name="fill_amount_desc">For photos shown whole: slide right to zoom in and shrink the bands.</string>
+    <string name="fill_amount_whole">Whole photo</string>
+    <string name="fill_amount_fill">Fill screen</string>
 </resources>

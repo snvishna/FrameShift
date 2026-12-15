@@ -104,7 +104,7 @@ class FaceAwareCropTest {
     }
 
     @Test
-    fun detectsFacesOnlyWhenThePhotoWillBeCropped() = runTest {
+    fun detectsFacesOnlyWhenThePhotoMayBeCropped() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         var detections = 0
         val applier = WallpaperApplier(context, FaceLocator { detections++; emptyList() })
@@ -113,13 +113,16 @@ class FaceAwareCropTest {
             outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
         }
 
-        for (mode in listOf(WallpaperScaleMode.FIT_BLUR, WallpaperScaleMode.FIT_SOLID, WallpaperScaleMode.SMART_FIT)) {
-            applier.applyPhotoFile(landscape.absolutePath, 1, mode, SystemThemeMode.ORIGINAL, 0f)
+        for (mode in listOf(WallpaperScaleMode.FIT_BLUR, WallpaperScaleMode.FIT_SOLID)) {
+            applier.applyPhotoFile(landscape.absolutePath, 1, mode, SystemThemeMode.ORIGINAL, 0f, fillAmount = 0f)
         }
-        assertEquals("Landscape photos are shown whole in fit modes, so nothing is detected", 0, detections)
+        assertEquals("Shown whole without zoom, so nothing is detected", 0, detections)
 
-        applier.applyPhotoFile(landscape.absolutePath, 1, WallpaperScaleMode.FILL_CROP, SystemThemeMode.ORIGINAL, 0f)
-        assertEquals(1, detections)
+        applier.applyPhotoFile(landscape.absolutePath, 1, WallpaperScaleMode.FIT_BLUR, SystemThemeMode.ORIGINAL, 0f, fillAmount = 0.5f)
+        assertEquals("Zooming in crops, so faces are found", 1, detections)
+
+        applier.applyPhotoFile(landscape.absolutePath, 1, WallpaperScaleMode.FILL_CROP, SystemThemeMode.ORIGINAL, 0f, fillAmount = 0f)
+        assertEquals(2, detections)
     }
 
     private fun assertContainsWithMargin(crop: Rect, face: Rect) {

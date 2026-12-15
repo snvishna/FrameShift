@@ -259,6 +259,7 @@ private fun ScreenCard(
                 scaleMode = config.scaleMode,
                 systemThemeMode = settings.systemThemeMode,
                 dimAmount = config.dimAmount,
+                fillAmount = config.fillAmount,
                 untouchedLabel = if (model.untouched) stringResource(R.string.screen_not_changed) else null
             )
 

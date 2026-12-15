@@ -44,6 +44,7 @@ import io.github.snvishna.frameshift.ui.FrameShiftUiState
 import io.github.snvishna.frameshift.ui.components.BackTitleBar
 import io.github.snvishna.frameshift.ui.components.ChoiceRow
 import io.github.snvishna.frameshift.ui.components.DimSlider
+import io.github.snvishna.frameshift.ui.components.FillSlider
 import io.github.snvishna.frameshift.ui.components.IntervalPicker
 import io.github.snvishna.frameshift.ui.components.PhonePreview
 import io.github.snvishna.frameshift.ui.components.ScaleModeChooser
@@ -65,7 +66,8 @@ fun ScreenSettingsScreen(
     onSetDimAmount: (Float) -> Unit,
     onAddPhotos: () -> Unit,
     onManageAlbums: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSetFillAmount: (Float) -> Unit = {}
 ) {
     val settings = uiState.settings
     val config = settings.screen(screen)
@@ -78,13 +80,11 @@ fun ScreenSettingsScreen(
     val untouched = (screen == Screen.HOME && !settings.homeEnabled) || (screen == Screen.LOCK && settings.lockMode == LockMode.OFF)
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+      Column(modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp)) {
+        // The title and preview stay in place, so fit, zoom and dimming changes show while scrolling.
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 680.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             BackTitleBar(
                 title = stringResource(if (screen == Screen.HOME) R.string.screen_home else R.string.screen_lock),
@@ -99,11 +99,20 @@ fun ScreenSettingsScreen(
                     scaleMode = previewConfig.scaleMode,
                     systemThemeMode = settings.systemThemeMode,
                     dimAmount = previewConfig.dimAmount,
+                    fillAmount = previewConfig.fillAmount,
                     untouchedLabel = if (untouched) stringResource(R.string.screen_not_changed) else null,
-                    modifier = Modifier.width(150.dp)
+                    modifier = Modifier.width(120.dp)
                 )
             }
-
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
             when (screen) {
                 Screen.HOME -> SettingsSection(title = stringResource(R.string.section_screen_show)) {
                     SettingsToggleRow(
@@ -171,6 +180,9 @@ fun ScreenSettingsScreen(
 
                 SettingsSection(title = stringResource(R.string.section_framing)) {
                     ScaleModeChooser(selected = config.scaleMode, onSelect = onSetScaleMode)
+                    if (config.scaleMode != WallpaperScaleMode.FILL_CROP) {
+                        FillSlider(value = config.fillAmount, onChange = onSetFillAmount)
+                    }
                 }
 
                 SettingsSection(title = stringResource(R.string.label_scrim_dim)) {
@@ -180,6 +192,7 @@ fun ScreenSettingsScreen(
 
             Spacer(Modifier.height(8.dp))
         }
+      }
     }
 }
 

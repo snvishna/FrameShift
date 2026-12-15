@@ -374,6 +374,10 @@ class FrameShiftViewModel(
         viewModelScope.launch { settingsRepository.setScreenScaleMode(screen, mode) }
     }
 
+    fun setScreenFillAmount(screen: Screen, amount: Float) {
+        viewModelScope.launch { settingsRepository.setScreenFillAmount(screen, amount) }
+    }
+
     fun setScreenDimAmount(screen: Screen, amount: Float) {
         viewModelScope.launch { settingsRepository.setScreenDimAmount(screen, amount) }
     }

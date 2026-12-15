@@ -341,6 +341,40 @@ fun DimSlider(value: Float, onChange: (Float) -> Unit) {
     }
 }
 
+/**
+ * Zooms photos that are shown whole, from the whole photo (0) to filling the screen (1). Photos
+ * that already fill the screen are not affected.
+ */
+@Composable
+fun FillSlider(value: Float, onChange: (Float) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(
+            text = stringResource(R.string.fill_amount_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = 0f..1f,
+            modifier = Modifier.fillMaxWidth().testTag("fill_amount_slider")
+        )
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(R.string.fill_amount_whole),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = stringResource(R.string.fill_amount_fill),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
 /** Small round icon used to lead a row. */
 @Composable
 fun RowIcon(icon: ImageVector) {

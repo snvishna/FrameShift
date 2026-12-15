@@ -30,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -42,11 +41,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.data.preferences.SystemThemeMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
 import io.github.snvishna.frameshift.ui.theme.TimerMonoFamily
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import io.github.snvishna.frameshift.data.preferences.DEFAULT_FILL_AMOUNT
+import io.github.snvishna.frameshift.wallpaper.FaceLocator
+import io.github.snvishna.frameshift.wallpaper.MlKitFaceLocator
+import io.github.snvishna.frameshift.wallpaper.WallpaperApplier
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -67,17 +80,25 @@ fun PhonePreview(
     systemThemeMode: SystemThemeMode,
     dimAmount: Float,
     modifier: Modifier = Modifier,
-    untouchedLabel: String? = null
+    untouchedLabel: String? = null,
+    fillAmount: Float = DEFAULT_FILL_AMOUNT
 ) {
     val isDark = isSystemInDarkTheme()
     val shape = RoundedCornerShape(26.dp)
     val themeColorFilter = remember(systemThemeMode, isDark) { themeColorFilter(systemThemeMode, isDark) }
     val file = photoPath?.let { File(it) }?.takeIf { it.exists() }
+    val resources = LocalResources.current
+    val screenRatio = remember(resources) {
+        val metrics = resources.displayMetrics
+        val w = minOf(metrics.widthPixels, metrics.heightPixels).coerceAtLeast(1)
+        val h = maxOf(metrics.widthPixels, metrics.heightPixels).coerceAtLeast(1)
+        (w.toFloat() / h).coerceIn(0.4f, 0.65f)
+    }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(9f / 18f)
+            .aspectRatio(screenRatio)
             .clip(shape)
             .border(4.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
             .background(if (isDark) Color(0xFF0A0C10) else Color(0xFFEBE7E0))
@@ -120,47 +141,83 @@ fun PhonePreview(
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    val blurredBackdrop = scaleMode == WallpaperScaleMode.FIT_BLUR || scaleMode == WallpaperScaleMode.SMART_FIT
-                    if (blurredBackdrop) {
-                        AsyncImage(
-                            model = File(path),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .blur(14.dp)
-                                .alpha(0.65f)
-                        )
-                    }
-                    AsyncImage(
-                        model = File(path),
-                        contentDescription = stringResource(R.string.cd_phone_preview),
-                        contentScale = if (scaleMode == WallpaperScaleMode.FILL_CROP) ContentScale.Crop else ContentScale.Fit,
-                        colorFilter = themeColorFilter,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+                RenderedWallpaper(
+                    path = path,
+                    screenRatio = screenRatio,
+                    scaleMode = scaleMode,
+                    fillAmount = fillAmount,
+                    systemThemeMode = systemThemeMode,
+                    dimAmount = dimAmount,
+                    isDark = isDark
+                )
             }
         }
 
-        if (systemThemeMode == SystemThemeMode.SYSTEM_ACCENT_HARMONY) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.14f else 0.10f))
-            )
-        }
-        if (dimAmount > 0.01f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = dimAmount))
-            )
-        }
+        if (file == null) PlaceholderTint(systemThemeMode, isDark, dimAmount)
         if (isLockScreen) LockScreenOverlay(Modifier.fillMaxSize()) else HomeScreenOverlay(Modifier.fillMaxSize())
     }
 }
+
+/**
+ * The photo drawn by the same code that sets the real wallpaper, at preview size, so fit, zoom,
+ * soft edges, colors and dimming look exactly as they will on the phone. Faces are found once per photo.
+ */
+@Composable
+private fun RenderedWallpaper(
+    path: String,
+    screenRatio: Float,
+    scaleMode: WallpaperScaleMode,
+    fillAmount: Float,
+    systemThemeMode: SystemThemeMode,
+    dimAmount: Float,
+    isDark: Boolean
+) {
+    val appContext = LocalContext.current.applicationContext
+    val renderer = remember(path) {
+        var cached: List<android.graphics.Rect>? = null
+        val faces = MlKitFaceLocator()
+        WallpaperApplier(appContext, FaceLocator { bitmap -> cached ?: faces.locateFaces(bitmap).also { cached = it } })
+    }
+    var rendered by remember(path) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(path, scaleMode, fillAmount, systemThemeMode, dimAmount, isDark) {
+        val width = PREVIEW_RENDER_WIDTH
+        val height = (width / screenRatio).roundToInt()
+        val bitmap = withContext(Dispatchers.IO) {
+            runCatching {
+                renderer.renderPhoto(File(path), width, height, scaleMode, fillAmount, systemThemeMode, dimAmount, isDark)
+            }.getOrNull()
+        }
+        if (bitmap != null) rendered = bitmap.asImageBitmap()
+    }
+    rendered?.let { image ->
+        Image(
+            bitmap = image,
+            contentDescription = stringResource(R.string.cd_phone_preview),
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+@Composable
+private fun PlaceholderTint(systemThemeMode: SystemThemeMode, isDark: Boolean, dimAmount: Float) {
+    if (systemThemeMode == SystemThemeMode.SYSTEM_ACCENT_HARMONY) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.14f else 0.10f))
+        )
+    }
+    if (dimAmount > 0.01f) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = dimAmount))
+        )
+    }
+}
+
+private const val PREVIEW_RENDER_WIDTH = 360
 
 private fun themeColorFilter(mode: SystemThemeMode, isDark: Boolean): ColorFilter? {
     if (mode == SystemThemeMode.ORIGINAL) return null

@@ -54,7 +54,8 @@ class RotationConcurrencyTest {
             flags: Int,
             scaleMode: WallpaperScaleMode,
             systemThemeMode: SystemThemeMode,
-            dimAmount: Float
+            dimAmount: Float,
+            fillAmount: Float
         ): Result<Unit> {
             delay(25)
             return Result.success(Unit)
