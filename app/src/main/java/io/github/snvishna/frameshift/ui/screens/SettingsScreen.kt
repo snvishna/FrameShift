@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,7 +51,8 @@ fun SettingsScreen(
     versionName: String = "",
     keepRunning: KeepRunningStatus? = null,
     onOpenBatterySettings: () -> Unit = {},
-    onOpenPauseIfUnusedSettings: () -> Unit = {}
+    onOpenPauseIfUnusedSettings: () -> Unit = {},
+    onRunSetup: (() -> Unit)? = null
 ) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -135,6 +137,11 @@ fun SettingsScreen(
                 }
             }
 
+            if (onRunSetup != null) {
+                TextButton(onClick = onRunSetup, modifier = Modifier.testTag("run_setup_again")) {
+                    Text(stringResource(R.string.settings_run_setup))
+                }
+            }
             if (versionName.isNotBlank()) {
                 Text(
                     text = stringResource(R.string.settings_version, versionName),
