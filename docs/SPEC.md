@@ -14,7 +14,8 @@
 |---|---|---|
 | FR-1.1 | Users can link a local phone folder as a reference album without granting broad storage permissions. | Implemented (`OpenDocumentTree`) |
 | FR-1.2 | Newly added photos in a linked local folder (and immediate subfolders) automatically enter the shuffle without manual re-import; deleted source photos are pruned from cache. | Implemented (`ContentObserver` + `ON_RESUME` + `LocalFolderSyncWorker`) |
-| FR-1.3 | Users can upgrade an existing manual album to an auto-syncing local folder. | Implemented |
+| FR-1.3 | Users can link one or more phone folders to any album. The album keeps its picked photos and gathers every folder's photos; unlinking a folder removes only that folder's photos. | Implemented (`album_folders`) |
+| FR-1.3a | When adding photos or a folder, users choose the album they go into (an existing one or a new one), so one album can grow over several picks. | Implemented |
 | FR-1.4 | Users can import photos from Google Photos albums via Android's built-in photo picker, without signing in. | Implemented |
 | FR-1.5 | Users can manage multiple reference albums, inspect cached photos, apply any single photo immediately, rename albums, and delete albums without touching original files. | Implemented |
 

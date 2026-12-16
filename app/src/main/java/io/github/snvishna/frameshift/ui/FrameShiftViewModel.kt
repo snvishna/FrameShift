@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import io.github.snvishna.frameshift.AppContainer
+import io.github.snvishna.frameshift.data.local.AlbumFolderEntity
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.local.PhotoEntity
 import io.github.snvishna.frameshift.data.preferences.IntervalUnit
@@ -219,6 +220,22 @@ class FrameShiftViewModel(
 
     fun observePhotosForAlbum(albumId: Long): Flow<List<PhotoEntity>> =
         albumRepository.observePhotosInAlbum(albumId)
+
+    fun observeFoldersForAlbum(albumId: Long): Flow<List<AlbumFolderEntity>> =
+        albumRepository.observeFolders(albumId)
+
+    /** Stops [treeUri] feeding [albumId]; its photos leave the album, everything else stays. */
+    fun unlinkFolder(albumId: Long, treeUri: String) {
+        viewModelScope.launch {
+            _syncingAlbumId.value = albumId
+            try {
+                albumRepository.unlinkFolder(albumId, treeUri)
+            } finally {
+                _syncingAlbumId.value = null
+            }
+            _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_folder_unlinked)))
+        }
+    }
 
     // --- Silent Auto-Sync on App Resume ---
 

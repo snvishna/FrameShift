@@ -49,9 +49,9 @@ class ReadmeScreenshots {
     private val outputDir: File? = System.getProperty("frameshift.screenshotDir")?.let(::File)
 
     private val sampleAlbums = listOf(
-        AlbumWithCount(1, "Family", AlbumSourceType.LOCAL_FOLDER_SYNC.name, "content://tree", 0, System.currentTimeMillis(), null, 248),
-        AlbumWithCount(2, "Kyoto Trip", AlbumSourceType.CLOUD_PHOTO_PICKER.name, null, 0, System.currentTimeMillis() - 86_400_000, null, 64),
-        AlbumWithCount(3, "Landscapes", AlbumSourceType.CLOUD_PHOTO_PICKER.name, null, 0, System.currentTimeMillis() - 7 * 86_400_000, null, 112),
+        AlbumWithCount(1, "Family", AlbumSourceType.LOCAL_FOLDER_SYNC.name, 0, System.currentTimeMillis(), null, 248, folderCount = 1),
+        AlbumWithCount(2, "Kyoto Trip", AlbumSourceType.CLOUD_PHOTO_PICKER.name, 0, System.currentTimeMillis() - 86_400_000, null, 64),
+        AlbumWithCount(3, "Landscapes", AlbumSourceType.CLOUD_PHOTO_PICKER.name, 0, System.currentTimeMillis() - 7 * 86_400_000, null, 112),
     )
 
     private val sampleState = FrameShiftUiState(
