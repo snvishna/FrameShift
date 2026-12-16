@@ -11,9 +11,10 @@ interface AlbumDao {
 
     @Query(
         """
-        SELECT a.id, a.name, a.sourceType, a.localTreeUri, a.createdAt, a.lastSyncedAt,
+        SELECT a.id, a.name, a.sourceType, a.createdAt, a.lastSyncedAt,
                COALESCE(a.coverFilePath, (SELECT p.localFilePath FROM photos p WHERE p.albumId = a.id ORDER BY p.addedAt ASC LIMIT 1)) AS coverFilePath,
-               COUNT(p.id) AS photoCount
+               COUNT(p.id) AS photoCount,
+               (SELECT COUNT(*) FROM album_folders f WHERE f.albumId = a.id) AS folderCount
         FROM albums a
         LEFT JOIN photos p ON a.id = p.albumId
         GROUP BY a.id
@@ -31,11 +32,27 @@ interface AlbumDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAlbum(album: AlbumEntity): Long
 
-    @Query("SELECT * FROM albums WHERE sourceType = 'LOCAL_FOLDER_SYNC' AND localTreeUri IS NOT NULL")
+    /** Albums fed by at least one phone folder. */
+    @Query("SELECT * FROM albums WHERE id IN (SELECT DISTINCT albumId FROM album_folders)")
     suspend fun getLocalSyncedAlbums(): List<AlbumEntity>
 
-    @Query("UPDATE albums SET sourceType = 'LOCAL_FOLDER_SYNC', localTreeUri = :treeUri, lastSyncedAt = :timestamp WHERE id = :albumId")
-    suspend fun attachLocalTreeUri(albumId: Long, treeUri: String, timestamp: Long)
+    @Query("UPDATE albums SET sourceType = 'LOCAL_FOLDER_SYNC', lastSyncedAt = :timestamp WHERE id = :albumId")
+    suspend fun markFolderSynced(albumId: Long, timestamp: Long)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertFolder(folder: AlbumFolderEntity): Long
+
+    @Query("SELECT * FROM album_folders WHERE albumId = :albumId ORDER BY addedAt ASC, id ASC")
+    suspend fun getFolders(albumId: Long): List<AlbumFolderEntity>
+
+    @Query("SELECT * FROM album_folders WHERE albumId = :albumId ORDER BY addedAt ASC, id ASC")
+    fun observeFolders(albumId: Long): Flow<List<AlbumFolderEntity>>
+
+    @Query("SELECT * FROM album_folders WHERE treeUri = :treeUri ORDER BY addedAt ASC, id ASC")
+    suspend fun getFoldersByTreeUri(treeUri: String): List<AlbumFolderEntity>
+
+    @Query("DELETE FROM album_folders WHERE albumId = :albumId AND treeUri = :treeUri")
+    suspend fun deleteFolder(albumId: Long, treeUri: String)
 
     @Query("UPDATE albums SET name = :newName WHERE id = :albumId")
     suspend fun renameAlbum(albumId: Long, newName: String)

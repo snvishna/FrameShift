@@ -96,6 +96,8 @@ fun AlbumsScreen(
     openAddSheet: Boolean = false
 ) {
     var showAddSheet by rememberSaveable { mutableStateOf(openAddSheet) }
+    // After choosing how to add (pick or folder), which album the photos go to.
+    var chooseAlbumFor by rememberSaveable { mutableStateOf<AddKind?>(null) }
     var albumToDelete by remember { mutableStateOf<AlbumWithCount?>(null) }
     val defaultSelectionAlbumName = stringResource(R.string.default_album_name_google_selection)
 
@@ -200,15 +202,9 @@ fun AlbumsScreen(
                         isSyncing = isSyncing,
                         autoSyncEnabled = uiState.settings.autoSyncLocalFolders,
                         onViewPhotos = { onOpenAlbumDetail(album.id) },
-                        onSyncOrAdd = {
-                            when {
-                                album.isLocalFolderSynced -> onSyncLocalFolder(album.id)
-                                else -> onOpenSystemPhotoPicker(album.name, album.id)
-                            }
-                        },
-                        onUpgradeToAutoSyncFolder = {
-                            onLinkLocalFolder(album.name, album.id)
-                        },
+                        onSync = { onSyncLocalFolder(album.id) },
+                        onAddMore = { onOpenSystemPhotoPicker(album.name, album.id) },
+                        onLinkFolder = { onLinkLocalFolder(album.name, album.id) },
                         onDelete = { albumToDelete = album }
                     )
                 }
@@ -255,11 +251,30 @@ fun AlbumsScreen(
             onDismiss = { showAddSheet = false },
             onChooseFolder = {
                 showAddSheet = false
-                onLinkLocalFolder(null, null)
+                if (uiState.albums.isEmpty()) onLinkLocalFolder(null, null) else chooseAlbumFor = AddKind.FOLDER
             },
             onPickPhotos = {
                 showAddSheet = false
-                onOpenSystemPhotoPicker(defaultSelectionAlbumName, null)
+                if (uiState.albums.isEmpty()) {
+                    onOpenSystemPhotoPicker(defaultSelectionAlbumName, null)
+                } else {
+                    chooseAlbumFor = AddKind.PICK
+                }
+            }
+        )
+    }
+
+    chooseAlbumFor?.let { kind ->
+        ChooseAlbumSheet(
+            kind = kind,
+            albums = uiState.albums,
+            onDismiss = { chooseAlbumFor = null },
+            onChoose = { album ->
+                chooseAlbumFor = null
+                when (kind) {
+                    AddKind.PICK -> onOpenSystemPhotoPicker(album?.name ?: defaultSelectionAlbumName, album?.id)
+                    AddKind.FOLDER -> onLinkLocalFolder(album?.name, album?.id)
+                }
             }
         )
     }
@@ -288,6 +303,128 @@ fun AlbumsScreen(
                 }
             }
         )
+    }
+}
+
+/** How photos are being added: picked one by one, or a whole phone folder. */
+internal enum class AddKind { PICK, FOLDER }
+
+/**
+ * Asks which album new photos go to: a new album, or one that already exists. Picking again into
+ * the same album lets it grow past one pick, and linking several folders makes one album that
+ * holds all of them.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChooseAlbumSheet(
+    kind: AddKind,
+    albums: List<AlbumWithCount>,
+    onDismiss: () -> Unit,
+    onChoose: (AlbumWithCount?) -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 28.dp)
+                .testTag("choose_album_sheet"),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = stringResource(if (kind == AddKind.PICK) R.string.choose_album_title_pick else R.string.choose_album_title_folder),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = stringResource(if (kind == AddKind.PICK) R.string.choose_album_body_pick else R.string.choose_album_body_folder),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            ChooseAlbumRow(
+                title = stringResource(R.string.choose_album_new),
+                subtitle = null,
+                coverPath = null,
+                icon = Icons.Filled.Add,
+                onClick = { onChoose(null) },
+                testTag = "choose_album_new"
+            )
+            albums.forEach { album ->
+                ChooseAlbumRow(
+                    title = album.name,
+                    subtitle = pluralStringResource(R.plurals.photo_count, album.photoCount, album.photoCount),
+                    coverPath = album.coverFilePath,
+                    icon = if (album.isLocalFolderSynced) Icons.Filled.FolderCopy else Icons.Filled.PhotoLibrary,
+                    onClick = { onChoose(album) },
+                    testTag = "choose_album_${album.id}"
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChooseAlbumRow(
+    title: String,
+    subtitle: String?,
+    coverPath: String?,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                val cover = coverPath?.let { File(it) }?.takeIf { it.exists() }
+                if (cover != null) {
+                    AsyncImage(
+                        model = cover,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -408,11 +545,14 @@ private fun AlbumListCard(
     isSyncing: Boolean,
     autoSyncEnabled: Boolean,
     onViewPhotos: () -> Unit,
-    onSyncOrAdd: () -> Unit,
-    onUpgradeToAutoSyncFolder: () -> Unit,
+    onSync: () -> Unit,
+    onAddMore: () -> Unit,
+    onLinkFolder: () -> Unit,
     onDelete: () -> Unit
 ) {
     val sourceBadge = when {
+        album.folderCount > 1 && autoSyncEnabled ->
+            pluralStringResource(R.plurals.source_badge_auto_sync_folders, album.folderCount, album.folderCount)
         album.isLocalFolderSynced && autoSyncEnabled -> stringResource(R.string.source_badge_auto_sync_folder)
         album.isLocalFolderSynced -> stringResource(R.string.source_badge_linked_folder)
         album.sourceType == AlbumSourceType.GOOGLE_PHOTOS_API.name -> stringResource(R.string.source_badge_google_photos_api)
@@ -514,33 +654,35 @@ private fun AlbumListCard(
                             onClick = { menuOpen = false; onViewPhotos() },
                             modifier = Modifier.testTag("view_album_${album.id}")
                         )
+                        if (album.isLocalFolderSynced) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_sync_now)) },
+                                leadingIcon = { Icon(Icons.Filled.Sync, contentDescription = null) },
+                                enabled = !isSyncing,
+                                onClick = { menuOpen = false; onSync() },
+                                modifier = Modifier.testTag("sync_album_${album.id}")
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_add_photos)) },
+                            leadingIcon = { Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null) },
+                            onClick = { menuOpen = false; onAddMore() },
+                            modifier = Modifier.testTag("add_photos_album_${album.id}")
+                        )
+                        // Linking keeps what the album already has, so an album can gather
+                        // picked photos and several folders.
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    when {
-                                        album.isLocalFolderSynced -> stringResource(R.string.action_sync_now)
-                                        else -> stringResource(R.string.action_add_photos)
-                                    }
+                                    stringResource(
+                                        if (album.isLocalFolderSynced) R.string.action_link_another_folder else R.string.action_auto_sync
+                                    )
                                 )
                             },
-                            leadingIcon = {
-                                Icon(
-                                    if (album.isLocalFolderSynced) Icons.Filled.Sync else Icons.Filled.AddPhotoAlternate,
-                                    contentDescription = null
-                                )
-                            },
-                            enabled = !isSyncing,
-                            onClick = { menuOpen = false; onSyncOrAdd() },
-                            modifier = Modifier.testTag("sync_album_${album.id}")
+                            leadingIcon = { Icon(Icons.Filled.Link, contentDescription = null) },
+                            onClick = { menuOpen = false; onLinkFolder() },
+                            modifier = Modifier.testTag("link_folder_album_${album.id}")
                         )
-                        if (!album.isLocalFolderSynced) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_auto_sync)) },
-                                leadingIcon = { Icon(Icons.Filled.Link, contentDescription = null) },
-                                onClick = { menuOpen = false; onUpgradeToAutoSyncFolder() },
-                                modifier = Modifier.testTag("link_folder_album_${album.id}")
-                            )
-                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_delete_album)) },
                             leadingIcon = { Icon(Icons.Filled.DeleteOutline, contentDescription = null) },
@@ -551,18 +693,15 @@ private fun AlbumListCard(
                 }
             }
 
-            // Picked albums can only grow by picking again (the photo picker caps one pick at
-            // 100), so keep that action one tap away instead of inside the menu.
-            if (!album.isLocalFolderSynced) {
-                TextButton(
-                    onClick = onSyncOrAdd,
-                    enabled = !isSyncing,
-                    modifier = Modifier.testTag("add_more_album_${album.id}")
-                ) {
-                    Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.action_add_more_photos))
-                }
+            // Any album can grow by picking again (one pick is capped), folder albums included,
+            // so keep that action one tap away instead of inside the menu.
+            TextButton(
+                onClick = onAddMore,
+                modifier = Modifier.testTag("add_more_album_${album.id}")
+            ) {
+                Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.action_add_more_photos))
             }
 
             if (isSyncing) {

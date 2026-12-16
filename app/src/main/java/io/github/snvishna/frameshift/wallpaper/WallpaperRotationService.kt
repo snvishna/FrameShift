@@ -25,7 +25,6 @@ import androidx.core.app.ServiceCompat
 import io.github.snvishna.frameshift.FrameShiftApplication
 import io.github.snvishna.frameshift.MainActivity
 import io.github.snvishna.frameshift.R
-import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.preferences.Screen
 import io.github.snvishna.frameshift.intervalText
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -47,8 +46,10 @@ class WallpaperRotationService : Service() {
     )
     private var timerJob: Job? = null
     private val folderSyncJobs = mutableMapOf<Long, Job>()
-    /** Album id to the folder URI being watched and its observer. */
-    private val folderObservers = mutableMapOf<Long, Pair<Uri, ContentObserver>>()
+    private data class FolderKey(val albumId: Long, val treeUri: String)
+
+    /** Each linked folder of a scheduled album to the URI being watched and its observer. */
+    private val folderObservers = mutableMapOf<FolderKey, Pair<Uri, ContentObserver>>()
     private var isReceiverRegistered = false
 
     private val screenAndPowerReceiver = object : BroadcastReceiver() {
@@ -220,30 +221,31 @@ class WallpaperRotationService : Service() {
     }
 
     private suspend fun ensureLocalFolderObservers(albumIds: Set<Long>, autoSyncEnabled: Boolean) {
-        val wanted = mutableMapOf<Long, Uri>()
+        // One observer per (album, folder): an album can gather several folders.
+        val wanted = mutableMapOf<FolderKey, Uri>()
         if (autoSyncEnabled) {
             for (albumId in albumIds) {
-                val album = appContainer().albumRepository.getAlbumById(albumId) ?: continue
-                val treeUriString = album.localTreeUri
-                if (album.sourceType != AlbumSourceType.LOCAL_FOLDER_SYNC.name || treeUriString.isNullOrBlank()) continue
-                val childrenUri = runCatching {
-                    val treeUri = Uri.parse(treeUriString)
-                    val docId = DocumentsContract.getTreeDocumentId(treeUri)
-                    DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
-                }.getOrNull() ?: continue
-                wanted[albumId] = childrenUri
+                for (folder in appContainer().albumRepository.getFolders(albumId)) {
+                    val childrenUri = runCatching {
+                        val treeUri = Uri.parse(folder.treeUri)
+                        val docId = DocumentsContract.getTreeDocumentId(treeUri)
+                        DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
+                    }.getOrNull() ?: continue
+                    wanted[FolderKey(albumId, folder.treeUri)] = childrenUri
+                }
             }
         }
 
         // Drop observers for folders that are no longer scheduled or have moved.
-        folderObservers.keys.filter { wanted[it] != folderObservers[it]?.first }.forEach { albumId ->
-            folderObservers.remove(albumId)?.let { (_, obs) ->
+        folderObservers.keys.filter { wanted[it] != folderObservers[it]?.first }.forEach { key ->
+            folderObservers.remove(key)?.let { (_, obs) ->
                 runCatching { contentResolver.unregisterContentObserver(obs) }
             }
         }
 
-        for ((albumId, childrenUri) in wanted) {
-            if (albumId in folderObservers) continue
+        for ((key, childrenUri) in wanted) {
+            if (key in folderObservers) continue
+            val albumId = key.albumId
             val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
                 override fun onChange(selfChange: Boolean) {
                     super.onChange(selfChange)
@@ -260,7 +262,7 @@ class WallpaperRotationService : Service() {
             }
             runCatching {
                 contentResolver.registerContentObserver(childrenUri, true, observer)
-                folderObservers[albumId] = childrenUri to observer
+                folderObservers[key] = childrenUri to observer
             }
         }
     }

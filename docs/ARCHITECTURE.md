@@ -103,6 +103,13 @@ On a photo's anniversary (same month and day, earlier year), `WallpaperRotator` 
 - 29 February photos appear on 28 February in common years. Dates in the future are ignored.
 - Schema version 2 adds the column through a Room `AutoMigration`; `OnThisDayTest` verifies it with `MigrationTestHelper` against the exported schemas.
 
+### 3.5 Albums with several folders
+An album's phone folders live in the `album_folders` table (`albumId`, `treeUri`, unique together; cascades when the album is deleted). An album can have any number of them and still hold picked photos.
+- `AlbumRepository.syncLocalFolderAlbum()` scans every folder of the album and merges the documents by ID. Photos with a `remoteMediaId` that no folder lists any more are removed, but only when every folder could be read, so a folder whose access lapsed never empties the album. Picked photos (no `remoteMediaId`) are never touched.
+- `unlinkFolder()` deletes the row, releases the persisted tree grant when no other album uses that folder, and re-syncs, which removes that folder's photos.
+- `WallpaperRotationService` keeps one `ContentObserver` per (album, folder).
+- Schema version 3 (`AppDatabase.MIGRATION_2_3`) creates the table and copies each pre-3 `albums.localTreeUri`. The old column stays but is no longer read. `AlbumFoldersTest` verifies the migration.
+
 ---
 
 ## 4. Wallpaper Composition & Target Isolation Pipeline

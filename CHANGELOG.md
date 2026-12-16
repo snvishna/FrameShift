@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Choose the album when adding photos.** *Pick photos* and *Choose a folder* now ask which album the photos go to: a new album, or one you already have. Picking 50 photos at a time into the same album now builds one album instead of a new one each time.
+- **Albums can gather several folders.** Link as many phone folders as you like to one album, next to the photos you picked. Everything in it rotates together. *Link a folder* and *Link another folder* are in each album's ⋮ menu and on its page.
+- **See and unlink folders.** An album's page lists its folders. *Unlink* removes only that folder's photos; the folder stays on your phone.
+
+### Changed
+- *Add more photos* now appears on every album, folder albums included. Linking a folder to an album no longer stops you from picking more photos into it.
+
 ## [2.2.1] - 2026-12-15
 
 ### Changed

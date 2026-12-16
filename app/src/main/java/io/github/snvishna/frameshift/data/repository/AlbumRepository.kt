@@ -9,6 +9,7 @@ import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.UiText
 import io.github.snvishna.frameshift.data.local.AlbumDao
 import io.github.snvishna.frameshift.data.local.AlbumEntity
+import io.github.snvishna.frameshift.data.local.AlbumFolderEntity
 import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.local.PhotoEntity
@@ -52,6 +53,10 @@ class AlbumRepository(
     fun observePhotosInAlbum(albumId: Long): Flow<List<PhotoEntity>> = albumDao.observePhotosInAlbum(albumId)
 
     fun observePhoto(photoId: Long): Flow<PhotoEntity?> = albumDao.observePhotoById(photoId)
+
+    fun observeFolders(albumId: Long): Flow<List<AlbumFolderEntity>> = albumDao.observeFolders(albumId)
+
+    suspend fun getFolders(albumId: Long): List<AlbumFolderEntity> = albumDao.getFolders(albumId)
 
     suspend fun getAlbumById(albumId: Long): AlbumEntity? = albumDao.getAlbumById(albumId)
 
@@ -101,7 +106,9 @@ class AlbumRepository(
 
     suspend fun deleteAlbum(albumId: Long) = withContext(Dispatchers.IO) {
         val photos = albumDao.getPhotosInAlbum(albumId)
+        val folders = albumDao.getFolders(albumId)
         albumDao.deleteAlbumById(albumId)
+        folders.forEach { releaseFolderAccessIfUnused(it.treeUri) }
         photos.forEach { deleteConfinedFile(it.localFilePath) }
         val albumDir = resolveAlbumDir(albumId)
         if (albumDir != null && albumDir.exists()) {
@@ -119,6 +126,9 @@ class AlbumRepository(
     /**
      * Links a local phone folder chosen via Storage Access Framework (OpenDocumentTree)
      * with persistable read permission and performs an initial sync of its images.
+     *
+     * With [existingAlbumId] the folder joins that album: its photos are added next to the ones
+     * already there (picked photos and other folders), so an album can gather several folders.
      */
     suspend fun linkAndSyncLocalFolder(
         treeUri: Uri,
@@ -133,37 +143,42 @@ class AlbumRepository(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
-            // Re-linking a folder that is already linked (e.g. a repeated tap) syncs that album
-            // instead of creating a duplicate.
+            // Linking a folder as a new album when it already has one (e.g. a repeated tap) syncs
+            // that album instead of creating a duplicate.
             val alreadyLinkedId = if (existingAlbumId == null) {
-                albumDao.getLocalSyncedAlbums().firstOrNull { it.localTreeUri == treeUri.toString() }?.id
+                albumDao.getFoldersByTreeUri(treeUri.toString()).firstOrNull()?.albumId
             } else {
                 null
             }
             val albumId = if (alreadyLinkedId != null) {
                 alreadyLinkedId
             } else if (existingAlbumId != null) {
-                albumDao.attachLocalTreeUri(
-                    albumId = existingAlbumId,
-                    treeUri = treeUri.toString(),
-                    timestamp = System.currentTimeMillis()
-                )
+                albumDao.getAlbumById(existingAlbumId)
+                    ?: throw IllegalStateException(context.getString(R.string.error_album_not_found))
                 existingAlbumId
             } else {
                 val inferredName = customAlbumName?.trim()?.takeIf { it.isNotEmpty() }
                     ?: extractFolderNameFromTreeUri(treeUri)
                     ?: context.getString(R.string.default_album_name_local_folder)
 
-                createAlbum(
-                    name = inferredName,
-                    sourceType = AlbumSourceType.LOCAL_FOLDER_SYNC,
-                    localTreeUri = treeUri.toString()
-                )
+                createAlbum(name = inferredName, sourceType = AlbumSourceType.LOCAL_FOLDER_SYNC)
             }
+            albumDao.insertFolder(AlbumFolderEntity(albumId = albumId, treeUri = treeUri.toString()))
+            albumDao.markFolderSynced(albumId, System.currentTimeMillis())
             syncLocalFolderAlbum(albumId, onProgress)
         } catch (e: Exception) {
             Result.failure(IllegalStateException(context.getString(R.string.error_link_local_folder, e.localizedMessage.toString())))
         }
+    }
+
+    /**
+     * Stops [treeUri] from feeding [albumId] and removes the photos that came from it. Picked
+     * photos and photos from the album's other folders stay.
+     */
+    suspend fun unlinkFolder(albumId: Long, treeUri: String): Result<LocalFolderSyncResult> {
+        albumDao.deleteFolder(albumId, treeUri)
+        withContext(Dispatchers.IO) { releaseFolderAccessIfUnused(treeUri) }
+        return syncLocalFolderAlbum(albumId)
     }
 
     /**
@@ -182,8 +197,9 @@ class AlbumRepository(
     }
 
     /**
-     * Incrementally syncs a linked local phone folder album: adds newly placed photos
-     * (including in immediate subfolders) and cleans up photos deleted from the source folder.
+     * Incrementally syncs an album with its phone folders: adds newly placed photos (including in
+     * immediate subfolders) and cleans up photos deleted from the folders, or from folders that
+     * were unlinked. Picked photos are never touched.
      */
     suspend fun syncLocalFolderAlbum(
         albumId: Long,
@@ -196,31 +212,42 @@ class AlbumRepository(
         albumId: Long,
         onProgress: (Int, Int) -> Unit
     ): Result<LocalFolderSyncResult> = withContext(Dispatchers.IO) {
-        val album = albumDao.getAlbumById(albumId)
+        albumDao.getAlbumById(albumId)
             ?: return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_album_not_found)))
-        val treeUriString = album.localTreeUri
-            ?: return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_album_not_linked_to_folder)))
-        val treeUri = runCatching { Uri.parse(treeUriString) }.getOrNull()
-            ?: return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_invalid_folder_reference)))
+        val folders = albumDao.getFolders(albumId)
 
         val albumDir = resolveAlbumDir(albumId)
             ?: return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_invalid_cache_directory)))
 
-        val discoveredDocs = queryImagesInDocumentTree(treeUri)
-            ?: return@withContext Result.failure(
+        // Scan every folder. One that cannot be read (access revoked, card removed) must not make
+        // its photos disappear, so nothing is removed unless every folder was read.
+        var anyFolderUnreadable = false
+        val discoveredDocs = LinkedHashMap<String, LocalDocImage>()
+        for (folder in folders) {
+            val treeUri = runCatching { Uri.parse(folder.treeUri) }.getOrNull()
+            val docs = treeUri?.let { queryImagesInDocumentTree(it) }
+            if (docs == null) {
+                anyFolderUnreadable = true
+                continue
+            }
+            docs.forEach { discoveredDocs.putIfAbsent(it.docId, it) }
+        }
+        if (folders.isNotEmpty() && anyFolderUnreadable && discoveredDocs.isEmpty()) {
+            return@withContext Result.failure(
                 IllegalStateException(context.getString(R.string.error_folder_access_expired))
             )
+        }
 
         val existingPhotos = albumDao.getPhotosInAlbum(albumId)
         val existingByDocId = existingPhotos
             .filter { !it.remoteMediaId.isNullOrBlank() }
             .associateBy { it.remoteMediaId!! }
 
-        val activeDocIds = discoveredDocs.map { it.docId }.toSet()
+        val activeDocIds = discoveredDocs.keys
 
-        // Remove cached items whose source files were deleted from the phone folder
+        // Remove cached items whose source files were deleted from the phone folders
         var removedCount = 0
-        existingPhotos.forEach { photo ->
+        if (!anyFolderUnreadable) existingPhotos.forEach { photo ->
             val docId = photo.remoteMediaId
             if (!docId.isNullOrBlank() && docId !in activeDocIds) {
                 albumDao.deletePhotoById(photo.id)
@@ -230,7 +257,7 @@ class AlbumRepository(
         }
 
         // Import newly added images from the phone folder
-        val newDocs = discoveredDocs.filter { it.docId !in existingByDocId }
+        val newDocs = discoveredDocs.values.filter { it.docId !in existingByDocId }
         val insertedEntities = mutableListOf<PhotoEntity>()
         newDocs.forEachIndexed { idx, doc ->
             val savedFile = copyUriToAlbumDir(doc.documentUri, albumDir)
@@ -352,6 +379,12 @@ class AlbumRepository(
             taken.add(uri)
         }
         return true
+    }
+
+    /** Gives back the persisted grant for a folder no album uses any more (the grant count is capped). */
+    private suspend fun releaseFolderAccessIfUnused(treeUri: String) {
+        if (albumDao.getFoldersByTreeUri(treeUri).isNotEmpty()) return
+        runCatching { releasePersistableReadAccess(listOf(Uri.parse(treeUri))) }
     }
 
     /** Releases grants taken with [takePersistableReadAccess] (the per-app grant count is capped). */

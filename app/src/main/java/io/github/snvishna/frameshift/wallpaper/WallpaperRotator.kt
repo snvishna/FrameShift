@@ -4,7 +4,6 @@ import android.app.WallpaperManager
 import androidx.annotation.StringRes
 import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.UiText
-import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.local.PhotoEntity
 import io.github.snvishna.frameshift.data.photos.CaptureDates
 import io.github.snvishna.frameshift.data.preferences.SettingsRepository
@@ -105,8 +104,7 @@ class WallpaperRotator(
         if (!force && now - settings.lastFolderSyncAtMillis < FOLDER_SYNC_THROTTLE_MS) return
         var synced = false
         for (albumId in albumIds) {
-            val album = albumRepository.getAlbumById(albumId) ?: continue
-            if (album.sourceType != AlbumSourceType.LOCAL_FOLDER_SYNC.name || album.localTreeUri.isNullOrBlank()) continue
+            if (albumRepository.getFolders(albumId).isEmpty()) continue
             runCatching { albumRepository.syncLocalFolderAlbum(albumId) }
             synced = true
         }

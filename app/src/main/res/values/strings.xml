@@ -43,7 +43,6 @@
         <item quantity="other">%1$d cached photos</item>
     </plurals>
     <string name="album_detail_empty">This album has no photos yet</string>
-    <string name="action_sync_local_folder">Sync Local Folder</string>
     <string name="cd_active_wallpaper">Active wallpaper</string>
     <string name="action_apply_now">Apply Now</string>
     <string name="action_close">Close</string>
@@ -220,8 +219,6 @@
     <!-- Local folder & Google Photos errors -->
     <string name="error_link_local_folder">Could not link local folder: %1$s</string>
     <string name="error_album_not_found">Album not found.</string>
-    <string name="error_album_not_linked_to_folder">This album is not linked to a local folder.</string>
-    <string name="error_invalid_folder_reference">Invalid local folder reference.</string>
     <string name="error_invalid_cache_directory">Invalid local cache directory.</string>
     <string name="error_folder_access_expired">Folder access expired or unavailable. Please re-link the local folder.</string>
 
@@ -321,4 +318,22 @@
     <string name="fill_amount_desc">For photos shown whole: slide right to zoom in and shrink the bands.</string>
     <string name="fill_amount_whole">Whole photo</string>
     <string name="fill_amount_fill">Fill screen</string>
+
+    <!-- Choosing where added photos go; albums with several folders -->
+    <string name="choose_album_title_pick">Add photos to</string>
+    <string name="choose_album_title_folder">Add this folder to</string>
+    <string name="choose_album_body_pick">Pick an album to keep adding to it, or start a new one.</string>
+    <string name="choose_album_body_folder">An album can have picked photos and several folders. All of them rotate together.</string>
+    <string name="choose_album_new">New album</string>
+    <string name="action_link_another_folder">Link another folder</string>
+    <string name="action_unlink">Unlink</string>
+    <string name="album_detail_folders_title">Folders in this album</string>
+    <string name="dialog_unlink_folder_title">Unlink %1$s?</string>
+    <string name="dialog_unlink_folder_body">Photos from this folder leave the album. The folder and its photos stay on your phone. Picked photos and other folders stay.</string>
+    <string name="cd_unlink_folder">Unlink %1$s</string>
+    <string name="snackbar_folder_unlinked">Folder unlinked</string>
+    <plurals name="source_badge_auto_sync_folders">
+        <item quantity="one">Auto-syncing %1$d folder</item>
+        <item quantity="other">Auto-syncing %1$d folders</item>
+    </plurals>
 </resources>

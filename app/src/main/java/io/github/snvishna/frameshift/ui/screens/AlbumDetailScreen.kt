@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -26,7 +27,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.AlertDialog
@@ -61,6 +65,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import io.github.snvishna.frameshift.R
+import android.net.Uri
+import android.provider.DocumentsContract
+import io.github.snvishna.frameshift.data.local.AlbumFolderEntity
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.local.PhotoEntity
 import java.io.File
@@ -75,11 +82,16 @@ fun AlbumDetailScreen(
     onBack: () -> Unit,
     onApplyPhotoNow: (PhotoEntity) -> Unit,
     onRemovePhoto: (PhotoEntity) -> Unit,
-    onSyncOrAddMore: () -> Unit,
+    onAddPhotos: () -> Unit,
+    onSyncFolders: () -> Unit,
     onRenameAlbum: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    folders: List<AlbumFolderEntity> = emptyList(),
+    onLinkFolder: () -> Unit = {},
+    onUnlinkFolder: (treeUri: String) -> Unit = {}
 ) {
     var inspectedPhoto by remember { mutableStateOf<PhotoEntity?>(null) }
+    var folderToUnlink by remember { mutableStateOf<AlbumFolderEntity?>(null) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var renameText by remember(album?.name) { mutableStateOf(album?.name.orEmpty()) }
 
@@ -127,12 +139,23 @@ fun AlbumDetailScreen(
                             contentDescription = stringResource(R.string.action_rename)
                         )
                     }
+                    if (folders.isNotEmpty()) {
+                        IconButton(
+                            onClick = onSyncFolders,
+                            modifier = Modifier.testTag("detail_sync_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Sync,
+                                contentDescription = stringResource(R.string.action_sync_now)
+                            )
+                        }
+                    }
                     IconButton(
-                        onClick = onSyncOrAddMore,
-                        modifier = Modifier.testTag("detail_sync_add_button")
+                        onClick = onAddPhotos,
+                        modifier = Modifier.testTag("detail_add_button")
                     ) {
                         Icon(
-                            imageVector = if (album?.isLocalFolderSynced == true) Icons.Filled.Sync else Icons.Filled.AddPhotoAlternate,
+                            imageVector = Icons.Filled.AddPhotoAlternate,
                             contentDescription = stringResource(R.string.action_add_photos)
                         )
                     }
@@ -140,37 +163,33 @@ fun AlbumDetailScreen(
             )
         }
     ) { innerPadding ->
-        if (photos.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.album_detail_empty),
-                        style = MaterialTheme.typography.titleMedium
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 112.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+                item(key = "sources", span = { GridItemSpan(maxLineSpan) }) {
+                    AlbumSources(
+                        folders = folders,
+                        onAddPhotos = onAddPhotos,
+                        onLinkFolder = onLinkFolder,
+                        onUnlink = { folderToUnlink = it }
                     )
-                    Button(onClick = onSyncOrAddMore) {
-                        Text(if (album?.isLocalFolderSynced == true) stringResource(R.string.action_sync_local_folder) else stringResource(R.string.action_add_photos))
+                }
+                if (photos.isEmpty()) {
+                    item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(
+                            text = stringResource(R.string.album_detail_empty),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 24.dp)
+                        )
                     }
                 }
-            }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 112.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
                 items(photos, key = { it.id }) { photo ->
                     val isCurrent = photo.id == currentHomePhotoId || photo.id == currentLockPhotoId
                     Box(
@@ -207,8 +226,27 @@ fun AlbumDetailScreen(
                         }
                     }
                 }
-            }
         }
+    }
+
+    folderToUnlink?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { folderToUnlink = null },
+            title = { Text(stringResource(R.string.dialog_unlink_folder_title, folderLabel(folder.treeUri))) },
+            text = { Text(stringResource(R.string.dialog_unlink_folder_body)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onUnlinkFolder(folder.treeUri)
+                        folderToUnlink = null
+                    },
+                    modifier = Modifier.testTag("confirm_unlink_folder_button")
+                ) { Text(stringResource(R.string.action_unlink)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { folderToUnlink = null }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
     }
 
     // Photo Inspect & Quick Apply Dialog
@@ -307,4 +345,76 @@ fun AlbumDetailScreen(
             }
         )
     }
+}
+
+/**
+ * Where this album's photos come from: its linked phone folders (each can be unlinked), plus
+ * buttons to pick more photos or link another folder. Picked photos and every folder's photos
+ * all rotate together.
+ */
+@Composable
+private fun AlbumSources(
+    folders: List<AlbumFolderEntity>,
+    onAddPhotos: () -> Unit,
+    onLinkFolder: () -> Unit,
+    onUnlink: (AlbumFolderEntity) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (folders.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.album_detail_folders_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            folders.forEach { folder ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("album_folder_${folder.id}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Filled.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                    Text(
+                        text = folderLabel(folder.treeUri),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(
+                        onClick = { onUnlink(folder) },
+                        modifier = Modifier.testTag("unlink_folder_${folder.id}")
+                    ) {
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.cd_unlink_folder, folderLabel(folder.treeUri)),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = onAddPhotos, modifier = Modifier.testTag("detail_add_more_photos")) {
+                Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.action_add_more_photos))
+            }
+            TextButton(onClick = onLinkFolder, modifier = Modifier.testTag("detail_link_folder")) {
+                Icon(Icons.Filled.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(if (folders.isEmpty()) R.string.action_auto_sync else R.string.action_link_another_folder))
+            }
+        }
+    }
+}
+
+/** A readable name for a linked folder, e.g. "Pictures/Wallpapers". */
+internal fun folderLabel(treeUri: String): String {
+    val docId = runCatching { DocumentsContract.getTreeDocumentId(Uri.parse(treeUri)) }.getOrNull()
+        ?: return Uri.decode(treeUri.substringAfterLast('/'))
+    val path = docId.substringAfter(':', docId)
+    return path.ifBlank { docId.substringBefore(':') }
 }

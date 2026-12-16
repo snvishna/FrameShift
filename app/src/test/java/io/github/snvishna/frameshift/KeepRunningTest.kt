@@ -59,7 +59,7 @@ class KeepRunningTest {
         val calls = mutableListOf<String>()
         val state = FrameShiftUiState(
             albums = listOf(
-                AlbumWithCount(1, "Family", AlbumSourceType.CLOUD_PHOTO_PICKER.name, null, 0L, 0L, null, 5)
+                AlbumWithCount(1, "Family", AlbumSourceType.CLOUD_PHOTO_PICKER.name, 0L, 0L, null, 5)
             ),
             settings = RotationSettings(activeAlbumId = 1, isRotationEnabled = true)
         )

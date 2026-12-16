@@ -16,6 +16,10 @@ data class AlbumEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val name: String,
     val sourceType: String = AlbumSourceType.CLOUD_PHOTO_PICKER.name,
+    /**
+     * Pre-3 single linked folder. Since database version 3 an album's folders live in
+     * [AlbumFolderEntity]; this column is only read by the 2 to 3 migration.
+     */
     val localTreeUri: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val lastSyncedAt: Long = System.currentTimeMillis(),
@@ -50,6 +54,29 @@ data class PhotoEntity(
     val captureDate: Int? = null
 )
 
+/**
+ * A phone folder (Storage Access Framework tree) that feeds an album. An album can have several,
+ * and keeps its picked photos too, so it holds everything from all of them.
+ */
+@Entity(
+    tableName = "album_folders",
+    foreignKeys = [
+        ForeignKey(
+            entity = AlbumEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["albumId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index(value = ["albumId", "treeUri"], unique = true)]
+)
+data class AlbumFolderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val albumId: Long,
+    val treeUri: String,
+    val addedAt: Long = System.currentTimeMillis()
+)
+
 data class PhotoToScan(
     val id: Long,
     val localFilePath: String,
@@ -60,12 +87,13 @@ data class AlbumWithCount(
     val id: Long,
     val name: String,
     val sourceType: String,
-    val localTreeUri: String?,
     val createdAt: Long,
     val lastSyncedAt: Long,
     val coverFilePath: String?,
-    val photoCount: Int
+    val photoCount: Int,
+    /** How many phone folders feed this album. */
+    val folderCount: Int = 0
 ) {
     val isLocalFolderSynced: Boolean
-        get() = sourceType == AlbumSourceType.LOCAL_FOLDER_SYNC.name && !localTreeUri.isNullOrBlank()
+        get() = folderCount > 0
 }

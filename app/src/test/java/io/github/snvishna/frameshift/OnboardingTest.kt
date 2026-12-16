@@ -51,7 +51,7 @@ class OnboardingTest {
         val calls = mutableListOf<String>()
         val state = FrameShiftUiState(
             settings = RotationSettings(),
-            albums = listOf(AlbumWithCount(7, "Family", AlbumSourceType.LOCAL_FOLDER_SYNC.name, "content://tree", 0L, 0L, null, 42)),
+            albums = listOf(AlbumWithCount(7, "Family", AlbumSourceType.LOCAL_FOLDER_SYNC.name, 0L, 0L, null, 42, folderCount = 1)),
             isLoaded = true
         )
         setContent(state, calls, notificationsAllowed = false)

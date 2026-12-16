@@ -210,7 +210,7 @@ class FrameShiftUiTest {
     }
 
     private fun album(id: Long, name: String, source: AlbumSourceType, count: Int) = AlbumWithCount(
-        id = id, name = name, sourceType = source.name, localTreeUri = null,
+        id = id, name = name, sourceType = source.name,
         createdAt = 0L, lastSyncedAt = 0L, coverFilePath = null, photoCount = count
     )
 
@@ -246,7 +246,7 @@ class FrameShiftUiTest {
             FrameShiftTheme {
                 AlbumsScreen(
                     uiState = state,
-                    onOpenSystemPhotoPicker = { _, _ -> calls += "pick" },
+                    onOpenSystemPhotoPicker = { _, existing -> calls += "pick:$existing" },
                     onLinkLocalFolder = { _, existing -> calls += "folder:$existing" },
                     onSyncLocalFolder = { calls += "sync:$it" },
                     onOpenAlbumDetail = { calls += "view:$it" },
@@ -267,14 +267,25 @@ class FrameShiftUiTest {
         composeTestRule.onNodeWithTag("delete_album_2").performClick()
         composeTestRule.onNodeWithTag("confirm_delete_album_button").performClick()
 
-        for (option in listOf("add_option_folder", "add_option_pick")) {
+        // With albums already there, each option asks which album the photos go to.
+        for ((option, destination) in listOf(
+            "add_option_folder" to "choose_album_new",
+            "add_option_pick" to "choose_album_new",
+            "add_option_pick" to "choose_album_1",
+            "add_option_folder" to "choose_album_2"
+        )) {
             composeTestRule.onNodeWithTag("add_photos_button").performScrollTo().performClick()
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag(option).performClick()
             composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag(destination).performScrollTo().performClick()
+            composeTestRule.waitForIdle()
         }
 
-        assertEquals(listOf("view:2", "view:2", "delete:2", "folder:null", "pick"), calls)
+        assertEquals(
+            listOf("view:2", "view:2", "delete:2", "folder:null", "pick:null", "pick:1", "folder:2"),
+            calls
+        )
     }
 
     @Test
@@ -289,11 +300,11 @@ class FrameShiftUiTest {
     }
 
     @Test
-    fun `AlbumsScreen keeps Add more photos on picked albums and explains whole albums`() {
+    fun `AlbumsScreen keeps Add more photos on every album and explains whole albums`() {
         val calls = mutableListOf<String>()
         val state = FrameShiftUiState(
             albums = listOf(
-                album(1, "Family", AlbumSourceType.LOCAL_FOLDER_SYNC, 12).copy(localTreeUri = "content://tree/1"),
+                album(1, "Family", AlbumSourceType.LOCAL_FOLDER_SYNC, 12).copy(folderCount = 1),
                 album(2, "Trip", AlbumSourceType.CLOUD_PHOTO_PICKER, 100)
             ),
             settings = RotationSettings(activeAlbumId = 1)
@@ -310,10 +321,16 @@ class FrameShiftUiTest {
             }
         }
 
-        // Only the picked album gets the one-tap button; it adds to that same album.
-        assertEquals(0, composeTestRule.onAllNodesWithTag("add_more_album_1").fetchSemanticsNodes().size)
+        // Every album, folder albums included, gets the one-tap button; it adds to that same album.
+        composeTestRule.onNodeWithTag("add_more_album_1").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("add_more_album_2").performScrollTo().performClick()
-        assertEquals(listOf("pick:Trip:2"), calls)
+        assertEquals(listOf("pick:Family:1", "pick:Trip:2"), calls)
+
+        // A folder album can link another folder; a picked album can link its first.
+        composeTestRule.onNodeWithTag("album_menu_1").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Link another folder").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("link_folder_album_1").performClick()
+        assertEquals("folder", calls.last())
 
         composeTestRule.onNodeWithTag("add_photos_button").performScrollTo().performClick()
         composeTestRule.waitForIdle()

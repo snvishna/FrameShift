@@ -304,6 +304,8 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                 val album = uiState.albums.firstOrNull { it.id == albumId }
                 val photosFlow = remember(albumId) { viewModel.observePhotosForAlbum(albumId) }
                 val photos by photosFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+                val foldersFlow = remember(albumId) { viewModel.observeFoldersForAlbum(albumId) }
+                val folders by foldersFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
                 AlbumDetailScreen(
                     album = album,
@@ -313,14 +315,12 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                     onBack = { navController.popBackStack() },
                     onApplyPhotoNow = { photo -> viewModel.applyPhotoNow(photo) },
                     onRemovePhoto = { photo -> viewModel.removePhoto(photo) },
-                    onSyncOrAddMore = {
-                        if (album == null) return@AlbumDetailScreen
-                        when {
-                            album.isLocalFolderSynced -> viewModel.syncLocalFolderAlbum(album.id)
-                            else -> launchSystemPhotoPicker(album.name, album.id)
-                        }
-                    },
-                    onRenameAlbum = { newName -> viewModel.renameAlbum(albumId, newName) }
+                    onAddPhotos = { launchSystemPhotoPicker(album?.name ?: defaultSelectionAlbumName, albumId) },
+                    onSyncFolders = { viewModel.syncLocalFolderAlbum(albumId) },
+                    onRenameAlbum = { newName -> viewModel.renameAlbum(albumId, newName) },
+                    folders = folders,
+                    onLinkFolder = { launchLocalFolderSync(album?.name, albumId) },
+                    onUnlinkFolder = { treeUri -> viewModel.unlinkFolder(albumId, treeUri) }
                 )
             }
         }
