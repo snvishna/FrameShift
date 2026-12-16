@@ -110,6 +110,9 @@ An album's phone folders live in the `album_folders` table (`albumId`, `treeUri`
 - `WallpaperRotationService` keeps one `ContentObserver` per (album, folder).
 - Schema version 3 (`AppDatabase.MIGRATION_2_3`) creates the table and copies each pre-3 `albums.localTreeUri`. The old column stays but is no longer read. `AlbumFoldersTest` verifies the migration.
 
+### 3.6 Several albums per screen
+Each screen stores a list of albums: `home_album_ids` and `lock_album_ids` (comma-separated) in DataStore, exposed as `RotationSettings.homeAlbumIds` / `lockAlbumIds` and `ScreenSettings.albumIds`. `active_album_id` / `lock_album_id` still hold the first album, so settings read by an older build keep one album; when a list key is missing (pre-2.3 settings) the single album is used. `WallpaperRotator` merges the photos of every album of a screen into one deck. Changing the albums resets that screen's deck. Deleting an album removes it from each screen; a screen left with none moves to another album.
+
 ---
 
 ## 4. Wallpaper Composition & Target Isolation Pipeline

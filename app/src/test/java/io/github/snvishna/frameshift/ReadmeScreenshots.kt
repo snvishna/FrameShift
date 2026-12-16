@@ -57,11 +57,11 @@ class ReadmeScreenshots {
     private val sampleState = FrameShiftUiState(
         settings = RotationSettings(
             isRotationEnabled = true,
-            activeAlbumId = 1,
+            homeAlbumIds = listOf(1L),
             intervalValue = 30,
             intervalUnit = IntervalUnit.MINUTES,
             lockMode = LockMode.OWN,
-            lockAlbumId = 3,
+            lockAlbumIds = listOf(3L),
             lockIntervalValue = 2,
             lockIntervalUnit = IntervalUnit.HOURS,
             lockDimAmount = 0.15f,
@@ -121,7 +121,7 @@ class ReadmeScreenshots {
     fun lock_screen() = capture("lock-screen") {
         ScreenSettingsScreen(
             screen = Screen.LOCK, uiState = sampleState,
-            onBack = {}, onSetHomeEnabled = {}, onSetLockMode = {}, onSelectAlbum = {},
+            onBack = {}, onSetHomeEnabled = {}, onSetLockMode = {}, onToggleAlbum = {},
             onSetInterval = { _, _ -> }, onSetScaleMode = {}, onSetDimAmount = {},
             onAddPhotos = {}, onManageAlbums = {},
         )

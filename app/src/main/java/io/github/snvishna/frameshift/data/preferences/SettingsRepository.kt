@@ -71,7 +71,8 @@ enum class SystemThemeMode {
 /** One screen's rotation settings and progress. */
 data class ScreenSettings(
     val screen: Screen,
-    val albumId: Long?,
+    /** Every album this screen draws photos from, in the order they were chosen. */
+    val albumIds: List<Long>,
     val intervalValue: Int,
     val intervalUnit: IntervalUnit,
     val scaleMode: WallpaperScaleMode,
@@ -84,6 +85,8 @@ data class ScreenSettings(
     val lastRotatedAtMillis: Long,
     val nextRotationAtMillis: Long
 ) {
+    /** The first chosen album, used where one album stands for the screen (cover, name). */
+    val albumId: Long? get() = albumIds.firstOrNull()
     val intervalMillis: Long get() = intervalMillisOf(intervalValue, intervalUnit)
     val usesForegroundTimer: Boolean get() = intervalMillis < FOREGROUND_TIMER_LIMIT_MS
 }
@@ -102,14 +105,16 @@ data class RotationSettings(
     val isRotationEnabled: Boolean = false,
     val homeEnabled: Boolean = true,
     val lockMode: LockMode = LockMode.SAME_AS_HOME,
-    val activeAlbumId: Long? = null,
+    /** The albums the home screen rotates through, all mixed together. */
+    val homeAlbumIds: List<Long> = emptyList(),
     val intervalValue: Int = 5,
     val intervalUnit: IntervalUnit = IntervalUnit.MINUTES,
     val scaleMode: WallpaperScaleMode = WallpaperScaleMode.SMART_FIT,
     val dimAmount: Float = 0f,
     val fillAmount: Float = DEFAULT_FILL_AMOUNT,
     val lockFillAmount: Float = DEFAULT_FILL_AMOUNT,
-    val lockAlbumId: Long? = null,
+    /** The albums the lock screen rotates through when [lockMode] is [LockMode.OWN]. */
+    val lockAlbumIds: List<Long> = emptyList(),
     val lockIntervalValue: Int = 5,
     val lockIntervalUnit: IntervalUnit = IntervalUnit.MINUTES,
     val lockScaleMode: WallpaperScaleMode = WallpaperScaleMode.SMART_FIT,
@@ -137,6 +142,12 @@ data class RotationSettings(
     val lockShuffleQueueIds: List<Long> = emptyList(),
     val lockSequentialIndex: Int = 0
 ) {
+    /** The home screen's first album (pre-2.3 single album). */
+    val activeAlbumId: Long? get() = homeAlbumIds.firstOrNull()
+
+    /** The lock screen's first album (pre-2.3 single album). */
+    val lockAlbumId: Long? get() = lockAlbumIds.firstOrNull()
+
     /** The home screen's interval. */
     val intervalMillis: Long
         get() = intervalMillisOf(intervalValue, intervalUnit)
@@ -147,7 +158,7 @@ data class RotationSettings(
     val home: ScreenSettings
         get() = ScreenSettings(
             screen = Screen.HOME,
-            albumId = activeAlbumId,
+            albumIds = homeAlbumIds,
             intervalValue = intervalValue,
             intervalUnit = intervalUnit,
             scaleMode = scaleMode,
@@ -163,7 +174,7 @@ data class RotationSettings(
     val lock: ScreenSettings
         get() = ScreenSettings(
             screen = Screen.LOCK,
-            albumId = lockAlbumId,
+            albumIds = lockAlbumIds,
             intervalValue = lockIntervalValue,
             intervalUnit = lockIntervalUnit,
             scaleMode = lockScaleMode,
@@ -187,8 +198,8 @@ data class RotationSettings(
      */
     val scheduledScreens: Set<Screen>
         get() = buildSet {
-            if (homeEnabled && activeAlbumId != null) add(Screen.HOME)
-            if (lockMode == LockMode.OWN && lockAlbumId != null) add(Screen.LOCK)
+            if (homeEnabled && homeAlbumIds.isNotEmpty()) add(Screen.HOME)
+            if (lockMode == LockMode.OWN && lockAlbumIds.isNotEmpty()) add(Screen.LOCK)
         }
 
     /** True when there is at least one screen with an album to rotate. */
@@ -234,12 +245,16 @@ internal object SettingsKeys {
     val IS_ENABLED = booleanPreferencesKey("is_rotation_enabled")
     val HOME_ENABLED = booleanPreferencesKey("home_enabled")
     val LOCK_MODE = stringPreferencesKey("lock_mode")
+    /** First home album. Kept next to [HOME_ALBUM_IDS] so a pre-2.3 build still finds one. */
     val ACTIVE_ALBUM_ID = longPreferencesKey("active_album_id")
+    /** Comma-separated album ids for the home screen (2.3+). */
+    val HOME_ALBUM_IDS = stringPreferencesKey("home_album_ids")
     val INTERVAL_VALUE = intPreferencesKey("interval_value")
     val INTERVAL_UNIT = stringPreferencesKey("interval_unit")
     val SCALE_MODE = stringPreferencesKey("scale_mode")
     val DIM_AMOUNT = floatPreferencesKey("dim_amount")
     val LOCK_ALBUM_ID = longPreferencesKey("lock_album_id")
+    val LOCK_ALBUM_IDS = stringPreferencesKey("lock_album_ids")
     val LOCK_INTERVAL_VALUE = intPreferencesKey("lock_interval_value")
     val LOCK_INTERVAL_UNIT = stringPreferencesKey("lock_interval_unit")
     val LOCK_SCALE_MODE = stringPreferencesKey("lock_scale_mode")
@@ -309,6 +324,8 @@ internal fun MutablePreferences.applyTarget(target: WallpaperTarget) {
 /** Gives the lock screen the home screen's album, timing, fit and dimming. */
 internal fun MutablePreferences.copyHomeToLock() {
     this[SettingsKeys.ACTIVE_ALBUM_ID]?.let { this[SettingsKeys.LOCK_ALBUM_ID] = it }
+    val homeAlbumIds = this[SettingsKeys.HOME_ALBUM_IDS]
+    if (homeAlbumIds != null) this[SettingsKeys.LOCK_ALBUM_IDS] = homeAlbumIds else remove(SettingsKeys.LOCK_ALBUM_IDS)
     this[SettingsKeys.INTERVAL_VALUE]?.let { this[SettingsKeys.LOCK_INTERVAL_VALUE] = it }
     this[SettingsKeys.INTERVAL_UNIT]?.let { this[SettingsKeys.LOCK_INTERVAL_UNIT] = it }
     this[SettingsKeys.SCALE_MODE]?.let { this[SettingsKeys.LOCK_SCALE_MODE] = it }
@@ -324,6 +341,10 @@ private inline fun <reified T : Enum<T>> enumOr(raw: String?, default: T): T =
 private fun parseQueue(raw: String?): List<Long> =
     if (raw.isNullOrBlank()) emptyList() else raw.split(",").mapNotNull { it.toLongOrNull() }
 
+/** A screen's albums: the 2.3+ list when present, else the pre-2.3 single album. */
+private fun albumIdsOf(list: String?, single: Long?): List<Long> =
+    if (list != null) parseQueue(list).filter { it > 0L }.distinct() else listOfNotNull(single?.takeIf { it > 0L })
+
 internal fun sanitizeInterval(value: Int, unit: IntervalUnit): Int = when (unit) {
     IntervalUnit.SECONDS -> value.coerceIn(5, 3600)
     IntervalUnit.MINUTES -> value.coerceIn(1, 1440)
@@ -337,14 +358,14 @@ internal fun Preferences.toRotationSettings(): RotationSettings {
         isRotationEnabled = this[k.IS_ENABLED] ?: false,
         homeEnabled = this[k.HOME_ENABLED] ?: true,
         lockMode = enumOr(this[k.LOCK_MODE], LockMode.SAME_AS_HOME),
-        activeAlbumId = this[k.ACTIVE_ALBUM_ID]?.takeIf { it > 0L },
+        homeAlbumIds = albumIdsOf(this[k.HOME_ALBUM_IDS], this[k.ACTIVE_ALBUM_ID]),
         intervalValue = (this[k.INTERVAL_VALUE] ?: 5).coerceAtLeast(1),
         intervalUnit = enumOr(this[k.INTERVAL_UNIT], IntervalUnit.MINUTES),
         scaleMode = enumOr(this[k.SCALE_MODE], WallpaperScaleMode.SMART_FIT),
         dimAmount = (this[k.DIM_AMOUNT] ?: 0f).coerceIn(0f, MAX_DIM),
         fillAmount = (this[k.FILL_AMOUNT] ?: DEFAULT_FILL_AMOUNT).coerceIn(0f, 1f),
         lockFillAmount = (this[k.LOCK_FILL_AMOUNT] ?: DEFAULT_FILL_AMOUNT).coerceIn(0f, 1f),
-        lockAlbumId = this[k.LOCK_ALBUM_ID]?.takeIf { it > 0L },
+        lockAlbumIds = albumIdsOf(this[k.LOCK_ALBUM_IDS], this[k.LOCK_ALBUM_ID]),
         lockIntervalValue = (this[k.LOCK_INTERVAL_VALUE] ?: 5).coerceAtLeast(1),
         lockIntervalUnit = enumOr(this[k.LOCK_INTERVAL_UNIT], IntervalUnit.MINUTES),
         lockScaleMode = enumOr(this[k.LOCK_SCALE_MODE], WallpaperScaleMode.SMART_FIT),
@@ -401,6 +422,7 @@ class SettingsRepository(private val context: Context) {
     /** The per-screen keys, so the same code edits either screen. */
     private class ScreenKeys(
         val albumId: Preferences.Key<Long>,
+        val albumIds: Preferences.Key<String>,
         val intervalValue: Preferences.Key<Int>,
         val intervalUnit: Preferences.Key<String>,
         val scaleMode: Preferences.Key<String>,
@@ -414,13 +436,13 @@ class SettingsRepository(private val context: Context) {
 
     private fun keysFor(screen: Screen): ScreenKeys = when (screen) {
         Screen.HOME -> ScreenKeys(
-            SettingsKeys.ACTIVE_ALBUM_ID, SettingsKeys.INTERVAL_VALUE, SettingsKeys.INTERVAL_UNIT,
+            SettingsKeys.ACTIVE_ALBUM_ID, SettingsKeys.HOME_ALBUM_IDS, SettingsKeys.INTERVAL_VALUE, SettingsKeys.INTERVAL_UNIT,
             SettingsKeys.SCALE_MODE, SettingsKeys.DIM_AMOUNT, SettingsKeys.LAST_ROTATED_AT,
             SettingsKeys.NEXT_ROTATION_AT, SettingsKeys.SHUFFLE_QUEUE, SettingsKeys.SEQUENTIAL_INDEX,
             SettingsKeys.CURRENT_HOME_PHOTO_ID
         )
         Screen.LOCK -> ScreenKeys(
-            SettingsKeys.LOCK_ALBUM_ID, SettingsKeys.LOCK_INTERVAL_VALUE, SettingsKeys.LOCK_INTERVAL_UNIT,
+            SettingsKeys.LOCK_ALBUM_ID, SettingsKeys.LOCK_ALBUM_IDS, SettingsKeys.LOCK_INTERVAL_VALUE, SettingsKeys.LOCK_INTERVAL_UNIT,
             SettingsKeys.LOCK_SCALE_MODE, SettingsKeys.LOCK_DIM_AMOUNT, SettingsKeys.LOCK_LAST_ROTATED_AT,
             SettingsKeys.LOCK_NEXT_ROTATION_AT, SettingsKeys.LOCK_SHUFFLE_QUEUE, SettingsKeys.LOCK_SEQUENTIAL_INDEX,
             SettingsKeys.CURRENT_LOCK_PHOTO_ID
@@ -461,14 +483,24 @@ class SettingsRepository(private val context: Context) {
         if (albumId <= 0L) return
         val settings = getCurrentSettings()
         Screen.entries
-            .filter { settings.screen(it).albumId == null }
+            .filter { settings.screen(it).albumIds.isEmpty() }
             .forEach { setScreenAlbum(it, albumId) }
     }
 
-    suspend fun setScreenAlbum(screen: Screen, albumId: Long?) {
+    /** Makes [albumId] the only album [screen] uses (none when null). */
+    suspend fun setScreenAlbum(screen: Screen, albumId: Long?) = setScreenAlbums(screen, listOfNotNull(albumId))
+
+    /**
+     * Sets every album [screen] rotates through. Their photos are mixed into one deck, so the
+     * deck starts over.
+     */
+    suspend fun setScreenAlbums(screen: Screen, albumIds: List<Long>) {
         val keys = keysFor(screen)
+        val ids = albumIds.filter { it > 0L }.distinct()
         context.dataStore.edit { prefs ->
-            if (albumId == null) prefs.remove(keys.albumId) else prefs[keys.albumId] = albumId
+            prefs[keys.albumIds] = ids.joinToString(",")
+            val first = ids.firstOrNull()
+            if (first == null) prefs.remove(keys.albumId) else prefs[keys.albumId] = first
             prefs[keys.shuffleQueue] = ""
             prefs[keys.sequentialIndex] = 0
             if (!prefs.toRotationSettings().hasSomethingToRotate) {

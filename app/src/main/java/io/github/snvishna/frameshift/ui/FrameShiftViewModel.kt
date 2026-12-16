@@ -380,6 +380,19 @@ class FrameShiftViewModel(
         }
     }
 
+    /**
+     * Adds [albumId] to the albums [screen] mixes together, or takes it out. The last album
+     * stays: a screen FrameShift changes always has at least one.
+     */
+    fun toggleScreenAlbum(screen: Screen, albumId: Long) {
+        viewModelScope.launch {
+            val current = settingsRepository.getCurrentSettings().screen(screen).albumIds
+            val updated = toggledAlbums(current, albumId) ?: return@launch
+            settingsRepository.setScreenAlbums(screen, updated)
+            rotationScheduler.rescheduleIfActive()
+        }
+    }
+
     fun setScreenInterval(screen: Screen, value: Int, unit: IntervalUnit) {
         viewModelScope.launch {
             settingsRepository.setScreenInterval(screen, value, unit)
@@ -425,12 +438,12 @@ class FrameShiftViewModel(
             albumRepository.deleteAlbum(albumId)
             val nextAlbum = uiState.value.albums.firstOrNull { it.id != albumId }
             var changed = false
-            if (settings.activeAlbumId == albumId) {
-                settingsRepository.setScreenAlbum(Screen.HOME, nextAlbum?.id)
-                changed = true
-            }
-            if (settings.lockAlbumId == albumId) {
-                settingsRepository.setScreenAlbum(Screen.LOCK, nextAlbum?.id)
+            for (screen in Screen.entries) {
+                val ids = settings.screen(screen).albumIds
+                if (albumId !in ids) continue
+                // A screen keeps its other albums; one left with none moves to another album.
+                val remaining = (ids - albumId).ifEmpty { listOfNotNull(nextAlbum?.id) }
+                settingsRepository.setScreenAlbums(screen, remaining)
                 changed = true
             }
             if (changed) rotationScheduler.rescheduleIfActive()
@@ -483,8 +496,8 @@ class FrameShiftViewModel(
     private fun hasPhotosToShow(): Boolean {
         val state = uiState.value
         return state.settings.scheduledScreens.any { screen ->
-            val albumId = state.settings.screen(screen).albumId
-            (state.albums.firstOrNull { it.id == albumId }?.photoCount ?: 0) > 0
+            val albumIds = state.settings.screen(screen).albumIds
+            state.albums.any { it.id in albumIds && it.photoCount > 0 }
         }
     }
 
@@ -644,6 +657,13 @@ class FrameShiftViewModel(
     }
 
     companion object {
+        /** [current] with [albumId] added or removed, or null when that would leave no album. */
+        internal fun toggledAlbums(current: List<Long>, albumId: Long): List<Long>? = when {
+            albumId !in current -> current + albumId
+            current.size > 1 -> current - albumId
+            else -> null
+        }
+
         /** See [startFirstRotationIfNeeded]: only before the wallpaper has ever been changed. */
         internal fun shouldAutoStartFirstRotation(settings: RotationSettings, activeAlbumPhotoCount: Int): Boolean =
             !settings.isRotationEnabled &&

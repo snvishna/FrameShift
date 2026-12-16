@@ -78,7 +78,7 @@ class WallpaperRotator(
         }
 
         val now = System.currentTimeMillis()
-        val albumIds = targets.mapNotNull { settings.screen(it).albumId }.distinct()
+        val albumIds = targets.flatMap { settings.screen(it).albumIds }.distinct()
         syncFoldersIfDue(settings, albumIds, now, forceFolderSync)
         if (settings.onThisDayEnabled) {
             albumIds.forEach { runCatching { albumRepository.ensureCaptureDates(it) } }
@@ -120,10 +120,14 @@ class WallpaperRotator(
     ): ScreenResult {
         val config = settings.screen(screen)
         val alsoLock = screen == Screen.HOME && settings.lockFollowsHome
-        val albumId = config.albumId
-            ?: return ScreenResult(screen, null, alsoLock, UiText.Resource(R.string.rotation_select_album_first), null)
+        if (config.albumIds.isEmpty()) {
+            return ScreenResult(screen, null, alsoLock, UiText.Resource(R.string.rotation_select_album_first), null)
+        }
 
-        val validPhotos = albumRepository.getPhotosInAlbum(albumId)
+        // A screen can draw from several albums; their photos form one deck.
+        val validPhotos = config.albumIds
+            .flatMap { albumRepository.getPhotosInAlbum(it) }
+            .distinctBy { it.id }
             .filter { File(it.localFilePath).exists() }
         if (validPhotos.isEmpty()) {
             return ScreenResult(screen, null, alsoLock, UiText.Resource(R.string.rotation_album_has_no_photos), null)

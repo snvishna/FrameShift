@@ -714,10 +714,10 @@ private fun AlbumListCard(
 /** "Home", "Lock" or "Home · Lock" when a screen shows photos from this album, else null. */
 @Composable
 private fun albumUsage(settings: RotationSettings, albumId: Long): String? {
-    val home = settings.homeEnabled && settings.activeAlbumId == albumId
+    val home = settings.homeEnabled && albumId in settings.homeAlbumIds
     val lock = when (settings.lockMode) {
-        LockMode.SAME_AS_HOME -> settings.homeEnabled && settings.activeAlbumId == albumId
-        LockMode.OWN -> settings.lockAlbumId == albumId
+        LockMode.SAME_AS_HOME -> settings.homeEnabled && albumId in settings.homeAlbumIds
+        LockMode.OWN -> albumId in settings.lockAlbumIds
         LockMode.OFF -> false
     }
     return when {

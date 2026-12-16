@@ -5,6 +5,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -51,9 +53,9 @@ class FrameShiftUiTest {
             album(2, "Scenery", AlbumSourceType.CLOUD_PHOTO_PICKER, 30)
         ),
         settings = RotationSettings(
-            activeAlbumId = 1,
+            homeAlbumIds = listOf(1L),
             lockMode = lockMode,
-            lockAlbumId = 2,
+            lockAlbumIds = listOf(2L),
             lockIntervalValue = 1,
             lockIntervalUnit = IntervalUnit.HOURS
         )
@@ -115,7 +117,7 @@ class FrameShiftUiTest {
                     onBack = { calls += "back" },
                     onSetHomeEnabled = { calls += "home:$it" },
                     onSetLockMode = { calls += "mode:$it" },
-                    onSelectAlbum = { calls += "album:$it" },
+                    onToggleAlbum = { calls += "album:$it" },
                     // 60 minutes is the same interval as the 1h quick pick.
                     onSetInterval = { value, unit -> calls += "every:$value$unit" },
                     onSetScaleMode = { calls += "fit:$it" },
@@ -127,7 +129,8 @@ class FrameShiftUiTest {
         }
 
         composeTestRule.onNodeWithTag("lock_mode_own").assertIsSelected()
-        composeTestRule.onNodeWithTag("choose_album_2").performScrollTo().assertIsSelected()
+        composeTestRule.onNodeWithTag("choose_album_2").performScrollTo().assertIsOn()
+        composeTestRule.onNodeWithTag("choose_album_1").performScrollTo().assertIsOff()
         composeTestRule.onNodeWithTag("choose_album_1").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("preset_1h").performScrollTo().assertIsSelected()
         composeTestRule.onNodeWithTag("preset_1w").performScrollTo().performClick()
@@ -149,7 +152,7 @@ class FrameShiftUiTest {
             FrameShiftTheme {
                 ScreenSettingsScreen(
                     screen = Screen.LOCK, uiState = twoScreenState(LockMode.SAME_AS_HOME),
-                    onBack = {}, onSetHomeEnabled = {}, onSetLockMode = {}, onSelectAlbum = {},
+                    onBack = {}, onSetHomeEnabled = {}, onSetLockMode = {}, onToggleAlbum = {},
                     onSetInterval = { _, _ -> }, onSetScaleMode = {}, onSetDimAmount = {},
                     onAddPhotos = {}, onManageAlbums = {}
                 )
@@ -168,7 +171,7 @@ class FrameShiftUiTest {
             FrameShiftTheme {
                 ScreenSettingsScreen(
                     screen = Screen.LOCK, uiState = state,
-                    onBack = {}, onSetHomeEnabled = {}, onSetLockMode = {}, onSelectAlbum = {},
+                    onBack = {}, onSetHomeEnabled = {}, onSetLockMode = {}, onToggleAlbum = {},
                     onSetInterval = { _, _ -> }, onSetScaleMode = {}, onSetDimAmount = {},
                     onAddPhotos = {}, onManageAlbums = {}, onSetFillAmount = { fill = it }
                 )
@@ -240,7 +243,7 @@ class FrameShiftUiTest {
                 album(1, "Family", AlbumSourceType.LOCAL_FOLDER_SYNC, 12),
                 album(2, "Trip", AlbumSourceType.CLOUD_PHOTO_PICKER, 5)
             ),
-            settings = RotationSettings(activeAlbumId = 1, lockMode = LockMode.OWN, lockAlbumId = 1)
+            settings = RotationSettings(homeAlbumIds = listOf(1L), lockMode = LockMode.OWN, lockAlbumIds = listOf(1L))
         )
         composeTestRule.setContent {
             FrameShiftTheme {
@@ -289,11 +292,47 @@ class FrameShiftUiTest {
     }
 
     @Test
+    fun `ticking albums adds and removes them but keeps the last one`() {
+        assertEquals(listOf(1L, 2L), FrameShiftViewModel.toggledAlbums(listOf(1L), 2L))
+        assertEquals(listOf(2L), FrameShiftViewModel.toggledAlbums(listOf(1L, 2L), 1L))
+        assertEquals(null, FrameShiftViewModel.toggledAlbums(listOf(1L), 1L))
+    }
+
+    @Test
+    fun `screen settings tick several albums and say how many photos they add up to`() {
+        val toggled = mutableListOf<Long>()
+        val state = FrameShiftUiState(
+            albums = listOf(
+                album(1, "Family", AlbumSourceType.CLOUD_PHOTO_PICKER, 10),
+                album(2, "Trip", AlbumSourceType.CLOUD_PHOTO_PICKER, 5),
+                album(3, "Scenery", AlbumSourceType.CLOUD_PHOTO_PICKER, 7)
+            ),
+            settings = RotationSettings(homeAlbumIds = listOf(1L, 2L))
+        )
+        composeTestRule.setContent {
+            FrameShiftTheme {
+                ScreenSettingsScreen(
+                    screen = Screen.HOME, uiState = state,
+                    onBack = {}, onSetHomeEnabled = {}, onSetLockMode = {},
+                    onToggleAlbum = { toggled += it },
+                    onSetInterval = { _, _ -> }, onSetScaleMode = {}, onSetDimAmount = {},
+                    onAddPhotos = {}, onManageAlbums = {}
+                )
+            }
+        }
+        composeTestRule.onNodeWithTag("choose_album_1").performScrollTo().assertIsOn()
+        composeTestRule.onNodeWithTag("choose_album_2").performScrollTo().assertIsOn()
+        composeTestRule.onNodeWithTag("choose_album_3").performScrollTo().assertIsOff().performClick()
+        composeTestRule.onNodeWithText("Using 2 albums · 15 photos, mixed together.").performScrollTo().assertIsDisplayed()
+        assertEquals(listOf(3L), toggled)
+    }
+
+    @Test
     fun `first rotation auto-starts only before the wallpaper was ever changed`() {
-        val fresh = RotationSettings(activeAlbumId = 1, isRotationEnabled = false, totalSwitchesCount = 0)
+        val fresh = RotationSettings(homeAlbumIds = listOf(1L), isRotationEnabled = false, totalSwitchesCount = 0)
         assertTrue(FrameShiftViewModel.shouldAutoStartFirstRotation(fresh, activeAlbumPhotoCount = 3))
         assertFalse(FrameShiftViewModel.shouldAutoStartFirstRotation(fresh, activeAlbumPhotoCount = 0))
-        assertFalse(FrameShiftViewModel.shouldAutoStartFirstRotation(fresh.copy(activeAlbumId = null), 3))
+        assertFalse(FrameShiftViewModel.shouldAutoStartFirstRotation(fresh.copy(homeAlbumIds = emptyList()), 3))
         assertFalse(FrameShiftViewModel.shouldAutoStartFirstRotation(fresh.copy(isRotationEnabled = true), 3))
         // User paused after it had already run: adding another album must not restart it.
         assertFalse(FrameShiftViewModel.shouldAutoStartFirstRotation(fresh.copy(totalSwitchesCount = 4), 3))
@@ -307,7 +346,7 @@ class FrameShiftUiTest {
                 album(1, "Family", AlbumSourceType.LOCAL_FOLDER_SYNC, 12).copy(folderCount = 1),
                 album(2, "Trip", AlbumSourceType.CLOUD_PHOTO_PICKER, 100)
             ),
-            settings = RotationSettings(activeAlbumId = 1)
+            settings = RotationSettings(homeAlbumIds = listOf(1L))
         )
         composeTestRule.setContent {
             FrameShiftTheme {

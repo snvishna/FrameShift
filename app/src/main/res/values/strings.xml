@@ -336,4 +336,14 @@
         <item quantity="one">Auto-syncing %1$d folder</item>
         <item quantity="other">Auto-syncing %1$d folders</item>
     </plurals>
+
+    <!-- Several albums per screen -->
+    <plurals name="album_names_more">
+        <item quantity="one">%1$s + %2$d more</item>
+        <item quantity="other">%1$s + %2$d more</item>
+    </plurals>
+    <plurals name="screen_albums_summary">
+        <item quantity="one">Using %1$d album · %2$d photos. Tick more to mix them in.</item>
+        <item quantity="other">Using %1$d albums · %2$d photos, mixed together.</item>
+    </plurals>
 </resources>
