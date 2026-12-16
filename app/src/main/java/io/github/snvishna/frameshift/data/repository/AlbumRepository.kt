@@ -154,7 +154,7 @@ class AlbumRepository(
                 alreadyLinkedId
             } else if (existingAlbumId != null) {
                 albumDao.getAlbumById(existingAlbumId)
-                    ?: throw IllegalStateException(context.getString(R.string.error_album_not_found))
+                    ?: return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_album_not_found)))
                 existingAlbumId
             } else {
                 val inferredName = customAlbumName?.trim()?.takeIf { it.isNotEmpty() }
