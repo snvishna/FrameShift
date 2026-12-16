@@ -252,7 +252,7 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                     onBack = { navController.popBackStack() },
                     onSetHomeEnabled = { viewModel.setHomeEnabled(it) },
                     onSetLockMode = { viewModel.setLockMode(it) },
-                    onSelectAlbum = { albumId -> viewModel.setScreenAlbum(screen, albumId) },
+                    onToggleAlbum = { albumId -> viewModel.toggleScreenAlbum(screen, albumId) },
                     onSetInterval = { value, unit -> viewModel.setScreenInterval(screen, value, unit) },
                     onSetScaleMode = { mode -> viewModel.setScreenScaleMode(screen, mode) },
                     onSetDimAmount = { dim -> viewModel.setScreenDimAmount(screen, dim) },

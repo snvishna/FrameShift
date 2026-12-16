@@ -31,6 +31,7 @@
 | ID | Requirement | Status |
 |---|---|---|
 | FR-3.1 | Support **Lock Screen Only**, **Home Screen Only**, **Both (Same Photo)**, and **Both (Independent Different Photos)**. | Implemented |
+| FR-3.3 | Each screen can rotate through **several albums at once**. Their photos are mixed into one no-repeat deck; at least one album stays selected. | Implemented (`home_album_ids` / `lock_album_ids`) |
 | FR-3.2 | When Lock Screen Only or Home Screen Only is active, strictly pass only the single target flag (`FLAG_LOCK` or `FLAG_SYSTEM`) to `WallpaperManager.setStream()` and reflect the untouched screen clearly in the Home screen preview. | Implemented |
 
 ### FR-4: Smart Framing & System Theme Adaptation

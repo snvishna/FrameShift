@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - **Choose the album when adding photos.** *Pick photos* and *Choose a folder* now ask which album the photos go to: a new album, or one you already have. Picking 50 photos at a time into the same album now builds one album instead of a new one each time.
 - **Albums can gather several folders.** Link as many phone folders as you like to one album, next to the photos you picked. Everything in it rotates together. *Link a folder* and *Link another folder* are in each album's ⋮ menu and on its page.
+- **Mix several albums on one screen.** On the Home screen or Lock screen page, tick as many albums as you like; their photos are shuffled together into one deck, and every photo shows once before any repeats. The page shows how many albums and photos you're using, and the Home cards say e.g. *Family + 2 more*.
 - **See and unlink folders.** An album's page lists its folders. *Unlink* removes only that folder's photos; the folder stays on your phone.
 
 ### Changed

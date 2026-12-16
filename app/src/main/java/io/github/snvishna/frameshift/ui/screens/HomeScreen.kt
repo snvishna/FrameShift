@@ -52,10 +52,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.snvishna.frameshift.R
+import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.preferences.LockMode
 import io.github.snvishna.frameshift.data.preferences.RotationSettings
 import io.github.snvishna.frameshift.data.preferences.Screen
@@ -162,6 +164,15 @@ fun HomeScreen(
     }
 }
 
+/** "Family", or "Family + 2 more" when a screen mixes several albums. */
+private fun albumNames(ids: List<Long>, albumsById: Map<Long, AlbumWithCount>): AlbumLabel? {
+    val names = ids.mapNotNull { albumsById[it]?.name }
+    return names.firstOrNull()?.let { AlbumLabel(it, names.size - 1) }
+}
+
+/** The first album's name and how many more albums the screen mixes in. */
+private data class AlbumLabel(val first: String, val more: Int)
+
 /** What a screen card shows, worked out from the settings. */
 private data class ScreenCardModel(
     val title: Int,
@@ -169,7 +180,7 @@ private data class ScreenCardModel(
     val untouched: Boolean,
     val followsHome: Boolean,
     val scheduled: Boolean,
-    val albumName: String?,
+    val albumName: AlbumLabel?,
     val intervalValue: Int,
     val nextAtMillis: Long
 )
@@ -184,13 +195,14 @@ private fun cardModel(screen: Screen, state: FrameShiftUiState): ScreenCardModel
             untouched = !s.homeEnabled,
             followsHome = false,
             scheduled = Screen.HOME in s.scheduledScreens,
-            albumName = albumsById[s.activeAlbumId]?.name,
+            albumName = albumNames(s.homeAlbumIds, albumsById),
             intervalValue = s.intervalValue,
             nextAtMillis = s.nextRotationAtMillis
         )
         Screen.LOCK -> {
             val followsHome = s.lockMode == LockMode.SAME_AS_HOME
-            val albumId = if (followsHome) s.activeAlbumId else s.lockAlbumId
+            val albumIds = if (followsHome) s.homeAlbumIds else s.lockAlbumIds
+            val albumId = albumIds.firstOrNull()
             ScreenCardModel(
                 title = R.string.screen_lock,
                 photoPath = state.currentLockPhoto?.localFilePath
@@ -199,7 +211,7 @@ private fun cardModel(screen: Screen, state: FrameShiftUiState): ScreenCardModel
                 untouched = s.lockMode == LockMode.OFF,
                 followsHome = followsHome,
                 scheduled = Screen.LOCK in s.scheduledScreens,
-                albumName = albumsById[albumId]?.name,
+                albumName = albumNames(albumIds, albumsById),
                 intervalValue = s.lockIntervalValue,
                 nextAtMillis = s.lockNextRotationAtMillis
             )
@@ -268,7 +280,13 @@ private fun ScreenCard(
                     text = when {
                         model.untouched -> stringResource(R.string.screen_off_short)
                         model.followsHome -> stringResource(R.string.lock_same_as_home)
-                        else -> model.albumName ?: stringResource(R.string.screen_choose_photos)
+                        else -> model.albumName?.let { label ->
+                            if (label.more == 0) {
+                                label.first
+                            } else {
+                                pluralStringResource(R.plurals.album_names_more, label.more, label.first, label.more)
+                            }
+                        } ?: stringResource(R.string.screen_choose_photos)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,

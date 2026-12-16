@@ -61,7 +61,7 @@ class KeepRunningTest {
             albums = listOf(
                 AlbumWithCount(1, "Family", AlbumSourceType.CLOUD_PHOTO_PICKER.name, 0L, 0L, null, 5)
             ),
-            settings = RotationSettings(activeAlbumId = 1, isRotationEnabled = true)
+            settings = RotationSettings(homeAlbumIds = listOf(1L), isRotationEnabled = true)
         )
         composeTestRule.setContent {
             FrameShiftTheme {

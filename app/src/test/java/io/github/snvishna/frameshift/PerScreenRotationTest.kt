@@ -136,6 +136,35 @@ class PerScreenRotationTest {
     }
 
     @Test
+    fun `a screen with several albums shows every photo from all of them before repeating`() = runTest {
+        val (family, familyFiles) = albumWith("family", 2)
+        val (trips, tripFiles) = albumWith("trips", 3)
+        settingsRepository.setScreenAlbums(Screen.HOME, listOf(family, trips))
+        settingsRepository.setLockMode(LockMode.OFF)
+
+        val applier = RecordingApplier(context)
+        val rotator = WallpaperRotator(albumRepository, settingsRepository, applier)
+        repeat(5) { assertTrue(rotator.rotateOnce(scheduleNext = false).success) }
+
+        val shown = applier.calls.map { it.filePath }
+        assertEquals(familyFiles + tripFiles, shown.toSet())
+        assertEquals(5, shown.size)
+    }
+
+    @Test
+    fun `a screen keeps its pre-2_3 single album and stores the list from then on`() = runTest {
+        val (album, _) = albumWith("legacy", 1)
+        settingsRepository.setScreenAlbum(Screen.HOME, album)
+        assertEquals(listOf(album), settingsRepository.getCurrentSettings().homeAlbumIds)
+
+        val (second, _) = albumWith("second", 1)
+        settingsRepository.setScreenAlbums(Screen.HOME, listOf(album, second, album))
+        val settings = settingsRepository.getCurrentSettings()
+        assertEquals(listOf(album, second), settings.homeAlbumIds)
+        assertEquals(album, settings.activeAlbumId)
+    }
+
+    @Test
     fun `rotating only the lock screen leaves the home screen alone`() = runTest {
         val (people, _) = albumWith("people2", 2)
         val (scenery, _) = albumWith("scenery2", 2)
@@ -176,11 +205,11 @@ class PerScreenRotationTest {
     @Test
     fun `each screen keeps its own schedule`() {
         val settings = RotationSettings(
-            activeAlbumId = 1,
+            homeAlbumIds = listOf(1L),
             intervalValue = 1,
             intervalUnit = IntervalUnit.HOURS,
             lockMode = LockMode.OWN,
-            lockAlbumId = 2,
+            lockAlbumIds = listOf(2L),
             lockIntervalValue = 5,
             lockIntervalUnit = IntervalUnit.MINUTES,
             nextRotationAtMillis = 5_000L,

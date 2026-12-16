@@ -42,6 +42,7 @@ import io.github.snvishna.frameshift.data.preferences.Screen
 import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
 import io.github.snvishna.frameshift.ui.FrameShiftUiState
 import io.github.snvishna.frameshift.ui.components.BackTitleBar
+import io.github.snvishna.frameshift.ui.components.CheckRow
 import io.github.snvishna.frameshift.ui.components.ChoiceRow
 import io.github.snvishna.frameshift.ui.components.DimSlider
 import io.github.snvishna.frameshift.ui.components.FillSlider
@@ -60,7 +61,8 @@ fun ScreenSettingsScreen(
     onBack: () -> Unit,
     onSetHomeEnabled: (Boolean) -> Unit,
     onSetLockMode: (LockMode) -> Unit,
-    onSelectAlbum: (Long) -> Unit,
+    /** Adds the album to this screen's albums, or takes it out. */
+    onToggleAlbum: (Long) -> Unit,
     onSetInterval: (Int, IntervalUnit) -> Unit,
     onSetScaleMode: (WallpaperScaleMode) -> Unit,
     onSetDimAmount: (Float) -> Unit,
@@ -143,12 +145,23 @@ fun ScreenSettingsScreen(
 
             if (ownSettings) {
                 SettingsSection(title = stringResource(R.string.section_photos)) {
+                    if (uiState.albums.size > 1) {
+                        Text(
+                            text = selectedSummary(config.albumIds, uiState.albums),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                .testTag("screen_albums_summary")
+                        )
+                    }
+                    // Tick as many albums as you like: their photos are mixed together.
                     uiState.albums.forEach { album ->
-                        ChoiceRow(
+                        CheckRow(
                             title = album.name,
                             subtitle = pluralStringResource(R.plurals.photo_count, album.photoCount, album.photoCount),
-                            selected = config.albumId == album.id,
-                            onClick = { onSelectAlbum(album.id) },
+                            checked = album.id in config.albumIds,
+                            onClick = { onToggleAlbum(album.id) },
                             modifier = Modifier.testTag("choose_album_${album.id}"),
                             leading = { AlbumThumb(album) }
                         )
@@ -194,6 +207,14 @@ fun ScreenSettingsScreen(
         }
       }
     }
+}
+
+/** "Using 2 albums · 152 photos": what the ticked albums add up to. */
+@Composable
+private fun selectedSummary(albumIds: List<Long>, albums: List<AlbumWithCount>): String {
+    val chosen = albums.filter { it.id in albumIds }
+    val photos = chosen.sumOf { it.photoCount }
+    return pluralStringResource(R.plurals.screen_albums_summary, chosen.size, chosen.size, photos)
 }
 
 @Composable

@@ -150,7 +150,7 @@ class WallpaperRotationService : Service() {
                 }
 
                 // Keep ContentObservers attached to the scheduled local phone folders for instant auto-sync
-                val albumIds = settings.scheduledScreens.mapNotNull { settings.screen(it).albumId }.toSet()
+                val albumIds = settings.scheduledScreens.flatMap { settings.screen(it).albumIds }.toSet()
                 ensureLocalFolderObservers(albumIds, settings.autoSyncLocalFolders)
 
                 // Battery protection #1: Do not decode/apply while screen is off
@@ -167,8 +167,12 @@ class WallpaperRotationService : Service() {
                 }
 
                 val lead = settings.screen(settings.scheduledScreens.first())
-                val albumName = lead.albumId?.let { container.albumRepository.getAlbumById(it)?.name }
-                    ?: getString(R.string.notif_active_album_fallback)
+                val leadNames = lead.albumIds.mapNotNull { container.albumRepository.getAlbumById(it)?.name }
+                val albumName = when {
+                    leadNames.isEmpty() -> getString(R.string.notif_active_album_fallback)
+                    leadNames.size == 1 -> leadNames.first()
+                    else -> resources.getQuantityString(R.plurals.album_names_more, leadNames.size - 1, leadNames.first(), leadNames.size - 1)
+                }
                 updateNotification(
                     getString(
                         R.string.notif_status_shuffling_album,
