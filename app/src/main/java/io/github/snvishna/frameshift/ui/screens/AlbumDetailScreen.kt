@@ -70,7 +70,7 @@ import android.provider.DocumentsContract
 import io.github.snvishna.frameshift.data.local.AlbumFolderEntity
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.local.PhotoEntity
-import java.io.File
+import io.github.snvishna.frameshift.data.photos.imageModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -201,7 +201,7 @@ fun AlbumDetailScreen(
                             .testTag("photo_tile_${photo.id}")
                     ) {
                         AsyncImage(
-                            model = File(photo.localFilePath),
+                            model = photo.imageModel(),
                             contentDescription = stringResource(R.string.cd_photo_thumbnail),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
@@ -270,7 +270,7 @@ fun AlbumDetailScreen(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         AsyncImage(
-                            model = File(photo.localFilePath),
+                            model = photo.imageModel(),
                             contentDescription = stringResource(R.string.cd_photo_thumbnail),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
