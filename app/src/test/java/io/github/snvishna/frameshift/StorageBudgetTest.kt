@@ -272,6 +272,19 @@ class StorageBudgetTest {
     }
 
     @Test
+    fun `a removed cover falls back to a folder photo by its content uri`() = runTest {
+        val a = album()
+        val folderPhoto = reference(a, addedAt = 10)
+        val cover = owned(a, addedAt = 1)
+        dao.updateAlbumCover(a, cover.localFilePath)
+        settings = RotationSettings(storageLimitMb = 50)
+
+        assertEquals(listOf(cover.id), budget.enforce().removedPhotoIds)
+        // Folder photos have no file path; the cover must point at their content URI.
+        assertEquals(folderPhoto.sourceUri, dao.getAlbumById(a)?.coverFilePath)
+    }
+
+    @Test
     fun `setFavorite round-trips and starred photos are counted`() = runTest {
         val a = album()
         val p = owned(a, addedAt = 1, mb = 3)

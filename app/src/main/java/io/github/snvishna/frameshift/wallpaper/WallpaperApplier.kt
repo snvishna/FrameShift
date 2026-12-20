@@ -4,12 +4,10 @@ import android.app.WallpaperManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
-import android.graphics.ImageDecoder
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.PorterDuff
@@ -23,13 +21,19 @@ import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.createBitmap
 import io.github.snvishna.frameshift.R
+import io.github.snvishna.frameshift.data.local.PhotoEntity
+import io.github.snvishna.frameshift.data.photos.PhotoDecoder
+import io.github.snvishna.frameshift.data.photos.imageModel
+import io.github.snvishna.frameshift.data.photos.isReference
 import io.github.snvishna.frameshift.data.preferences.SystemThemeMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
+import io.github.snvishna.frameshift.data.storage.PhotoSizing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -37,10 +41,32 @@ import kotlin.math.roundToInt
 /** How far framed photos fade into the backdrop, as a share of the screen. */
 private const val EDGE_FADE_SHARE = 0.07f
 
+/**
+ * The photo could not be read or decoded (an owned file is missing, or a linked folder's file was
+ * deleted or its access revoked). Rotation skips to another photo instead of failing.
+ */
+class PhotoUnreadableException(message: String) : IOException(message)
+
 open class WallpaperApplier(
     private val context: Context,
     private val faceLocator: FaceLocator = MlKitFaceLocator()
 ) {
+
+    /** Sets [photo] as the wallpaper, reading a linked-folder photo in place from its content URI. */
+    open suspend fun applyPhoto(
+        photo: PhotoEntity,
+        flags: Int,
+        scaleMode: WallpaperScaleMode,
+        systemThemeMode: SystemThemeMode,
+        dimAmount: Float,
+        fillAmount: Float
+    ): Result<Unit> = if (photo.isReference) {
+        withContext(Dispatchers.IO) {
+            applyImage(photo.imageModel(), flags, scaleMode, systemThemeMode, dimAmount, fillAmount)
+        }
+    } else {
+        applyPhotoFile(photo.localFilePath, flags, scaleMode, systemThemeMode, dimAmount, fillAmount)
+    }
 
     open suspend fun applyPhotoFile(
         filePath: String,
@@ -52,14 +78,25 @@ open class WallpaperApplier(
     ): Result<Unit> = withContext(Dispatchers.IO) {
         val file = File(filePath)
         if (!file.exists() || file.length() == 0L) {
-            return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_photo_missing_from_cache)))
+            return@withContext Result.failure(PhotoUnreadableException(context.getString(R.string.error_photo_missing_from_cache)))
         }
+        applyImage(file, flags, scaleMode, systemThemeMode, dimAmount, fillAmount)
+    }
 
+    /** Renders [model] (a [File] or content [android.net.Uri]) for this screen and sets it. */
+    private suspend fun applyImage(
+        model: Any,
+        flags: Int,
+        scaleMode: WallpaperScaleMode,
+        systemThemeMode: SystemThemeMode,
+        dimAmount: Float,
+        fillAmount: Float
+    ): Result<Unit> {
         val (targetWidth, targetHeight) = screenSize()
         var composed: Bitmap? = null
         try {
-            composed = renderPhoto(file, targetWidth, targetHeight, scaleMode, fillAmount, systemThemeMode, dimAmount)
-                ?: return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_decode_wallpaper)))
+            composed = renderPhoto(model, targetWidth, targetHeight, scaleMode, fillAmount, systemThemeMode, dimAmount)
+                ?: return Result.failure(PhotoUnreadableException(context.getString(R.string.error_decode_wallpaper)))
 
             val wallpaperManager = WallpaperManager.getInstance(context)
 
@@ -73,20 +110,22 @@ open class WallpaperApplier(
             ByteArrayInputStream(streamBytes).use { inputStream ->
                 wallpaperManager.setStream(inputStream, cropHint, false, flags)
             }
-            Result.success(Unit)
+            return Result.success(Unit)
         } catch (e: Exception) {
-            Result.failure(e)
+            return Result.failure(e)
         } finally {
             composed?.recycle()
         }
     }
 
     /**
-     * Draws [file] exactly as it would look as a wallpaper of [targetWidth] x [targetHeight]. Used
-     * for the real wallpaper and, at a smaller size, for the in-app preview. Call off the main thread.
+     * Draws [model] (an owned [File] or a linked folder's content [android.net.Uri], see
+     * [io.github.snvishna.frameshift.data.photos.imageModel]) exactly as it would look as a
+     * wallpaper of [targetWidth] x [targetHeight]. Used for the real wallpaper and, at a smaller
+     * size, for the in-app preview. Call off the main thread.
      */
     suspend fun renderPhoto(
-        file: File,
+        model: Any,
         targetWidth: Int,
         targetHeight: Int,
         scaleMode: WallpaperScaleMode,
@@ -95,7 +134,7 @@ open class WallpaperApplier(
         dimAmount: Float,
         isSystemDark: Boolean = isSystemInDarkMode()
     ): Bitmap? {
-        val decoded = decodeScaledBitmap(file, targetWidth, targetHeight) ?: return null
+        val decoded = decodeScaledBitmap(model, targetWidth, targetHeight) ?: return null
         try {
             val targetRatio = targetWidth.toFloat() / targetHeight.coerceAtLeast(1)
             val faces = if (FitGeometry.needsFaces(scaleMode, decoded.width, decoded.height, targetRatio, fillAmount)) {
@@ -139,49 +178,16 @@ open class WallpaperApplier(
         }
     }
 
-    private fun decodeScaledBitmap(file: File, reqWidth: Int, reqHeight: Int): Bitmap? {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val decoded = runCatching {
-                val source = ImageDecoder.createSource(file)
-                ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                    val srcW = info.size.width.coerceAtLeast(1)
-                    val srcH = info.size.height.coerceAtLeast(1)
-                    val maxDim = max(reqWidth, reqHeight).toFloat()
-                    val srcMax = max(srcW, srcH).toFloat()
-                    if (srcMax > maxDim * 1.25f) {
-                        val scale = (maxDim * 1.25f) / srcMax
-                        decoder.setTargetSize(
-                            (srcW * scale).roundToInt().coerceAtLeast(1),
-                            (srcH * scale).roundToInt().coerceAtLeast(1)
-                        )
-                    }
-                }
-            }.getOrNull()
-            if (decoded != null) return decoded
+    /**
+     * Decodes [model] upright at the smallest size that still covers [reqWidth] x [reqHeight] in
+     * every fit mode (cropping a landscape photo to fill a portrait screen needs the most), so
+     * the wallpaper is never upscaled from a short decode. Memory stays bounded by
+     * [PhotoSizing.MAX_DECODE_PIXELS].
+     */
+    private fun decodeScaledBitmap(model: Any, reqWidth: Int, reqHeight: Int): Bitmap? =
+        PhotoDecoder.decode(context, model) { size ->
+            PhotoSizing.decodeSize(size.width, size.height, reqWidth, reqHeight)
         }
-
-        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.absolutePath, boundsOpts)
-        val sampleSize = calculateInSampleSize(boundsOpts.outWidth, boundsOpts.outHeight, reqWidth, reqHeight)
-        val decodeOpts = BitmapFactory.Options().apply {
-            inSampleSize = sampleSize
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        return BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
-    }
-
-    private fun calculateInSampleSize(srcW: Int, srcH: Int, reqW: Int, reqH: Int): Int {
-        var inSampleSize = 1
-        if (srcH > reqH || srcW > reqW) {
-            val halfH = srcH / 2
-            val halfW = srcW / 2
-            while ((halfH / inSampleSize) >= reqH && (halfW / inSampleSize) >= reqW) {
-                inSampleSize *= 2
-            }
-        }
-        return inSampleSize.coerceAtLeast(1)
-    }
 
     private fun composeWallpaperBitmap(
         source: Bitmap,

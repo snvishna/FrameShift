@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.local.PhotoEntity
+import io.github.snvishna.frameshift.data.photos.pixelLocation
 import io.github.snvishna.frameshift.data.preferences.LockMode
 import io.github.snvishna.frameshift.data.preferences.RotationSettings
 import io.github.snvishna.frameshift.data.preferences.Screen
@@ -194,7 +195,7 @@ private fun cardModel(screen: Screen, state: FrameShiftUiState): ScreenCardModel
     return when (screen) {
         Screen.HOME -> ScreenCardModel(
             title = R.string.screen_home,
-            photoPath = state.currentHomePhoto?.localFilePath ?: albumsById[s.activeAlbumId]?.coverFilePath,
+            photoPath = state.currentHomePhoto?.pixelLocation ?: albumsById[s.activeAlbumId]?.coverFilePath,
             untouched = !s.homeEnabled,
             followsHome = false,
             scheduled = Screen.HOME in s.scheduledScreens,
@@ -208,8 +209,8 @@ private fun cardModel(screen: Screen, state: FrameShiftUiState): ScreenCardModel
             val albumId = albumIds.firstOrNull()
             ScreenCardModel(
                 title = R.string.screen_lock,
-                photoPath = state.currentLockPhoto?.localFilePath
-                    ?: (if (followsHome) state.currentHomePhoto?.localFilePath else null)
+                photoPath = state.currentLockPhoto?.pixelLocation
+                    ?: (if (followsHome) state.currentHomePhoto?.pixelLocation else null)
                     ?: albumsById[albumId]?.coverFilePath,
                 untouched = s.lockMode == LockMode.OFF,
                 followsHome = followsHome,

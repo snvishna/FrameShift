@@ -219,7 +219,6 @@
     <!-- Local folder & Google Photos errors -->
     <string name="error_link_local_folder">Could not link local folder: %1$s</string>
     <string name="error_album_not_found">Album not found.</string>
-    <string name="error_invalid_cache_directory">Invalid local cache directory.</string>
     <string name="error_folder_access_expired">Folder access expired or unavailable. Please re-link the local folder.</string>
 
     <!-- Google sign-in errors -->

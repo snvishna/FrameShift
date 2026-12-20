@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.StatFs
 import io.github.snvishna.frameshift.data.local.AlbumDao
 import io.github.snvishna.frameshift.data.local.PhotoEntity
+import io.github.snvishna.frameshift.data.photos.pixelLocation
 import io.github.snvishna.frameshift.data.preferences.RotationSettings
 import io.github.snvishna.frameshift.data.preferences.STORAGE_LIMIT_AUTO
 import io.github.snvishna.frameshift.data.preferences.SettingsRepository
@@ -147,7 +148,7 @@ open class StorageBudget(
             val cover = album.coverFilePath ?: continue
             if (removed.none { it.localFilePath == cover }) continue
             if (albumDao.countPhotosWithPath(cover) > 0) continue
-            albumDao.updateAlbumCover(albumId, albumDao.getPhotosInAlbum(albumId).firstOrNull()?.localFilePath)
+            albumDao.updateAlbumCover(albumId, albumDao.getPhotosInAlbum(albumId).firstOrNull()?.pixelLocation)
         }
     }
 
