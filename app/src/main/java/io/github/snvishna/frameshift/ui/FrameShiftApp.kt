@@ -237,7 +237,8 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                     keepRunning = keepRunning.status,
                     onOpenBatterySettings = keepRunning.openBatterySettings,
                     onOpenPauseIfUnusedSettings = keepRunning.openPauseIfUnusedSettings,
-                    onDismissKeepRunning = { viewModel.dismissKeepRunningTip() }
+                    onDismissKeepRunning = { viewModel.dismissKeepRunningTip() },
+                    onToggleFavorite = { photo -> viewModel.setFavorite(photo.id, !photo.isFavorite) }
                 )
             }
 
@@ -263,6 +264,7 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
             }
 
             composable(FrameShiftRoutes.SETTINGS) {
+                val storageState by viewModel.storageState.collectAsStateWithLifecycle()
                 SettingsScreen(
                     settings = uiState.settings,
                     onBack = { navController.popBackStack() },
@@ -276,7 +278,11 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                     keepRunning = keepRunning.status,
                     onOpenBatterySettings = keepRunning.openBatterySettings,
                     onOpenPauseIfUnusedSettings = keepRunning.openPauseIfUnusedSettings,
-                    onRunSetup = { navController.navigate(FrameShiftRoutes.ONBOARDING) }
+                    onRunSetup = { navController.navigate(FrameShiftRoutes.ONBOARDING) },
+                    storage = storageState,
+                    onPreviewStorageLimit = { mb -> viewModel.previewStorageLimit(mb).removedCount },
+                    onSetStorageLimit = { mb -> viewModel.setStorageLimit(mb) },
+                    onToggleKeepOriginalPhotos = { viewModel.setKeepOriginalPhotos(it) }
                 )
             }
 
@@ -320,7 +326,8 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                     onRenameAlbum = { newName -> viewModel.renameAlbum(albumId, newName) },
                     folders = folders,
                     onLinkFolder = { launchLocalFolderSync(album?.name, albumId) },
-                    onUnlinkFolder = { treeUri -> viewModel.unlinkFolder(albumId, treeUri) }
+                    onUnlinkFolder = { treeUri -> viewModel.unlinkFolder(albumId, treeUri) },
+                    onToggleFavorite = { photo -> viewModel.setFavorite(photo.id, !photo.isFavorite) }
                 )
             }
         }

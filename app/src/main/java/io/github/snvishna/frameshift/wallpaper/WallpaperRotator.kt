@@ -6,6 +6,7 @@ import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.UiText
 import io.github.snvishna.frameshift.data.local.PhotoEntity
 import io.github.snvishna.frameshift.data.photos.CaptureDates
+import io.github.snvishna.frameshift.data.photos.isReference
 import io.github.snvishna.frameshift.data.preferences.SettingsRepository
 import io.github.snvishna.frameshift.data.preferences.LockMode
 import io.github.snvishna.frameshift.data.preferences.RotationSettings
@@ -128,7 +129,9 @@ class WallpaperRotator(
         val validPhotos = config.albumIds
             .flatMap { albumRepository.getPhotosInAlbum(it) }
             .distinctBy { it.id }
-            .filter { File(it.localFilePath).exists() }
+            // Linked-folder photos are read in place; whether they can still be read is only
+            // known when they are opened, so an unreadable one is skipped below.
+            .filter { it.isReference || File(it.localFilePath).exists() }
         if (validPhotos.isEmpty()) {
             return ScreenResult(screen, null, alsoLock, UiText.Resource(R.string.rotation_album_has_no_photos), null)
         }
@@ -142,22 +145,32 @@ class WallpaperRotator(
             today = todayKey(),
             onThisDay = settings.onThisDayEnabled
         )
-        val avoid = setOfNotNull(config.currentPhotoId, shownOnOtherScreen)
-        val photo = draw.next(avoid)
+        val avoid = setOfNotNull(config.currentPhotoId, shownOnOtherScreen).toMutableSet()
+        var photo = draw.next(avoid)
 
         val flags = when {
             alsoLock -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
             screen == Screen.HOME -> WallpaperManager.FLAG_SYSTEM
             else -> WallpaperManager.FLAG_LOCK
         }
-        val res = wallpaperApplier.applyPhotoFile(
-            filePath = photo.localFilePath,
+        suspend fun apply(candidate: PhotoEntity) = wallpaperApplier.applyPhoto(
+            photo = candidate,
             flags = flags,
             scaleMode = config.scaleMode,
             systemThemeMode = settings.systemThemeMode,
             dimAmount = config.dimAmount,
             fillAmount = config.fillAmount
         )
+        var res = apply(photo)
+        // A photo that cannot be read (deleted from its folder, access revoked) is skipped in
+        // favour of the next one instead of failing the rotation.
+        var attempts = 1
+        while (res.exceptionOrNull() is PhotoUnreadableException && attempts < minOf(MAX_UNREADABLE_SKIPS, validPhotos.size)) {
+            avoid += photo.id
+            photo = draw.next(avoid)
+            res = apply(photo)
+            attempts++
+        }
         if (res.isFailure) {
             val fallback = when {
                 alsoLock -> R.string.rotation_failed_wallpaper
@@ -227,8 +240,8 @@ class WallpaperRotator(
         var error: UiText? = null
 
         suspend fun apply(flags: Int, config: ScreenSettings): Boolean {
-            val res = wallpaperApplier.applyPhotoFile(
-                filePath = photo.localFilePath,
+            val res = wallpaperApplier.applyPhoto(
+                photo = photo,
                 flags = flags,
                 scaleMode = config.scaleMode,
                 systemThemeMode = settings.systemThemeMode,
@@ -290,6 +303,9 @@ class WallpaperRotator(
 
     companion object {
         private const val FOLDER_SYNC_THROTTLE_MS = 10L * 60L * 1000L
+
+        /** How many unreadable photos one rotation skips before giving up. */
+        private const val MAX_UNREADABLE_SKIPS = 5
     }
 }
 

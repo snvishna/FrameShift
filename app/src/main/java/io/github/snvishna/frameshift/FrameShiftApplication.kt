@@ -5,9 +5,12 @@ import android.util.Log
 import io.github.snvishna.frameshift.data.local.AppDatabase
 import io.github.snvishna.frameshift.data.preferences.SettingsRepository
 import io.github.snvishna.frameshift.data.repository.AlbumRepository
+import io.github.snvishna.frameshift.data.storage.PhotoStore
 import io.github.snvishna.frameshift.data.storage.StorageBudget
+import io.github.snvishna.frameshift.data.storage.StorageNotifications
 import io.github.snvishna.frameshift.data.work.ImportWorkScheduler
 import io.github.snvishna.frameshift.ui.share.ShareShortcuts
+import io.github.snvishna.frameshift.data.work.StorageOptimizationWorker
 import io.github.snvishna.frameshift.wallpaper.RotationScheduler
 import io.github.snvishna.frameshift.wallpaper.WallpaperApplier
 import io.github.snvishna.frameshift.wallpaper.WallpaperRotator
@@ -15,6 +18,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Manual dependency container. One instance lives for the lifetime of the process.
@@ -36,10 +40,21 @@ class AppContainer(application: Application) {
     val settingsRepository = SettingsRepository(application)
     val albumRepository = AlbumRepository(
         context = application,
-        albumDao = database.albumDao()
+        albumDao = database.albumDao(),
+        photoStore = PhotoStore(
+            context = application,
+            albumDao = database.albumDao(),
+            keepOriginals = { settingsRepository.getCurrentSettings().keepOriginalPhotos }
+        )
     )
     /** Keeps owned photos under the storage limit; run after every import. */
-    val storageBudget: StorageBudget = StorageBudget()
+    val storageBudget: StorageBudget = StorageBudget(
+        context = application,
+        albumDao = database.albumDao(),
+        photoStore = albumRepository.photoStore,
+        settingsRepository = settingsRepository,
+        onEvicted = StorageNotifications(application)::showMadeRoom
+    )
     val importWorkScheduler = ImportWorkScheduler(application)
     val wallpaperApplier = WallpaperApplier(application)
     val wallpaperRotator = WallpaperRotator(
@@ -64,5 +79,12 @@ class FrameShiftApplication : Application() {
         super.onCreate()
         container = AppContainer(this)
         ShareShortcuts(this, container.albumRepository, container.settingsRepository).start(container.applicationScope)
+        // One-time: shrink photos stored by earlier versions and drop linked-folder copies.
+        container.applicationScope.launch {
+            if (!container.settingsRepository.getCurrentSettings().storageOptimized) {
+                runCatching { StorageOptimizationWorker.enqueue(this@FrameShiftApplication) }
+                    .onFailure { Log.w(TAG, "Could not queue storage optimization", it) }
+            }
+        }
     }
 }

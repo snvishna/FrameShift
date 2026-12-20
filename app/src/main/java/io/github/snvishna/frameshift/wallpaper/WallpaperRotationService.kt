@@ -110,6 +110,22 @@ class WallpaperRotationService : Service() {
                 return START_NOT_STICKY
             }
 
+            ACTION_KEEP_CURRENT -> {
+                // Stars the photo on the home screen (or the lock screen when the home screen is
+                // not changed) so it is never removed to make room. The timer keeps running.
+                container.applicationScope.launch {
+                    val settings = container.settingsRepository.getCurrentSettings()
+                    val photoId = settings.currentHomePhotoId ?: settings.currentLockPhotoId
+                    if (photoId != null) container.albumRepository.setFavorite(photoId, true)
+                }
+                if (timerJob?.isActive != true) {
+                    ensureNotificationChannel()
+                    startForegroundSafe(buildNotification(getString(R.string.notif_status_active)))
+                    restartRotationLoop(applyImmediately = false)
+                }
+                return START_STICKY
+            }
+
             ACTION_ENSURE_RUNNING -> {
                 ensureNotificationChannel()
                 startForegroundSafe(buildNotification(getString(R.string.notif_status_active)))
@@ -373,6 +389,16 @@ class WallpaperRotationService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val keepIntent = Intent(this, WallpaperRotationService::class.java).apply {
+            action = ACTION_KEEP_CURRENT
+        }
+        val keepPending = PendingIntent.getService(
+            this,
+            3,
+            keepIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_frameshift)
             .setContentTitle(getString(R.string.notif_title))
@@ -381,6 +407,7 @@ class WallpaperRotationService : Service() {
             .setSilent(true)
             .setContentIntent(openPending)
             .addAction(0, getString(R.string.notif_action_next), nextPending)
+            .addAction(0, getString(R.string.notif_action_keep), keepPending)
             .addAction(0, getString(R.string.notif_action_stop), stopPending)
             .build()
     }
@@ -405,6 +432,7 @@ class WallpaperRotationService : Service() {
         const val ACTION_ENSURE_RUNNING = "io.github.snvishna.frameshift.action.ENSURE_RUNNING"
         const val ACTION_SHUFFLE_NOW = "io.github.snvishna.frameshift.action.SHUFFLE_NOW"
         const val ACTION_STOP_ROTATION = "io.github.snvishna.frameshift.action.STOP_ROTATION"
+        const val ACTION_KEEP_CURRENT = "io.github.snvishna.frameshift.action.KEEP_CURRENT"
         const val EXTRA_APPLY_IMMEDIATELY = "extra_apply_immediately"
         private const val MIN_WAIT_MS = 5_000L
     }

@@ -12,7 +12,7 @@ interface AlbumDao {
     @Query(
         """
         SELECT a.id, a.name, a.sourceType, a.createdAt, a.lastSyncedAt,
-               COALESCE(a.coverFilePath, (SELECT p.localFilePath FROM photos p WHERE p.albumId = a.id ORDER BY p.addedAt ASC LIMIT 1)) AS coverFilePath,
+               COALESCE(a.coverFilePath, (SELECT CASE WHEN p.storage = 'REFERENCE' THEN p.sourceUri ELSE p.localFilePath END FROM photos p WHERE p.albumId = a.id ORDER BY p.addedAt ASC LIMIT 1)) AS coverFilePath,
                COUNT(p.id) AS photoCount,
                (SELECT COUNT(*) FROM album_folders f WHERE f.albumId = a.id) AS folderCount
         FROM albums a
@@ -84,7 +84,7 @@ interface AlbumDao {
     @Query("UPDATE photos SET lastShownAt = :timestamp, playCount = playCount + 1 WHERE id = :photoId")
     suspend fun markPhotoShown(photoId: Long, timestamp: Long)
 
-    @Query("SELECT id, localFilePath, fileName FROM photos WHERE albumId = :albumId AND captureDate IS NULL")
+    @Query("SELECT id, localFilePath, fileName, storage, sourceUri FROM photos WHERE albumId = :albumId AND captureDate IS NULL")
     suspend fun getPhotosMissingCaptureDate(albumId: Long): List<PhotoToScan>
 
     @Query("UPDATE photos SET captureDate = :captureDate WHERE id = :photoId")

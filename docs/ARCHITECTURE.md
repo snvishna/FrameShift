@@ -16,6 +16,16 @@ app/src/main/java/io/github/snvishna/frameshift/
 │   │   ├── AlbumDao.kt              # Parameterized SQL queries & reactive Flow projections
 │   │   └── AppDatabase.kt           # Singleton Room database (frameshift_gallery.db)
 │   ├── photos/
+│   │   ├── CaptureDates.kt          # EXIF / file-name capture dates for On This Day
+│   │   ├── PhotoDecoder.kt          # Opens a File or content Uri; decodes upright at a target size
+│   │   ├── PhotoLocation.kt         # pixelLocation / imageModelOf: file path or content URI
+│   │   └── PhotoSource.kt           # isReference, imageModel()
+│   ├── storage/
+│   │   ├── PhotoStore.kt            # The single path into app storage (dedupe, optimize)
+│   │   ├── PhotoOptimizer.kt        # Screen-sized WebP for photos larger than the screen
+│   │   ├── PhotoSizing.kt           # Pure sizing math (cover size, decode size)
+│   │   ├── StorageMigration.kt      # One-time optimization of photos stored by earlier versions
+│   │   └── StorageBudget.kt         # Keeps owned photos under the storage limit
 │   ├── preferences/
 │   │   └── SettingsRepository.kt    # Jetpack DataStore Preferences for rotation state & config
 │   ├── repository/
@@ -25,7 +35,8 @@ app/src/main/java/io/github/snvishna/frameshift/
 │       ├── ImportWorker.kt          # Base: expedited, foreground (dataSync) progress notification
 │       ├── SystemPickerImportWorker.kt # Copies persisted photo-picker URIs into app storage
 │       ├── ShareImportWorker.kt     # Adds a staged share batch to an album (see §3.8)
-│       └── LocalFolderLinkWorker.kt # Links a SAF folder & runs its initial sync
+│       ├── LocalFolderLinkWorker.kt # Links a SAF folder & runs its initial sync
+│       └── StorageOptimizationWorker.kt # Runs StorageMigration once per install
 ├── wallpaper/
 │   ├── WallpaperApplier.kt          # ImageDecoder, rendering (also used for the in-app preview), theme toning & setStream
 │   ├── WallpaperRotator.kt          # Fisher-Yates bag shuffle & strict target isolation
@@ -79,8 +90,8 @@ FrameShift never declares `READ_EXTERNAL_STORAGE` or `READ_MEDIA_IMAGES`. Instea
 1. Persists read access via `contentResolver.takePersistableUriPermission(treeUri, FLAG_GRANT_READ_URI_PERMISSION)`.
 2. Scans root and immediate non-hidden subfolders via `DocumentsContract.buildChildDocumentsUriUsingTree`.
 3. Incrementally diffs discovered `documentId`s against `PhotoEntity.remoteMediaId`:
-   - Newly added images are copied into app-private storage (`filesDir/albums/album_<id>/`) with canonical path confinement checks.
-   - Images removed from the source folder are pruned from both Room and the private cache.
+   - Newly added images are **not copied**: each becomes a `REFERENCE` row whose `sourceUri` is the document URI (`DocumentsContract.buildDocumentUriUsingTree`), read in place through the persisted tree grant. A linked folder uses no app storage (see §3.7).
+   - Images removed from the source folder are removed from Room.
 4. **4-Layer Automatic Sync Triggers:**
    - **Real-time:** `ContentObserver` attached to the active folder's children URI inside `WallpaperRotationService` (debounced by 2.5s to coalesce bursts).
    - **Foreground resume:** Silent `syncAllLocalFoldersSilently()` on `Lifecycle.Event.ON_RESUME`.
@@ -89,10 +100,10 @@ FrameShift never declares `READ_EXTERNAL_STORAGE` or `READ_MEDIA_IMAGES`. Instea
 
 ### 3.2 Google Photos Integration
 - **Android Cloud Photo Picker (`PickMultipleVisualMedia`):** Zero-permission system UI that natively surfaces Google Photos albums via Android's Cloud Media Provider.
-- Picked photos are copied into `filesDir/albums/<id>/` when they are added, so rotation works offline. There is no Google sign-in: the Google Photos Picker API option was removed in 2.2.0, since it needed a Google Cloud OAuth client for each signing key.
+- Picked photos are copied into `filesDir/albums/album_<id>/` through `PhotoStore` when they are added (stored screen-sized, see §3.7), so rotation works offline: a picker grant can lapse and cloud photos may not be on the phone. There is no Google sign-in: the Google Photos Picker API option was removed in 2.2.0, since it needed a Google Cloud OAuth client for each signing key.
 
 ### 3.3 Background Imports (WorkManager)
-User-initiated imports can take minutes (a large pick or folder copies hundreds of photos), so their long-running part runs in WorkManager instead of `viewModelScope` and survives the app being backgrounded, the ViewModel being cleared or the process being killed:
+User-initiated imports can take minutes (a large pick copies hundreds of photos; a folder link scans hundreds), so their long-running part runs in WorkManager instead of `viewModelScope` and survives the app being backgrounded, the ViewModel being cleared or the process being killed:
 
 | Import | Unique work name / policy | ViewModel does first | Worker (`data/work/`) |
 |---|---|---|---|
@@ -106,7 +117,7 @@ User-initiated imports can take minutes (a large pick or folder copies hundreds 
 
 ### 3.4 On This Day
 On a photo's anniversary (same month and day, earlier year), `WallpaperRotator` rotates only through that day's memories, least recently shown first, and leaves the persisted shuffle deck untouched so normal rotation resumes the next day.
-- **Capture dates** are read once per photo by `AlbumRepository.ensureCaptureDates()` from the cached copy's EXIF (`DateTimeOriginal`, then `DateTimeDigitized`, then `DateTime`), falling back to a date in the file name (`IMG_20231213_…`, `PXL_…`, `Screenshot_2023-12-13…`). Imports copy files byte for byte, so EXIF survives for every source.
+- **Capture dates** are read from EXIF (`DateTimeOriginal`, then `DateTimeDigitized`, then `DateTime`), falling back to a date in the file name (`IMG_20231213_…`, `PXL_…`, `Screenshot_2023-12-13…`). `PhotoStore` reads them from the source bytes *before* a photo is transcoded (WebP keeps no EXIF) and stores them with the new row; linked-folder photos are scanned once by `AlbumRepository.ensureCaptureDates()` through the content resolver.
 - They are stored in `photos.captureDate` as a `yyyyMMdd` integer, not an instant: EXIF has no reliable time zone and only the calendar day matters. `NULL` means not yet scanned, `0` means no date found.
 - 29 February photos appear on 28 February in common years. Dates in the future are ignored.
 - Schema version 2 adds the column through a Room `AutoMigration`; `OnThisDayTest` verifies it with `MigrationTestHelper` against the exported schemas.
@@ -121,6 +132,22 @@ An album's phone folders live in the `album_folders` table (`albumId`, `treeUri`
 ### 3.6 Several albums per screen
 Each screen stores a list of albums: `home_album_ids` and `lock_album_ids` (comma-separated) in DataStore, exposed as `RotationSettings.homeAlbumIds` / `lockAlbumIds` and `ScreenSettings.albumIds`. `active_album_id` / `lock_album_id` still hold the first album, so settings read by an older build keep one album; when a list key is missing (pre-2.3 settings) the single album is used. `WallpaperRotator` merges the photos of every album of a screen into one deck. Changing the albums resets that screen's deck. Deleting an album removes it from each screen; a screen left with none moves to another album.
 
+### 3.7 Photo storage
+Every photo row is either `OWNED` (a file in `filesDir/albums/album_<id>/`, counted toward the storage limit) or `REFERENCE` (read in place from `sourceUri`, a linked folder's document URI; `localFilePath` is empty and `byteSize` 0). `PhotoEntity.imageModel()` / `pixelLocation` give loaders a `Uri` or a `File`; album covers (`coverFilePath`) hold either a path or a content URI, and the UI loads them through `imageModelOf()`.
+
+**Owned photos are stored small but crisp.** `PhotoStore.storeOwned()` is the only way into app storage:
+1. Streams the source to the album folder while computing its SHA-256. The hash is of the *source* bytes, so sharing the same photo again is detected as a duplicate even after the stored copy was transcoded.
+2. Reads the capture date from the source (before transcoding).
+3. Unless *Keep original photos* (`RotationSettings.keepOriginalPhotos`) is on, `PhotoOptimizer` sizes the upright (EXIF-oriented) photo to the smallest size that still **covers** the portrait screen when cropped to fill it: `scale = max(screenShort / w, screenLong / h)` (`PhotoSizing.coverSize`). A 4000×3000 landscape on a 1080×2400 phone becomes 3200×2400, a 3000×4000 portrait 1800×2400, a 200 MP photo about 7.7 MP. The screen is the larger of the window bounds and the panel's highest display mode, so switching the phone to a higher resolution later does not leave photos short.
+4. Photos at or below that size are **never upscaled or re-encoded**; their original bytes are kept. Larger ones are decoded straight to the target size (`ImageDecoder.setTargetSize` on API 28+, `BitmapFactory` `inSampleSize` + filtered scale on 24–27, EXIF orientation baked in) and encoded as WebP quality 90 (`WEBP_LOSSY` on API 30+). If the WebP is not smaller than the original, the original is kept.
+5. `byteSize`, `width` and `height` describe the stored file.
+
+Typical 12 MP camera photos shrink about 3–6× (a 200 MP photo about 20×) with no visible loss on the wallpaper: the wallpaper itself is rendered at screen size, so pixels beyond the covering size were never shown. Compression is lossy only once, at import; storing a lossless or encrypted copy would cost space without improving what is shown (app-private storage is already sandboxed and encrypted by the OS).
+
+**Linked folders are read in place** (§3.1). Anything that reads pixels handles both kinds: `WallpaperApplier.applyPhoto()` decodes a `REFERENCE` with `ImageDecoder.createSource(contentResolver, uri)`; `WallpaperRotator` keeps references in the deck and, when one cannot be read at apply time (deleted, access revoked), raises `PhotoUnreadableException` and moves on to the next photo (up to 5 per rotation).
+
+**One-time migration.** `FrameShiftApplication.onCreate()` enqueues `StorageOptimizationWorker` (unique work `storage_optimization`, `KEEP`, battery not low, not expedited) while `storageOptimized` is false. It runs `StorageMigration` over every `OWNED` row: fills in a missing content hash, capture date, size and dimensions; converts copies of linked-folder photos (album has folders, row has `remoteMediaId`) to `REFERENCE` using the first folder that can actually read the document, deleting the copy; and transcodes oversized files in place (new `.webp` written, row updated with `updatePhotoStorage`, then the old file deleted) unless *Keep original photos* is on. Already-optimized `.webp` files are never re-encoded. Album covers pointing at moved files follow them. Each photo's step is saved as it goes, so a stopped run resumes and a second run changes nothing; when complete it sets `storageOptimized` and logs the bytes freed. `PhotoStorageTest` covers storing, references, rotation skipping and the migration.
+
 ### 3.8 Share to FrameShift
 Photos can be added from any app (Gallery, Google Photos, Camera, Files) with Android's share sheet, so there is no need to copy them into a phone folder first.
 
@@ -131,13 +158,25 @@ Photos can be added from any app (Gallery, Google Photos, Camera, Files) with An
 - **Import.** `ShareImportWorker` (an `ImportWorker`, so it has the usual import notification) creates the album if it is new or was deleted meanwhile (`CLOUD_PHOTO_PICKER`; a new album's id is written into the batch so a retried run does not create it twice), stores each staged file with `PhotoStore.storeOwned()`, counts duplicates (bytes the album already has, or the same photo twice in one share), inserts the stored rows with `AlbumRepository.addStoredPhotos()` (also updates cover and sync time), sets the album active if none is, records it with `SettingsRepository.recordShareAlbum()`, runs `StorageBudget.enforce()` and deletes the batch. Batches older than a day (an import that never ran) are deleted when the worker starts. Output: album id, imported, total and `duplicate_count`.
 - **Direct Share.** `ShareShortcuts` (started from `FrameShiftApplication` in `applicationScope`) watches the album list and `recentShareAlbumIds` (debounced 1 s, only republishing when the selection changes) and publishes up to 4 albums — recent share albums first, then the most recently changed (`selectShortcutAlbums()`) — as long-lived sharing shortcuts (`album_<id>`, category `…category.SHARE_TO_ALBUM`, matching `<share-target>` in `res/xml/shortcuts.xml`, declared on `MainActivity`). Icons are a square crop of the album cover downscaled to an adaptive-icon bitmap (108 dp), else the app icon. Shortcuts of deleted albums are removed from the long-lived cache; on Android 13+ they are hidden from the launcher. Choosing an album reports shortcut usage for ranking. When the share arrives through a target (`EXTRA_SHORTCUT_ID`) and the album still exists, the chooser is skipped: the sheet goes straight to the progress state, then the toast. Direct Share targets need Android 10+; older versions show the plain FrameShift entry.
 
+### 3.9 Storage limit and stars
+`StorageBudget` (`data/storage`) keeps the photos FrameShift owns a copy of under the user's limit. It runs after every import (picker, share, linked-folder link via `LocalFolderLinkWorker`) and whenever the limit changes in Settings.
+- **What counts:** only `PhotoStorage.OWNED` rows, by their `byteSize`. `REFERENCE` photos are read in place from a linked folder, use no app storage and are never removed. Sizes use SI units (1 MB = 1,000,000 bytes), as Android shows storage.
+- **Custom limit** (`storageLimitMb` > 0, chosen from 200 MB to 5 GB): owned, unstarred photos are removed oldest *added* first (`AlbumDao.getEvictionCandidates`) until the owned bytes fit.
+- **Auto** (`STORAGE_LIMIT_AUTO`, the default): no fixed limit. Only when the phone's free space (`StatFs` on `filesDir`) is below max(1 GB, 5% of total) are the oldest photos removed until it is back above that. If the volume size cannot be read, nothing is removed.
+- **Never removed:** starred photos (`photos.isFavorite`) and the photos on the home and lock screen right now (`currentHomePhotoId` / `currentLockPhotoId`). If starred photos alone exceed a custom limit, nothing is removed and `EvictionReport.overLimitByFavorites` is set; Settings shows a warning.
+- **Removing** a photo deletes its row, then `PhotoStore.deleteOwnedFile()` (kept while another row still uses the file), and moves an album cover that pointed at a deleted file to the album's first remaining photo. `PhotoDraw` already drops ids missing from a persisted shuffle deck, so removed photos are simply skipped.
+- `enforce()` is serialized with a `Mutex`. `preview(limitMb)` runs the same plan without removing anything; Settings uses it to confirm a lower limit ("This removes your 84 oldest photos. Starred photos stay.").
+- After a removal that the user did not just confirm, `StorageNotifications` posts one silent notification on the Photo Imports channel ("Made room: removed 12 oldest photos"), only when notifications are allowed.
+- **Stars:** a star on every photo tile and in the photo dialog (`AlbumDetailScreen`), on each Home screen card for the photo shown there, and a *Keep* action on the rotation notification (stars the current home photo, or the lock photo when the home screen is not changed). `AlbumRepository.setFavorite()` writes `photos.isFavorite`.
+- **Settings → Storage** shows usage ("412 MB of 500 MB", or "412 MB used" in Auto), photo and starred counts, Auto/Custom with a stepped slider and an "≈ N photos" estimate (average owned photo size, 1.2 MB before any photo is stored), and *Keep original photos* (`keepOriginalPhotos`, applies to photos added from then on). State comes from `FrameShiftViewModel.storageState`.
+- `StorageBudgetTest` covers eviction order, protected photos, reference rows, the starred-over-limit case, Auto with a fake free-space provider, `preview()` = `enforce()`, shared files and covers; `StorageSettingsUiTest` covers the section and its confirmation dialog.
 ---
 
 ## 4. Wallpaper Composition & Target Isolation Pipeline
 
 `WallpaperApplier` processes every wallpaper on `Dispatchers.IO`:
 
-1. **Memory-Safe Decoding:** Uses `ImageDecoder` (API 28+) with EXIF orientation support and target size clamping (`1.25x` display max dimension), falling back to two-pass `BitmapFactory` (`inSampleSize`) on API 24–27.
+1. **Memory-Safe Decoding:** `PhotoDecoder` opens an owned `File` or a linked folder's content `Uri` and decodes it upright with `ImageDecoder` (API 28+), falling back to `BitmapFactory` (`inSampleSize`, filtered scale, EXIF orientation applied by hand) on API 24–27. The target size always **covers** the screen (`PhotoSizing.decodeSize`: `scale = max(reqW / srcW, reqH / srcH)`, never above 1), so a landscape photo cropped to fill a portrait screen is never upscaled; only very long panoramas are capped at 16 MP to bound memory.
 2. **Smart Fit Classifier:**
    - `FitGeometry` computes the share of the photo a full-screen crop would keep (`keep = min(srcRatio, targetRatio) / max(...)`).
    - `SMART_FIT` fills the screen when `keep ≥ 0.88`; otherwise when there are no faces and `keep ≥ 0.5` (3:4 photos fill a ~9:20 phone); or when there are faces, `keep ≥ 0.4` and the face-aware crop contains every prominent face with room around it. Everything else (landscapes, panoramas, spread-out groups) is shown whole.

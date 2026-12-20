@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.snvishna.frameshift.R
+import io.github.snvishna.frameshift.data.photos.imageModelOf
 import io.github.snvishna.frameshift.data.preferences.SystemThemeMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
 import io.github.snvishna.frameshift.ui.theme.TimerMonoFamily
@@ -60,7 +61,6 @@ import io.github.snvishna.frameshift.wallpaper.WallpaperApplier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -86,7 +86,7 @@ fun PhonePreview(
     val isDark = isSystemInDarkTheme()
     val shape = RoundedCornerShape(26.dp)
     val themeColorFilter = remember(systemThemeMode, isDark) { themeColorFilter(systemThemeMode, isDark) }
-    val file = photoPath?.let { File(it) }?.takeIf { it.exists() }
+    val image = imageModelOf(photoPath)
     val resources = LocalResources.current
     val screenRatio = remember(resources) {
         val metrics = resources.displayMetrics
@@ -128,7 +128,7 @@ fun PhonePreview(
         }
 
         AnimatedContent(
-            targetState = file?.absolutePath ?: PLACEHOLDER,
+            targetState = photoPath?.takeIf { image != null } ?: PLACEHOLDER,
             label = "wallpaper_preview",
             modifier = Modifier.fillMaxSize()
         ) { path ->
@@ -153,7 +153,7 @@ fun PhonePreview(
             }
         }
 
-        if (file == null) PlaceholderTint(systemThemeMode, isDark, dimAmount)
+        if (image == null) PlaceholderTint(systemThemeMode, isDark, dimAmount)
         if (isLockScreen) LockScreenOverlay(Modifier.fillMaxSize()) else HomeScreenOverlay(Modifier.fillMaxSize())
     }
 }
@@ -184,7 +184,7 @@ private fun RenderedWallpaper(
         val height = (width / screenRatio).roundToInt()
         val bitmap = withContext(Dispatchers.IO) {
             runCatching {
-                renderer.renderPhoto(File(path), width, height, scaleMode, fillAmount, systemThemeMode, dimAmount, isDark)
+                renderer.renderPhoto(imageModelOf(path) ?: return@runCatching null, width, height, scaleMode, fillAmount, systemThemeMode, dimAmount, isDark)
             }.getOrNull()
         }
         if (bitmap != null) rendered = bitmap.asImageBitmap()
