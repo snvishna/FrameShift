@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -44,6 +45,24 @@ class ManifestPolicyTest {
         assertFalse(requested.contains("android.permission.WRITE_EXTERNAL_STORAGE"))
         assertFalse(requested.contains("android.permission.READ_MEDIA_IMAGES"))
         assertFalse(requested.contains("android.permission.READ_MEDIA_VIDEO"))
+    }
+
+    @Test
+    fun `uninstalling offers to keep app data, since nothing is backed up`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val app = context.packageManager.getApplicationInfo(context.packageName, 0)
+        assertTrue("Auto Backup stays off", app.flags and ApplicationInfo.FLAG_ALLOW_BACKUP == 0)
+        // ApplicationInfo does not expose the flag publicly, so read the manifest's <application>.
+        val application = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+            .apply { isNamespaceAware = true }
+            .newDocumentBuilder()
+            .parse(java.io.File("src/main/AndroidManifest.xml"))
+            .getElementsByTagName("application").item(0) as org.w3c.dom.Element
+        assertEquals(
+            "Android 10+ shows Keep app data on uninstall",
+            "true",
+            application.getAttributeNS("http://schemas.android.com/apk/res/android", "hasFragileUserData")
+        )
     }
 
     @Test
