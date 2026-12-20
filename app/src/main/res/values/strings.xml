@@ -406,4 +406,29 @@
     </plurals>
     <string name="share_no_photos">No photos to add</string>
     <string name="share_failed">Couldn\'t read these photos. Try sharing them again.</string>
+
+    <!-- Moving photos between albums -->
+    <string name="action_move">Move</string>
+    <string name="action_move_to_album">Move to another album</string>
+    <string name="action_select_all">Select all</string>
+    <string name="cd_clear_selection">Clear selection</string>
+    <string name="cd_photo_selected">Selected</string>
+    <plurals name="selection_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="dialog_move_photos_title">
+        <item quantity="one">Move %1$d photo to</item>
+        <item quantity="other">Move %1$d photos to</item>
+    </plurals>
+    <string name="move_new_album">New album</string>
+    <string name="move_new_album_name_label">Album name</string>
+    <string name="move_new_album_create">Create and move</string>
+    <string name="move_no_other_albums">No other albums yet. Create one to move these photos into.</string>
+    <plurals name="snackbar_photos_moved">
+        <item quantity="one">Moved %1$d photo to %2$s.</item>
+        <item quantity="other">Moved %1$d photos to %2$s.</item>
+    </plurals>
+    <string name="snackbar_folder_photos_stay">Photos from a linked folder stay in that folder\'s album.</string>
+    <string name="snackbar_move_failed">Couldn\'t move those photos.</string>
 </resources>

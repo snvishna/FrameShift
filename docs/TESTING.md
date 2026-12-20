@@ -49,6 +49,7 @@ HTML test reports are generated at:
 | `ShareShortcutsTest` | Pure JVM Unit | Which albums become Direct Share targets, and in what order. |
 | `ShareSheetTest` | Robolectric + Compose UI | The album chooser and its progress state. |
 | `StorageBudgetTest` | Robolectric (`SDK 36`) | Eviction order, starred and on-screen photos kept, folder photos ignored, starred-over-limit, Auto mode, `preview()` = `enforce()`, shared files and album covers. |
+| `MovePhotosTest` | Robolectric + Room + Compose UI | Moving photos between albums: files follow the row, stars and order kept, duplicates merged, linked-folder photos left alone, name clashes, covers; long-press selection, *Select all*, the move dialog and moving into a new album. |
 | `StorageSettingsUiTest` | Robolectric + Compose UI | *Settings → Storage* usage, limit confirmation dialog, Auto/Custom, stars on album tiles and Home cards. |
 | `ReadmeScreenshots` | Robolectric native graphics | Renders the README screenshots in `docs/screenshots/`. Skipped unless `-PscreenshotDir` is passed (see below). |
 

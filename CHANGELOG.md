@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Move photos between albums.** In an album, long-press a photo to start selecting (tap more, or *Select all*), then tap **Move** and choose another album or create a new one. A single photo can also be moved from its preview. Moved photos keep their star and their place in the storage limit's order; a photo the other album already has is not stored twice. Photos from a linked folder stay with their folder's album.
+
 ## [2.4.1] - 2026-12-20
 
 ### Added

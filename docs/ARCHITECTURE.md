@@ -54,8 +54,8 @@ app/src/main/java/io/github/snvishna/frameshift/
     │   ├── ScreenSettingsScreen.kt  # One screen's album, timing, fit & dimming (lock: same/own/off)
     │   ├── SettingsScreen.kt        # Grouped app-wide settings: keep running, photos, storage, battery, colors
     │   ├── AlbumsScreen.kt          # Add photos sheet; Home/Lock badges; ⋮ for view/sync/delete
-    │   └── AlbumDetailScreen.kt     # Cached photo grid with quick-apply & management
-    ├── components/                  # PhonePreview, shared settings controls, StorageSection (Settings → Storage)
+    │   └── AlbumDetailScreen.kt     # Cached photo grid with quick-apply, selection & moving
+    ├── components/                  # PhonePreview, shared settings controls, StorageSection (Settings → Storage), MovePhotosDialog
     ├── share/
     │   ├── ShareActivity.kt         # Exported SEND/SEND_MULTIPLE image/* target, translucent sheet host
     │   ├── ShareSheet.kt            # "Add N photos to…" album chooser & progress (Compose)
@@ -126,6 +126,7 @@ On a photo's anniversary (same month and day, earlier year), `WallpaperRotator` 
 
 ### 3.5 Albums with several folders
 An album's phone folders live in the `album_folders` table (`albumId`, `treeUri`, unique together; cascades when the album is deleted). An album can have any number of them and still hold picked photos.
+- `AlbumRepository.movePhotos()` moves stored photos to another album under its own `Mutex`: each file is renamed into the target's `album_<id>` folder (so deleting the old album cannot take it along) and the row's `albumId` and path updated, keeping `addedAt`, the star and the capture date. A photo whose `contentHash` the target already has is merged instead (row dropped, star carried over). `REFERENCE` rows are skipped, since the folder's next sync would bring them back. Covers that left fall back to the album's first remaining photo.
 - `AlbumRepository.syncLocalFolderAlbum()` scans every folder of the album and merges the documents by ID. Photos with a `remoteMediaId` that no folder lists any more are removed, but only when every folder could be read, so a folder whose access lapsed never empties the album. Picked photos (no `remoteMediaId`) are never touched.
 - `unlinkFolder()` deletes the row, releases the persisted tree grant when no other album uses that folder, and re-syncs, which removes that folder's photos.
 - `WallpaperRotationService` keeps one `ContentObserver` per (album, folder).

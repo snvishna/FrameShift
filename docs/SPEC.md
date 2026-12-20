@@ -21,6 +21,7 @@
 | FR-1.6 | Users can share one or more photos from any app (Gallery, Google Photos, Camera, Files) to FrameShift and choose the album they go to, or create a new one, from a sheet shown over the sharing app. | Implemented (`ShareActivity`, `ShareImportWorker`) |
 | FR-1.7 | The most-used albums appear as Direct Share targets in Android's share menu (Android 10+); sharing to one skips the chooser. | Implemented (`ShareShortcuts`) |
 | FR-1.8 | A photo whose bytes an album already holds is not stored again, whether picked or shared. | Implemented (SHA-256 of the source bytes) |
+| FR-1.9 | Users can move one or more stored photos (shared or picked) to another album or a new one: long-press to select in the album grid, or *Move* from a photo's preview. A moved photo keeps its star, capture date and place in the removal order; if the target already holds the same bytes, the moved copy is dropped and its star carried over. Linked-folder photos cannot be moved (the folder's sync would restore them). | Implemented (`AlbumRepository.movePhotos`, `MovePhotosDialog`) |
 
 ### FR-2: Rotation Schedule & Playback
 | ID | Requirement | Status |

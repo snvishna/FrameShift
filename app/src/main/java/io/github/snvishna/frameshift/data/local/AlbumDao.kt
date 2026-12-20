@@ -139,6 +139,10 @@ interface AlbumDao {
     @Query("UPDATE photos SET contentHash = :hash WHERE id = :photoId")
     suspend fun setContentHash(photoId: Long, hash: String)
 
+    /** Moves a photo row to [albumId], pointing it at [path] (its file in that album's folder). */
+    @Query("UPDATE photos SET albumId = :albumId, localFilePath = :path WHERE id = :photoId")
+    suspend fun movePhoto(photoId: Long, albumId: Long, path: String): Int
+
     @Query("SELECT COUNT(*) FROM photos WHERE localFilePath = :path")
     suspend fun countPhotosWithPath(path: String): Int
 }

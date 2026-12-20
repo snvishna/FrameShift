@@ -29,6 +29,10 @@ In Gallery, Google Photos, Camera or Files, select one or more photos, tap **Sha
 
 FrameShift keeps its own copy of shared and picked photos, so you can delete the originals afterwards. Its copy is sized for your screen, not an archive: keep the full-size photo in your gallery if you may want it later, and **star** the copy in FrameShift so the storage limit never removes it. Photos in a *linked folder* are read where they are, so deleting one from the folder removes it from FrameShift too.
 
+## Moving photos between albums
+
+Open an album and long-press a photo to start selecting; tap more photos (or **Select all**), then tap **Move** and choose another album or **New album**. To move just one photo, tap it and use the move button in its preview. Stars come along. Photos from a linked folder can't be moved: they always belong to that folder's album.
+
 ## Storage
 
 **Settings → Storage** shows how much space FrameShift's photos use. **Auto** (the default) removes the oldest photos only when your phone runs low on space; **Custom** sets a limit from 200 MB to 5 GB. Starred photos and the photos on your screens are never removed. **Keep original photos** stores photos exactly as you add them, using more space.
