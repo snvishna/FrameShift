@@ -45,9 +45,12 @@ class ImportWorkersTest {
     fun `system picker worker copies photos, reports counts and sets active album`() = runBlocking {
         val uris = listOf(Uri.parse("content://test.photos/image/1"), Uri.parse("content://test.photos/image/2"))
         val resolver = shadowOf(context.contentResolver)
-        uris.forEach { resolver.registerInputStream(it, ByteArrayInputStream(ByteArray(64) { 7 })) }
+        uris.forEachIndexed { i, uri -> resolver.registerInputStream(uri, ByteArrayInputStream(ByteArray(64) { i.toByte() })) }
+        // The same photo picked twice (identical bytes) is stored once.
+        val duplicate = Uri.parse("content://test.photos/image/1-again")
+        resolver.registerInputStream(duplicate, ByteArrayInputStream(ByteArray(64) { 0 }))
         val listFile = File(ImportWork.pendingImportsDir(context).apply { mkdirs() }, "test.txt")
-        listFile.writeText(uris.joinToString("\n"))
+        listFile.writeText((uris + duplicate).joinToString("\n"))
         assertEquals(null, container.settingsRepository.getCurrentSettings().activeAlbumId)
 
         val worker = TestListenableWorkerBuilder<SystemPickerImportWorker>(context)

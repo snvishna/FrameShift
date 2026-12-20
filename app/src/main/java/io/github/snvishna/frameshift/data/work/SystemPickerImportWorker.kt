@@ -55,6 +55,7 @@ class SystemPickerImportWorker(
 
         val (albumId, count) = imported
         app.container.settingsRepository.setActiveAlbumIfNone(albumId)
+        app.container.storageBudget.enforce()
         return Result.success(
             workDataOf(ImportWork.KEY_ALBUM_ID to albumId, ImportWork.KEY_IMPORTED_COUNT to count)
         )

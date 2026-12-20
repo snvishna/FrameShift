@@ -140,7 +140,15 @@ data class RotationSettings(
     val shuffleQueueIds: List<Long> = emptyList(),
     val sequentialIndex: Int = 0,
     val lockShuffleQueueIds: List<Long> = emptyList(),
-    val lockSequentialIndex: Int = 0
+    val lockSequentialIndex: Int = 0,
+    /** Store photos exactly as received instead of optimizing them to screen size. */
+    val keepOriginalPhotos: Boolean = false,
+    /** Storage limit for photos FrameShift keeps a copy of, in MB. [STORAGE_LIMIT_AUTO] = Auto. */
+    val storageLimitMb: Int = STORAGE_LIMIT_AUTO,
+    /** The one-time optimization of photos stored by earlier versions has run. */
+    val storageOptimized: Boolean = false,
+    /** Albums most recently chosen from the share sheet, most recent first. */
+    val recentShareAlbumIds: List<Long> = emptyList()
 ) {
     /** The home screen's first album (pre-2.3 single album). */
     val activeAlbumId: Long? get() = homeAlbumIds.firstOrNull()
@@ -271,6 +279,10 @@ internal object SettingsKeys {
     val ON_THIS_DAY_ENABLED = booleanPreferencesKey("on_this_day_enabled")
     val KEEP_RUNNING_TIP_DISMISSED = booleanPreferencesKey("keep_running_tip_dismissed")
     val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+    val KEEP_ORIGINAL_PHOTOS = booleanPreferencesKey("keep_original_photos")
+    val STORAGE_LIMIT_MB = intPreferencesKey("storage_limit_mb")
+    val STORAGE_OPTIMIZED = booleanPreferencesKey("storage_optimized_v4")
+    val RECENT_SHARE_ALBUM_IDS = stringPreferencesKey("recent_share_album_ids")
     val CURRENT_HOME_PHOTO_ID = longPreferencesKey("current_home_photo_id")
     val CURRENT_LOCK_PHOTO_ID = longPreferencesKey("current_lock_photo_id")
     val LAST_ROTATED_AT = longPreferencesKey("last_rotated_at")
@@ -390,9 +402,16 @@ internal fun Preferences.toRotationSettings(): RotationSettings {
         shuffleQueueIds = parseQueue(this[k.SHUFFLE_QUEUE]),
         sequentialIndex = this[k.SEQUENTIAL_INDEX] ?: 0,
         lockShuffleQueueIds = parseQueue(this[k.LOCK_SHUFFLE_QUEUE]),
-        lockSequentialIndex = this[k.LOCK_SEQUENTIAL_INDEX] ?: 0
+        lockSequentialIndex = this[k.LOCK_SEQUENTIAL_INDEX] ?: 0,
+        keepOriginalPhotos = this[k.KEEP_ORIGINAL_PHOTOS] ?: false,
+        storageLimitMb = (this[k.STORAGE_LIMIT_MB] ?: STORAGE_LIMIT_AUTO).coerceAtLeast(STORAGE_LIMIT_AUTO),
+        storageOptimized = this[k.STORAGE_OPTIMIZED] ?: false,
+        recentShareAlbumIds = parseQueue(this[k.RECENT_SHARE_ALBUM_IDS])
     )
 }
+
+/** [RotationSettings.storageLimitMb] value meaning Auto: no fixed limit, trim only when the phone runs low. */
+const val STORAGE_LIMIT_AUTO = 0
 
 internal const val MAX_DIM = 0.45f
 
@@ -612,6 +631,28 @@ class SettingsRepository(private val context: Context) {
     suspend fun setOnboardingDone(done: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.ONBOARDING_DONE] = done
+        }
+    }
+
+    suspend fun setKeepOriginalPhotos(keep: Boolean) {
+        context.dataStore.edit { it[SettingsKeys.KEEP_ORIGINAL_PHOTOS] = keep }
+    }
+
+    /** [mb] in MB, or [STORAGE_LIMIT_AUTO]. */
+    suspend fun setStorageLimitMb(mb: Int) {
+        context.dataStore.edit { it[SettingsKeys.STORAGE_LIMIT_MB] = mb.coerceAtLeast(STORAGE_LIMIT_AUTO) }
+    }
+
+    suspend fun setStorageOptimized(done: Boolean) {
+        context.dataStore.edit { it[SettingsKeys.STORAGE_OPTIMIZED] = done }
+    }
+
+    /** Moves [albumId] to the front of the share sheet's recent albums (keeps 8). */
+    suspend fun recordShareAlbum(albumId: Long) {
+        context.dataStore.edit { prefs ->
+            val current = parseQueue(prefs[SettingsKeys.RECENT_SHARE_ALBUM_IDS])
+            val updated = (listOf(albumId) + current.filter { it != albumId }).take(8)
+            prefs[SettingsKeys.RECENT_SHARE_ALBUM_IDS] = updated.joinToString(",")
         }
     }
 

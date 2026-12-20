@@ -14,6 +14,8 @@ import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.local.PhotoEntity
 import io.github.snvishna.frameshift.data.photos.CaptureDates
+import io.github.snvishna.frameshift.data.storage.PhotoStore
+import io.github.snvishna.frameshift.data.storage.StoreOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -34,7 +36,9 @@ data class LocalFolderSyncResult(
 
 class AlbumRepository(
     private val context: Context,
-    private val albumDao: AlbumDao
+    private val albumDao: AlbumDao,
+    /** Where imported photos are stored; the only path into app storage for owned copies. */
+    val photoStore: PhotoStore = PhotoStore(context, albumDao)
 ) {
     private val albumsRootDir: File
         get() = File(context.filesDir, "albums").apply { mkdirs() }
@@ -409,21 +413,21 @@ class AlbumRepository(
         if (uris.isEmpty()) return@withContext Pair(targetAlbumId ?: -1L, 0)
 
         val albumId = targetAlbumId ?: createAlbum(newAlbumName, AlbumSourceType.CLOUD_PHOTO_PICKER)
-        val albumDir = resolveAlbumDir(albumId) ?: throw IllegalStateException("Invalid album directory")
+        resolveAlbumDir(albumId) ?: throw IllegalStateException("Invalid album directory")
         val insertedEntities = mutableListOf<PhotoEntity>()
+        val seenHashes = HashSet<String>()
 
         uris.forEachIndexed { index, uri ->
-            val savedFile = copyUriToAlbumDir(uri, albumDir)
-            if (savedFile != null) {
-                val displayName = queryFileName(uri) ?: savedFile.name
-                insertedEntities.add(
-                    PhotoEntity(
-                        albumId = albumId,
-                        localFilePath = savedFile.absolutePath,
-                        fileName = displayName,
-                        addedAt = System.currentTimeMillis() + index
-                    )
-                )
+            val displayName = queryFileName(uri) ?: "photo.jpg"
+            val outcome = photoStore.storeOwned(albumId, uri, displayName, System.currentTimeMillis() + index)
+            if (outcome is StoreOutcome.Stored) {
+                // The same photo picked twice in one selection is stored once.
+                val hash = outcome.photo.contentHash
+                if (hash == null || seenHashes.add(hash)) {
+                    insertedEntities.add(outcome.photo)
+                } else {
+                    deleteConfinedFile(outcome.photo.localFilePath)
+                }
             }
             onProgress(index + 1, uris.size)
         }
