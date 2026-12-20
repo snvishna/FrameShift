@@ -7,6 +7,7 @@ import io.github.snvishna.frameshift.data.preferences.SettingsRepository
 import io.github.snvishna.frameshift.data.repository.AlbumRepository
 import io.github.snvishna.frameshift.data.storage.StorageBudget
 import io.github.snvishna.frameshift.data.work.ImportWorkScheduler
+import io.github.snvishna.frameshift.ui.share.ShareShortcuts
 import io.github.snvishna.frameshift.wallpaper.RotationScheduler
 import io.github.snvishna.frameshift.wallpaper.WallpaperApplier
 import io.github.snvishna.frameshift.wallpaper.WallpaperRotator
@@ -62,5 +63,6 @@ class FrameShiftApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        ShareShortcuts(this, container.albumRepository, container.settingsRepository).start(container.applicationScope)
     }
 }

@@ -490,4 +490,15 @@ class AlbumRepository(
         val targetCanonical = target.canonicalPath
         return targetCanonical.startsWith(rootCanonical + File.separator)
     }
+
+    /**
+     * Adds photos [PhotoStore.storeOwned] returned as [StoreOutcome.Stored] to [albumId] and makes
+     * the first one the cover. Returns the new row ids.
+     */
+    suspend fun addStoredPhotos(albumId: Long, photos: List<PhotoEntity>): List<Long> {
+        if (photos.isEmpty()) return emptyList()
+        val ids = albumDao.insertPhotos(photos.map { it.copy(albumId = albumId) })
+        albumDao.updateAlbumSync(albumId, System.currentTimeMillis(), photos.first().localFilePath)
+        return ids
+    }
 }

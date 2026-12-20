@@ -24,6 +24,7 @@ app/src/main/java/io/github/snvishna/frameshift/
 │       ├── ImportWork.kt            # Unique work names, data keys & ImportWorkScheduler (enqueue/observe)
 │       ├── ImportWorker.kt          # Base: expedited, foreground (dataSync) progress notification
 │       ├── SystemPickerImportWorker.kt # Copies persisted photo-picker URIs into app storage
+│       ├── ShareImportWorker.kt     # Adds a staged share batch to an album (see §3.8)
 │       └── LocalFolderLinkWorker.kt # Links a SAF folder & runs its initial sync
 ├── wallpaper/
 │   ├── WallpaperApplier.kt          # ImageDecoder, rendering (also used for the in-app preview), theme toning & setStream
@@ -43,6 +44,13 @@ app/src/main/java/io/github/snvishna/frameshift/
     │   ├── AlbumsScreen.kt          # Add photos sheet; Home/Lock badges; ⋮ for view/sync/delete
     │   └── AlbumDetailScreen.kt     # Cached photo grid with quick-apply & management
     ├── components/                  # PhonePreview and shared settings controls
+    ├── share/
+    │   ├── ShareActivity.kt         # Exported SEND/SEND_MULTIPLE image/* target, translucent sheet host
+    │   ├── ShareSheet.kt            # "Add N photos to…" album chooser & progress (Compose)
+    │   ├── ShareViewModel.kt        # Album order, staging, enqueue, Direct Share shortcut skip
+    │   ├── ShareIntents.kt          # Share intent parsing (content:// images only)
+    │   ├── ShareStaging.kt          # noBackupFilesDir/share_staging/<uuid>/ batches
+    │   └── ShareShortcuts.kt        # Direct Share targets for the top albums
     └── theme/
         ├── Color.kt                 # Editorial Darkroom & Alabaster Gallery palettes
         ├── Type.kt                  # Bundled Playfair Display, Plus Jakarta Sans & JetBrains Mono
@@ -112,6 +120,16 @@ An album's phone folders live in the `album_folders` table (`albumId`, `treeUri`
 
 ### 3.6 Several albums per screen
 Each screen stores a list of albums: `home_album_ids` and `lock_album_ids` (comma-separated) in DataStore, exposed as `RotationSettings.homeAlbumIds` / `lockAlbumIds` and `ScreenSettings.albumIds`. `active_album_id` / `lock_album_id` still hold the first album, so settings read by an older build keep one album; when a list key is missing (pre-2.3 settings) the single album is used. `WallpaperRotator` merges the photos of every album of a screen into one deck. Changing the albums resets that screen's deck. Deleting an album removes it from each screen; a screen left with none moves to another album.
+
+### 3.8 Share to FrameShift
+Photos can be added from any app (Gallery, Google Photos, Camera, Files) with Android's share sheet, so there is no need to copy them into a phone folder first.
+
+- **Share target.** `ui/share/ShareActivity` is exported with `ACTION_SEND` / `ACTION_SEND_MULTIPLE` filters for `image/*`. It uses a translucent theme (`Theme.FrameShift.Share`) so its Compose `ModalBottomSheet` opens over the sharing app, an empty `taskAffinity` and `excludeFromRecents` so it never joins the app's task or Recents, and the standard launch mode (each share is its own short-lived sheet). `ManifestPolicyTest` checks that it and `MainActivity` are the only exported app activities and that the share filter matches images only. No storage permission is involved: the sharing app grants read access to the URIs it shares.
+- **Parsing.** `parseShareIntent()` reads `EXTRA_STREAM` (falling back to `ClipData`), keeps only `content://` URIs whose type (from `ContentResolver.getType`, else the intent type) is `image/*`, and drops repeats. Videos in a mixed share are ignored; `file://` URIs are refused so another app cannot make FrameShift copy one of its own private files.
+- **Chooser.** "Add N photos to…" with a thumbnail strip, then *New album* (inline name field, default "Shared <date>"), then every album: those in `recentShareAlbumIds` first (most recent first), the rest newest first (`orderAlbumsForShare()`), each with cover, name and photo count.
+- **Staging, then a worker.** Share grants last only while the receiving activity lives, so once an album is chosen the sheet shows a progress state while `ShareStaging` copies the raw bytes of every URI (on `Dispatchers.IO`) to `noBackupFilesDir/share_staging/<uuid>/` (`0000.img`, … plus `manifest.tsv` with each photo's `OpenableColumns.DISPLAY_NAME`). It then enqueues `ShareImportWorker` (unique work `import_share`, `APPEND_OR_REPLACE`, expedited), shows a toast ("Adding 3 photos to Beach") and finishes. Dismissing the sheet is blocked while copying.
+- **Import.** `ShareImportWorker` (an `ImportWorker`, so it has the usual import notification) creates the album if it is new or was deleted meanwhile (`CLOUD_PHOTO_PICKER`; a new album's id is written into the batch so a retried run does not create it twice), stores each staged file with `PhotoStore.storeOwned()`, counts duplicates (bytes the album already has, or the same photo twice in one share), inserts the stored rows with `AlbumRepository.addStoredPhotos()` (also updates cover and sync time), sets the album active if none is, records it with `SettingsRepository.recordShareAlbum()`, runs `StorageBudget.enforce()` and deletes the batch. Batches older than a day (an import that never ran) are deleted when the worker starts. Output: album id, imported, total and `duplicate_count`.
+- **Direct Share.** `ShareShortcuts` (started from `FrameShiftApplication` in `applicationScope`) watches the album list and `recentShareAlbumIds` (debounced 1 s, only republishing when the selection changes) and publishes up to 4 albums — recent share albums first, then the most recently changed (`selectShortcutAlbums()`) — as long-lived sharing shortcuts (`album_<id>`, category `…category.SHARE_TO_ALBUM`, matching `<share-target>` in `res/xml/shortcuts.xml`, declared on `MainActivity`). Icons are a square crop of the album cover downscaled to an adaptive-icon bitmap (108 dp), else the app icon. Shortcuts of deleted albums are removed from the long-lived cache; on Android 13+ they are hidden from the launcher. Choosing an album reports shortcut usage for ranking. When the share arrives through a target (`EXTRA_SHORTCUT_ID`) and the album still exists, the chooser is skipped: the sheet goes straight to the progress state, then the toast. Direct Share targets need Android 10+; older versions show the plain FrameShift entry.
 
 ---
 
