@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-20
+
+### Added
+- **Share to FrameShift.** In Gallery, Google Photos, Camera or Files, pick photos, tap *Share* and choose *FrameShift*. A small sheet opens over the app so you can choose an album or make a new one. No more copying photos into a folder first.
+- **Albums in the share menu.** On Android 10 and later, your most-used albums appear right in Android's share menu (*FrameShift › Beach*), so one tap adds the photos.
+- **Storage limit.** *Settings → Storage* shows how much space your photos use.
+  - *Auto* (the default) removes your oldest photos only when your phone runs low on space.
+  - *Custom* sets a limit from 200 MB to 5 GB and shows about how many photos fit.
+  - Lowering the limit tells you how many photos it would remove before it removes them.
+- **Stars.** Star a photo in an album, on the Home screen, or with *Keep* on the notification. Starred photos and the photos on your screens right now are never removed to make room.
+- **Keep original photos** in *Settings → Storage*, if you'd rather store photos exactly as you add them.
+
+### Changed
+- **Photos take far less space.** Photos are stored at your screen's resolution instead of the camera's. A 12 MP photo drops from 3–5 MB to about 1–2 MB, and a 50 MP photo from up to 15 MB. Wallpapers look the same: every pixel your screen can show is kept. Photos you already have are shrunk once in the background after you update.
+- **Linked folders are no longer copied.** FrameShift reads their photos where they are, so a linked folder takes almost no extra space. Copies made by earlier versions are removed after the update.
+- **The same photo is stored only once.** Adding or sharing a photo an album already has is skipped.
+
+### Fixed
+- Landscape photos that fill a tall screen are slightly sharper; they were stretched a little before.
+- On Android 7–8.1, photos taken sideways now show upright.
+
 ## [2.3.0] - 2026-12-16
 
 ### Added
