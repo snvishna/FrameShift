@@ -1,5 +1,6 @@
 package io.github.snvishna.frameshift.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -51,8 +52,30 @@ data class PhotoEntity(
      * Capture date as `yyyyMMdd` (see [io.github.snvishna.frameshift.data.photos.CaptureDates]).
      * `null` means not scanned yet; `0` means scanned and no date was found.
      */
-    val captureDate: Int? = null
+    val captureDate: Int? = null,
+    /** Starred photos are never removed to stay under the storage limit. */
+    @ColumnInfo(defaultValue = "0") val isFavorite: Boolean = false,
+    /** Bytes this photo uses in app storage (0 for [PhotoStorage.REFERENCE] photos). */
+    @ColumnInfo(defaultValue = "0") val byteSize: Long = 0L,
+    /** SHA-256 (hex) of the source bytes, used to skip duplicates. `null` for older rows. */
+    val contentHash: String? = null,
+    /** [PhotoStorage] name: whether FrameShift owns a copy or reads the photo where it is. */
+    @ColumnInfo(defaultValue = "OWNED") val storage: String = PhotoStorage.OWNED.name,
+    /** For [PhotoStorage.REFERENCE] photos, the content URI the photo is read from. */
+    val sourceUri: String? = null,
+    /** Pixel size of the stored image (0 when unknown). */
+    @ColumnInfo(defaultValue = "0") val width: Int = 0,
+    @ColumnInfo(defaultValue = "0") val height: Int = 0
 )
+
+/** Where a photo's pixels live. */
+enum class PhotoStorage {
+    /** A copy in app-private storage at [PhotoEntity.localFilePath]; counts toward the storage limit. */
+    OWNED,
+
+    /** Read in place from [PhotoEntity.sourceUri] (a linked folder); uses no app storage. */
+    REFERENCE
+}
 
 /**
  * A phone folder (Storage Access Framework tree) that feeds an album. An album can have several,

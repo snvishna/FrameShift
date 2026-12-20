@@ -10,11 +10,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [AlbumEntity::class, PhotoEntity::class, AlbumFolderEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
     autoMigrations = [
         // 2: photos.captureDate for On This Day
-        AutoMigration(from = 1, to = 2)
+        AutoMigration(from = 1, to = 2),
+        // 4: storage limit, stars, duplicate detection and in-place (reference) photos
+        AutoMigration(from = 3, to = 4)
     ]
 )
 abstract class AppDatabase : RoomDatabase() {
