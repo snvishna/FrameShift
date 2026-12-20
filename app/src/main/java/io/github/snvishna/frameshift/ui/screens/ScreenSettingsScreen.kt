@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
+import io.github.snvishna.frameshift.data.photos.imageModelOf
+import io.github.snvishna.frameshift.data.photos.pixelLocation
 import io.github.snvishna.frameshift.data.preferences.IntervalUnit
 import io.github.snvishna.frameshift.data.preferences.LockMode
 import io.github.snvishna.frameshift.data.preferences.Screen
@@ -51,7 +53,6 @@ import io.github.snvishna.frameshift.ui.components.PhonePreview
 import io.github.snvishna.frameshift.ui.components.ScaleModeChooser
 import io.github.snvishna.frameshift.ui.components.SettingsSection
 import io.github.snvishna.frameshift.ui.components.SettingsToggleRow
-import java.io.File
 
 /** Everything about one screen: whether FrameShift changes it, which photos, how often, fit and dim. */
 @Composable
@@ -95,7 +96,7 @@ fun ScreenSettingsScreen(
 
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 PhonePreview(
-                    photoPath = currentPhoto?.localFilePath
+                    photoPath = currentPhoto?.pixelLocation
                         ?: uiState.albums.firstOrNull { it.id == (previewConfig.albumId ?: settings.activeAlbumId) }?.coverFilePath,
                     isLockScreen = screen == Screen.LOCK,
                     scaleMode = previewConfig.scaleMode,
@@ -224,7 +225,7 @@ private fun AlbumThumb(album: AlbumWithCount) {
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier.size(44.dp)
     ) {
-        val cover = album.coverFilePath?.let { File(it) }?.takeIf { it.exists() }
+        val cover = imageModelOf(album.coverFilePath)
         if (cover != null) {
             AsyncImage(
                 model = cover,

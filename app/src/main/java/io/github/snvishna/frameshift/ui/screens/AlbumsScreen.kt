@@ -77,11 +77,11 @@ import coil.compose.AsyncImage
 import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
+import io.github.snvishna.frameshift.data.photos.imageModelOf
 import io.github.snvishna.frameshift.data.preferences.LockMode
 import io.github.snvishna.frameshift.data.preferences.RotationSettings
 import io.github.snvishna.frameshift.ui.FrameShiftUiState
 import io.github.snvishna.frameshift.ui.components.BackTitleBar
-import java.io.File
 
 @Composable
 fun AlbumsScreen(
@@ -396,7 +396,7 @@ private fun ChooseAlbumRow(
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
-                val cover = coverPath?.let { File(it) }?.takeIf { it.exists() }
+                val cover = imageModelOf(coverPath)
                 if (cover != null) {
                     AsyncImage(
                         model = cover,
@@ -587,7 +587,7 @@ private fun AlbumListCard(
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
-                    val coverFile = album.coverFilePath?.let { File(it) }?.takeIf { it.exists() }
+                    val coverFile = imageModelOf(album.coverFilePath)
                     if (coverFile != null) {
                         AsyncImage(
                             model = coverFile,

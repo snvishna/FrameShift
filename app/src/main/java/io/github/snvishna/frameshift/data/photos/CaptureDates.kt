@@ -1,5 +1,6 @@
 package io.github.snvishna.frameshift.data.photos
 
+import android.content.Context
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import java.util.Calendar
@@ -27,11 +28,23 @@ object CaptureDates {
     private val FILE_NAME_DATE = Regex("""(?<!\d)((?:19|20)\d{2})[-_.]?(\d{2})[-_.]?(\d{2})(?!\d)""")
 
     /** Reads the capture date of [file], falling back to a date in [fileName]; [UNKNOWN] if neither has one. */
-    fun read(file: File, fileName: String, todayKey: Int = todayKey()): Int {
-        val fromExif = runCatching {
-            val exif = ExifInterface(file)
-            EXIF_TAGS.firstNotNullOfOrNull { tag -> exif.getAttribute(tag)?.let(::parseExifDate) }
-        }.getOrNull()
+    fun read(file: File, fileName: String, todayKey: Int = todayKey()): Int =
+        fromExif(runCatching { ExifInterface(file) }.getOrNull(), fileName, todayKey)
+
+    /**
+     * Reads the capture date of [model] (a [File] or a linked folder's content URI, see
+     * [PhotoDecoder.openStream]), falling back to a date in [fileName].
+     */
+    fun read(context: Context, model: Any, fileName: String, todayKey: Int = todayKey()): Int {
+        if (model is File) return read(model, fileName, todayKey)
+        val exif = runCatching { PhotoDecoder.openStream(context, model)?.use { ExifInterface(it) } }.getOrNull()
+        return fromExif(exif, fileName, todayKey)
+    }
+
+    private fun fromExif(exif: ExifInterface?, fileName: String, todayKey: Int): Int {
+        val fromExif = exif?.let {
+            runCatching { EXIF_TAGS.firstNotNullOfOrNull { tag -> it.getAttribute(tag)?.let(::parseExifDate) } }.getOrNull()
+        }
         return (fromExif ?: parseFileNameDate(fileName))
             ?.takeIf { it <= todayKey }
             ?: UNKNOWN

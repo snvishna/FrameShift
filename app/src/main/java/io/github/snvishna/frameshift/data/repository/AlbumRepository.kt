@@ -13,7 +13,9 @@ import io.github.snvishna.frameshift.data.local.AlbumFolderEntity
 import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.local.PhotoEntity
+import io.github.snvishna.frameshift.data.local.PhotoStorage
 import io.github.snvishna.frameshift.data.photos.CaptureDates
+import io.github.snvishna.frameshift.data.photos.pixelLocation
 import io.github.snvishna.frameshift.data.storage.PhotoStore
 import io.github.snvishna.frameshift.data.storage.StoreOutcome
 import kotlinx.coroutines.Dispatchers
@@ -23,9 +25,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
-import java.util.UUID
 
 data class LocalFolderSyncResult(
     val albumId: Long,
@@ -79,7 +79,12 @@ class AlbumRepository(
     suspend fun ensureCaptureDates(albumId: Long) = withContext(Dispatchers.IO) {
         val todayKey = CaptureDates.todayKey()
         albumDao.getPhotosMissingCaptureDate(albumId).forEach { photo ->
-            val date = CaptureDates.read(File(photo.localFilePath), photo.fileName, todayKey)
+            // Linked-folder photos are read in place through the content resolver.
+            val model: Any = photo.sourceUri
+                ?.takeIf { photo.storage == PhotoStorage.REFERENCE.name && it.isNotBlank() }
+                ?.let(Uri::parse)
+                ?: File(photo.localFilePath)
+            val date = CaptureDates.read(context, model, photo.fileName, todayKey)
             albumDao.setCaptureDate(photo.id, date)
         }
     }
@@ -124,7 +129,7 @@ class AlbumRepository(
         albumDao.deletePhotoById(photo.id)
         deleteConfinedFile(photo.localFilePath)
         val remaining = albumDao.getPhotosInAlbum(photo.albumId)
-        albumDao.updateAlbumCover(photo.albumId, remaining.firstOrNull()?.localFilePath)
+        albumDao.updateAlbumCover(photo.albumId, remaining.firstOrNull()?.pixelLocation)
     }
 
     /**
@@ -220,9 +225,6 @@ class AlbumRepository(
             ?: return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_album_not_found)))
         val folders = albumDao.getFolders(albumId)
 
-        val albumDir = resolveAlbumDir(albumId)
-            ?: return@withContext Result.failure(IllegalStateException(context.getString(R.string.error_invalid_cache_directory)))
-
         // Scan every folder. One that cannot be read (access revoked, card removed) must not make
         // its photos disappear, so nothing is removed unless every folder was read.
         var anyFolderUnreadable = false
@@ -249,7 +251,7 @@ class AlbumRepository(
 
         val activeDocIds = discoveredDocs.keys
 
-        // Remove cached items whose source files were deleted from the phone folders
+        // Remove photos whose source files were deleted from the phone folders
         var removedCount = 0
         if (!anyFolderUnreadable) existingPhotos.forEach { photo ->
             val docId = photo.remoteMediaId
@@ -260,24 +262,23 @@ class AlbumRepository(
             }
         }
 
-        // Import newly added images from the phone folder
+        // Add newly placed images. They are read in place from the folder (no copy, no app
+        // storage), through the persisted tree grant.
         val newDocs = discoveredDocs.values.filter { it.docId !in existingByDocId }
-        val insertedEntities = mutableListOf<PhotoEntity>()
-        newDocs.forEachIndexed { idx, doc ->
-            val savedFile = copyUriToAlbumDir(doc.documentUri, albumDir)
-            if (savedFile != null) {
-                insertedEntities.add(
-                    PhotoEntity(
-                        albumId = albumId,
-                        localFilePath = savedFile.absolutePath,
-                        fileName = doc.displayName,
-                        remoteMediaId = doc.docId,
-                        addedAt = System.currentTimeMillis() + idx
-                    )
-                )
-            }
-            onProgress(idx + 1, newDocs.size)
+        val now = System.currentTimeMillis()
+        val insertedEntities = newDocs.mapIndexed { idx, doc ->
+            PhotoEntity(
+                albumId = albumId,
+                localFilePath = "",
+                fileName = doc.displayName,
+                remoteMediaId = doc.docId,
+                addedAt = now + idx,
+                byteSize = 0L,
+                storage = PhotoStorage.REFERENCE.name,
+                sourceUri = doc.documentUri.toString()
+            )
         }
+        if (newDocs.isNotEmpty()) onProgress(newDocs.size, newDocs.size)
 
         if (insertedEntities.isNotEmpty()) {
             albumDao.insertPhotos(insertedEntities)
@@ -287,7 +288,7 @@ class AlbumRepository(
         albumDao.updateAlbumSync(
             albumId = albumId,
             timestamp = System.currentTimeMillis(),
-            coverPath = finalPhotos.firstOrNull()?.localFilePath
+            coverPath = finalPhotos.firstOrNull()?.pixelLocation
         )
 
         Result.success(
@@ -443,22 +444,6 @@ class AlbumRepository(
         Pair(albumId, insertedEntities.size)
     }
 
-    private fun copyUriToAlbumDir(uri: Uri, albumDir: File): File? {
-        return runCatching {
-            val targetFile = File(albumDir, "img_${UUID.randomUUID()}.jpg")
-            if (!isPathConfined(targetFile, albumsRootDir)) return null
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(targetFile).use { output ->
-                    input.copyTo(output)
-                }
-            } ?: return null
-            if (targetFile.length() > 0L) targetFile else {
-                targetFile.delete()
-                null
-            }
-        }.getOrNull()
-    }
-
     private fun queryFileName(uri: Uri): String? {
         return runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
@@ -479,6 +464,7 @@ class AlbumRepository(
     }
 
     private fun deleteConfinedFile(path: String) {
+        if (path.isBlank()) return
         val file = File(path)
         if (isPathConfined(file, albumsRootDir) && file.exists()) {
             file.delete()

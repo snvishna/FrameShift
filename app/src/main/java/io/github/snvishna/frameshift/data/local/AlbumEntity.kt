@@ -24,6 +24,7 @@ data class AlbumEntity(
     val localTreeUri: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val lastSyncedAt: Long = System.currentTimeMillis(),
+    /** The cover photo's pixel location: a file path, or a content URI for a linked-folder photo. */
     val coverFilePath: String? = null
 )
 
@@ -103,7 +104,9 @@ data class AlbumFolderEntity(
 data class PhotoToScan(
     val id: Long,
     val localFilePath: String,
-    val fileName: String
+    val fileName: String,
+    val storage: String = PhotoStorage.OWNED.name,
+    val sourceUri: String? = null
 )
 
 data class AlbumWithCount(
