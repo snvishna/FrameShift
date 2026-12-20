@@ -29,7 +29,7 @@ class ShareImportWorker(
     params: WorkerParameters
 ) : ImportWorker(appContext, params) {
 
-    override val notificationId: Int = 4210
+    override val notificationId: Int = 4211
     override val notificationTitleRes: Int = R.string.notif_import_photos_title
 
     override suspend fun runImport(app: FrameShiftApplication): Result {
