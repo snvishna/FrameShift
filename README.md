@@ -23,7 +23,8 @@
 ## Features
 
 - **Two taps to start.** Choose a folder or pick photos, and your wallpaper starts changing right away. Tap a screen to change its album or how often it changes.
-- **Auto-syncing folders.** Link any folder on your phone; photos you add later join the rotation automatically. Uses the Storage Access Framework, so FrameShift never asks for broad storage permission.
+- **Share to FrameShift.** Share photos from Gallery, Google Photos or Camera and pick the album they go to. Your top albums also appear directly in Android's share menu.
+- **Auto-syncing folders.** Link any folder on your phone; photos you add later join the rotation automatically. Photos are read where they are, so a linked folder takes almost no extra space. Uses the Storage Access Framework, so FrameShift never asks for broad storage permission.
 - **Google Photos.** Pick photos with Android's built-in photo picker, which includes Google Photos. No sign-in or setup.
 - **Separate home and lock screens.** Give each screen its own album, timing, fit and dimming (say, people on the home screen and scenery on the lock screen), keep them in step, or leave one untouched.
 - **Any interval** from 5 seconds to a week, with one-tap picks like 1 hour, 12 hours, 1 day and 1 week, with a no-repeat shuffle that shows every photo once before reshuffling.
@@ -31,7 +32,8 @@
 - **Smart framing.** Landscape photos are shown whole over a blurred backdrop instead of being cropped into a portrait screen; portraits fill the screen, and on-device face detection keeps heads from being cut off.
 - **Theme aware.** Optionally softens highlights in dark mode and harmonizes with Material You colors on Android 12+.
 - **Battery conscious.** Pauses while the screen is off and under Battery Saver; intervals of 15 minutes or more run on WorkManager with no persistent service.
-- **Private by design.** No accounts, analytics or ads. Photos are copied into app-private storage; originals are never modified.
+- **Small on your phone, sharp on your screen.** Shared and picked photos are stored at your screen's resolution, usually a third of the original size or less, with no visible difference. Set a storage limit or leave it on Auto; the oldest photos make room, and starred photos are always kept.
+- **Private by design.** No accounts, analytics or ads. Shared and picked photos are kept in app-private storage; originals are never modified.
 
 ## Install
 
