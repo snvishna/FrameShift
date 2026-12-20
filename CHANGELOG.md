@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-20
+
+### Added
+- **Keep your photos when you uninstall.** On Android 10 and later, uninstalling FrameShift now offers *Keep app data*. Tick it, and your shared photos, albums, stars and settings are all there again when you reinstall FrameShift. Updates installed over the app always keep everything.
+
 ## [2.4.0] - 2026-12-20
 
 ### Added

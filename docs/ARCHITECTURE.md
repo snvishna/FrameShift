@@ -208,3 +208,5 @@ Photos can be added from any app (Gallery, Google Photos, Camera, Files) with An
 ## 6. Backup Policy
 
 Auto Backup and device-to-device transfer are disabled (`allowBackup="false"` plus exclude-all `data_extraction_rules.xml`). The Room database stores absolute cache paths and Storage Access Framework grants that are meaningless after a restore, and the photo cache would routinely exceed the 25 MB Auto Backup quota, which causes the entire backup to be skipped.
+
+Because nothing is backed up, the manifest sets `android:hasFragileUserData="true"`. On Android 10+ the system uninstall dialog then offers *Keep app data*; if the user ticks it, the database, settings and owned photos survive and a reinstall of the same package signed with the same key continues where it left off. Updates installed over the app always keep its data.

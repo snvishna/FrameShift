@@ -27,12 +27,16 @@
         Backup is disabled on purpose: the database stores absolute cache paths and Storage Access
         Framework grants that are not valid after restore, and the photo cache can easily exceed
         the 25 MB Auto Backup quota (which makes the whole backup fail).
+
+        hasFragileUserData: since there is no backup, Android 10+ offers "Keep app data" when
+        FrameShift is uninstalled, so shared photos, albums and stars survive a reinstall.
     -->
     <application
         android:name=".FrameShiftApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
+        android:hasFragileUserData="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
