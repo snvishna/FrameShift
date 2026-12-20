@@ -25,6 +25,7 @@
 
 - **Two taps to start.** Choose a folder or pick photos, and your wallpaper starts changing right away. Tap a screen to change its album or how often it changes.
 - **Share to FrameShift.** Found a photo you love? Share it from Gallery, Google Photos, Camera or Files and pick the album it goes to. Your top albums appear right in Android's share menu, so it's one tap.
+- **Organize as you go.** Long-press photos in an album to select them and move them to another album, or to a new one.
 - **Auto-syncing folders.** Link any folder on your phone; photos you add later join the rotation automatically. Photos are read where they are, so a linked folder takes almost no extra space. Uses the Storage Access Framework, so FrameShift never asks for broad storage permission.
 - **Google Photos.** Pick photos with Android's built-in photo picker, which includes Google Photos. No sign-in or setup.
 - **Separate home and lock screens.** Give each screen its own album, timing, fit and dimming (say, people on the home screen and scenery on the lock screen), keep them in step, or leave one untouched.

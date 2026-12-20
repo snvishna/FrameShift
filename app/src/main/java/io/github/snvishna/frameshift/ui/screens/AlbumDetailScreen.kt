@@ -2,7 +2,10 @@ package io.github.snvishna.frameshift.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +27,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Close
@@ -72,10 +78,12 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import io.github.snvishna.frameshift.data.local.AlbumFolderEntity
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
+import io.github.snvishna.frameshift.data.local.PhotoStorage
+import io.github.snvishna.frameshift.ui.components.MovePhotosDialog
 import io.github.snvishna.frameshift.data.local.PhotoEntity
 import io.github.snvishna.frameshift.data.photos.imageModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun AlbumDetailScreen(
     album: AlbumWithCount?,
@@ -92,8 +100,24 @@ fun AlbumDetailScreen(
     folders: List<AlbumFolderEntity> = emptyList(),
     onLinkFolder: () -> Unit = {},
     onUnlinkFolder: (treeUri: String) -> Unit = {},
-    onToggleFavorite: (PhotoEntity) -> Unit = {}
+    onToggleFavorite: (PhotoEntity) -> Unit = {},
+    /** The albums photos can be moved to (every album but this one). */
+    otherAlbums: List<AlbumWithCount> = emptyList(),
+    onMovePhotos: (photoIds: List<Long>, targetAlbumId: Long) -> Unit = { _, _ -> },
+    onMovePhotosToNewAlbum: (photoIds: List<Long>, name: String) -> Unit = { _, _ -> },
+    /** A linked-folder photo was long-pressed; it cannot be moved. */
+    onFolderPhotoLongPress: () -> Unit = {}
 ) {
+    // Long-press starts selecting; photos from linked folders cannot be selected (they belong
+    // to their folder, whose next sync would bring them back).
+    var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
+    // Drop ids of photos that left (moved, removed) while selected.
+    val liveSelection = selectedIds.filterTo(LinkedHashSet()) { id -> photos.any { it.id == id } }
+    val selecting = liveSelection.isNotEmpty()
+    var photosToMove by remember { mutableStateOf<List<Long>?>(null) }
+    BackHandler(enabled = selecting) { selectedIds = emptySet() }
+    val movableIds = photos.filter { it.isMovable }.map { it.id }
+
     var inspectedPhoto by remember { mutableStateOf<PhotoEntity?>(null) }
     var folderToUnlink by remember { mutableStateOf<AlbumFolderEntity?>(null) }
     var showRenameDialog by remember { mutableStateOf(false) }
@@ -108,18 +132,33 @@ fun AlbumDetailScreen(
                     containerColor = MaterialTheme.colorScheme.background
                 ),
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("album_detail_back")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.cd_back)
-                        )
+                    if (selecting) {
+                        IconButton(
+                            onClick = { selectedIds = emptySet() },
+                            modifier = Modifier.testTag("clear_selection_button")
+                        ) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cd_clear_selection))
+                        }
+                    } else {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.testTag("album_detail_back")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.cd_back)
+                            )
+                        }
                     }
                 },
                 title = {
-                    Column {
+                    if (selecting) {
+                        Text(
+                            text = pluralStringResource(R.plurals.selection_count, liveSelection.size, liveSelection.size),
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.testTag("selection_title")
+                        )
+                    } else Column {
                         Text(
                             text = album?.name ?: stringResource(R.string.album_detail_fallback_title),
                             style = MaterialTheme.typography.titleLarge,
@@ -134,6 +173,29 @@ fun AlbumDetailScreen(
                     }
                 },
                 actions = {
+                    if (selecting) {
+                        if (liveSelection.size < movableIds.size) {
+                            IconButton(
+                                onClick = { selectedIds = movableIds.toSet() },
+                                modifier = Modifier.testTag("select_all_button")
+                            ) {
+                                Icon(Icons.Filled.SelectAll, contentDescription = stringResource(R.string.action_select_all))
+                            }
+                        }
+                        TextButton(
+                            onClick = { photosToMove = liveSelection.toList() },
+                            modifier = Modifier.testTag("move_selected_button")
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.DriveFileMove,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.action_move))
+                        }
+                        return@TopAppBar
+                    }
                     IconButton(
                         onClick = { showRenameDialog = true },
                         modifier = Modifier.testTag("rename_album_button")
@@ -196,12 +258,34 @@ fun AlbumDetailScreen(
                 }
                 items(photos, key = { it.id }) { photo ->
                     val isCurrent = photo.id == currentHomePhotoId || photo.id == currentLockPhotoId
+                    val isSelected = photo.id in liveSelection
+                    val toggleSelection = {
+                        if (photo.isMovable) {
+                            selectedIds = if (isSelected) liveSelection - photo.id else liveSelection + photo.id
+                        } else {
+                            onFolderPhotoLongPress()
+                        }
+                    }
+                    val tileShape = RoundedCornerShape(14.dp)
                     Box(
                         modifier = Modifier
                             .aspectRatio(3f / 4f)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(tileShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable { inspectedPhoto = photo }
+                            .then(
+                                if (isSelected) {
+                                    Modifier.border(3.dp, MaterialTheme.colorScheme.primary, tileShape)
+                                } else Modifier
+                            )
+                            .combinedClickable(
+                                onClick = {
+                                    when {
+                                        !selecting -> inspectedPhoto = photo
+                                        photo.isMovable -> toggleSelection()
+                                    }
+                                },
+                                onLongClick = toggleSelection
+                            )
                             .testTag("photo_tile_${photo.id}")
                     ) {
                         AsyncImage(
@@ -217,6 +301,19 @@ fun AlbumDetailScreen(
                                 .align(Alignment.BottomEnd)
                                 .testTag("star_photo_${photo.id}")
                         )
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = stringResource(R.string.cd_photo_selected),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(6.dp)
+                                    .background(MaterialTheme.colorScheme.surface, CircleShape)
+                                    .size(22.dp)
+                                    .testTag("selected_mark_${photo.id}")
+                            )
+                        }
                         if (isCurrent) {
                             Surface(
                                 modifier = Modifier
@@ -314,6 +411,20 @@ fun AlbumDetailScreen(
                             onImage = false,
                             modifier = Modifier.testTag("star_single_photo_button")
                         )
+                        if (photo.isMovable) {
+                            IconButton(
+                                onClick = {
+                                    photosToMove = listOf(photo.id)
+                                    inspectedPhoto = null
+                                },
+                                modifier = Modifier.testTag("move_single_photo_button")
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.DriveFileMove,
+                                    contentDescription = stringResource(R.string.action_move_to_album)
+                                )
+                            }
+                        }
                         OutlinedButton(
                             onClick = {
                                 onRemovePhoto(photo)
@@ -331,6 +442,24 @@ fun AlbumDetailScreen(
                     Text(stringResource(R.string.action_close))
                 }
             }
+        )
+    }
+
+    photosToMove?.let { ids ->
+        MovePhotosDialog(
+            photoCount = ids.size,
+            albums = otherAlbums,
+            onMoveTo = { target ->
+                onMovePhotos(ids, target)
+                photosToMove = null
+                selectedIds = emptySet()
+            },
+            onMoveToNewAlbum = { name ->
+                onMovePhotosToNewAlbum(ids, name)
+                photosToMove = null
+                selectedIds = emptySet()
+            },
+            onDismiss = { photosToMove = null }
         )
     }
 
@@ -462,6 +591,10 @@ internal fun FavoriteToggle(
         }
     }
 }
+
+/** Stored photos can move between albums; linked-folder photos belong to their folder. */
+private val PhotoEntity.isMovable: Boolean
+    get() = storage != PhotoStorage.REFERENCE.name
 
 /** Gold, for starred photos on any background. */
 internal val StarColor = Color(0xFFFFC107)

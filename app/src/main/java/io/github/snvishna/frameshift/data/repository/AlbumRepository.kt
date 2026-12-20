@@ -27,6 +27,16 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
+/** What [AlbumRepository.movePhotos] did. */
+data class MovePhotosResult(
+    /** Photos now in the target album. */
+    val movedCount: Int = 0,
+    /** Photos the target album already had (same bytes): the moved copy was dropped, its star kept. */
+    val mergedCount: Int = 0,
+    /** Photos from a linked folder, which stay with the folder's album. */
+    val folderPhotoCount: Int = 0
+)
+
 data class LocalFolderSyncResult(
     val albumId: Long,
     val addedCount: Int,
@@ -49,6 +59,9 @@ class AlbumRepository(
      * imported" and insert it twice.
      */
     private val folderSyncMutex = Mutex()
+
+    /** One move at a time, so two moves of the same photo cannot both relocate its file. */
+    private val moveMutex = Mutex()
 
     fun observeAlbumsWithCount(): Flow<List<AlbumWithCount>> = albumDao.observeAlbumsWithCount()
 
@@ -130,6 +143,94 @@ class AlbumRepository(
         deleteConfinedFile(photo.localFilePath)
         val remaining = albumDao.getPhotosInAlbum(photo.albumId)
         albumDao.updateAlbumCover(photo.albumId, remaining.firstOrNull()?.pixelLocation)
+    }
+
+    /**
+     * Moves [photoIds] into [targetAlbumId]. Each stored photo's file moves into the target
+     * album's folder (so deleting the old album later cannot take it along) and keeps its star,
+     * capture date and the time it was added (its place in the storage limit's removal order).
+     *
+     * A photo the target album already holds (same bytes) is not duplicated: the moved row is
+     * dropped and the copy in the target is starred if the moved one was. Photos from a linked
+     * folder are left where they are: the folder's next sync would only bring them back.
+     */
+    suspend fun movePhotos(photoIds: Collection<Long>, targetAlbumId: Long): MovePhotosResult =
+        moveMutex.withLock {
+            withContext(Dispatchers.IO) {
+                albumDao.getAlbumById(targetAlbumId) ?: return@withContext MovePhotosResult()
+                val targetDir = photoStore.albumDir(targetAlbumId) ?: return@withContext MovePhotosResult()
+                var moved = 0
+                var merged = 0
+                var folderPhotos = 0
+                val vacatedPaths = HashMap<Long, MutableSet<String>>()
+
+                for (id in photoIds.distinct()) {
+                    val photo = albumDao.getPhotoById(id) ?: continue
+                    if (photo.albumId == targetAlbumId) continue
+                    if (photo.storage == PhotoStorage.REFERENCE.name) {
+                        folderPhotos++
+                        continue
+                    }
+                    val vacated = vacatedPaths.getOrPut(photo.albumId) { mutableSetOf() }
+                    val existing = photo.contentHash?.let { albumDao.findPhotoByHash(targetAlbumId, it) }
+                    if (existing != null) {
+                        if (photo.isFavorite && !existing.isFavorite) albumDao.setFavorite(existing.id, true)
+                        albumDao.deletePhotoById(photo.id)
+                        photoStore.deleteOwnedFile(photo.localFilePath)
+                        vacated += photo.localFilePath
+                        merged++
+                        continue
+                    }
+                    val newPath = relocateOwnedFile(photo.localFilePath, targetDir) ?: continue
+                    if (albumDao.movePhoto(photo.id, targetAlbumId, newPath) == 0) {
+                        // The row went away meanwhile (removed to free space): don't leave its file behind.
+                        if (newPath != photo.localFilePath) photoStore.deleteOwnedFile(newPath)
+                        continue
+                    }
+                    vacated += photo.localFilePath
+                    moved++
+                }
+
+                // An album whose cover just left falls back to its first remaining photo.
+                for ((albumId, paths) in vacatedPaths) {
+                    val cover = albumDao.getAlbumById(albumId)?.coverFilePath ?: continue
+                    if (cover !in paths) continue
+                    albumDao.updateAlbumCover(albumId, albumDao.getPhotosInAlbum(albumId).firstOrNull()?.pixelLocation)
+                }
+                if (moved > 0 && albumDao.getAlbumById(targetAlbumId)?.coverFilePath == null) {
+                    albumDao.updateAlbumCover(
+                        targetAlbumId,
+                        albumDao.getPhotosInAlbum(targetAlbumId).firstOrNull()?.pixelLocation
+                    )
+                }
+                MovePhotosResult(movedCount = moved, mergedCount = merged, folderPhotoCount = folderPhotos)
+            }
+        }
+
+    /**
+     * Moves an owned file into [targetDir] and returns its new path. A file that is already gone
+     * keeps its old path (the row still moves; the rotator skips unreadable photos). Returns
+     * `null` when the file exists but could not be moved.
+     */
+    private fun relocateOwnedFile(path: String, targetDir: File): String? {
+        val source = File(path)
+        if (path.isBlank() || !source.exists()) return path
+        if (!isPathConfined(source, albumsRootDir)) return null
+        var target = File(targetDir, source.name)
+        if (target.exists()) {
+            target = File(targetDir, "img_${java.util.UUID.randomUUID()}.${source.extension.ifBlank { "jpg" }}")
+        }
+        if (!isPathConfined(target, albumsRootDir)) return null
+        if (source.renameTo(target)) return target.absolutePath
+        // renameTo can fail across mounts; copy, then remove the original.
+        return runCatching {
+            source.copyTo(target, overwrite = false)
+            source.delete()
+            target.absolutePath
+        }.getOrElse {
+            target.delete()
+            null
+        }
     }
 
     /**

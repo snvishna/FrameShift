@@ -18,6 +18,8 @@ import io.github.snvishna.frameshift.data.preferences.LockMode
 import io.github.snvishna.frameshift.data.preferences.Screen
 import io.github.snvishna.frameshift.data.preferences.WallpaperTarget
 import io.github.snvishna.frameshift.data.repository.AlbumRepository
+import io.github.snvishna.frameshift.data.repository.MovePhotosResult
+import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.UiText
 import io.github.snvishna.frameshift.data.work.ImportWork
@@ -460,6 +462,39 @@ class FrameShiftViewModel(
         viewModelScope.launch {
             albumRepository.removePhoto(photo)
             _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_photo_removed)))
+        }
+    }
+
+    /** Moves [photoIds] into [targetAlbumId] and says what happened. */
+    fun movePhotos(photoIds: Collection<Long>, targetAlbumId: Long) {
+        viewModelScope.launch {
+            val albumName = uiState.value.albums.firstOrNull { it.id == targetAlbumId }?.name.orEmpty()
+            val result = albumRepository.movePhotos(photoIds, targetAlbumId)
+            _events.tryEmit(UiEvent.ShowSnackbar(moveSummary(result, albumName)))
+        }
+    }
+
+    /** Creates an album called [name] (or the default name) and moves [photoIds] into it. */
+    fun movePhotosToNewAlbum(photoIds: Collection<Long>, name: String) {
+        viewModelScope.launch {
+            val albumId = albumRepository.createAlbum(name, AlbumSourceType.CLOUD_PHOTO_PICKER)
+            val albumName = albumRepository.getAlbumById(albumId)?.name.orEmpty()
+            val result = albumRepository.movePhotos(photoIds, albumId)
+            _events.tryEmit(UiEvent.ShowSnackbar(moveSummary(result, albumName)))
+        }
+    }
+
+    /** A photo from a linked folder was long-pressed: say why it cannot be moved. */
+    fun explainFolderPhotosStay() {
+        _events.tryEmit(UiEvent.ShowSnackbar(UiText.Resource(R.string.snackbar_folder_photos_stay)))
+    }
+
+    private fun moveSummary(result: MovePhotosResult, albumName: String): UiText {
+        val count = result.movedCount + result.mergedCount
+        return when {
+            count > 0 -> UiText.Plural(R.plurals.snackbar_photos_moved, count, count, albumName)
+            result.folderPhotoCount > 0 -> UiText.Resource(R.string.snackbar_folder_photos_stay)
+            else -> UiText.Resource(R.string.snackbar_move_failed)
         }
     }
 

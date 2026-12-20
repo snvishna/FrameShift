@@ -327,7 +327,11 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                     folders = folders,
                     onLinkFolder = { launchLocalFolderSync(album?.name, albumId) },
                     onUnlinkFolder = { treeUri -> viewModel.unlinkFolder(albumId, treeUri) },
-                    onToggleFavorite = { photo -> viewModel.setFavorite(photo.id, !photo.isFavorite) }
+                    onToggleFavorite = { photo -> viewModel.setFavorite(photo.id, !photo.isFavorite) },
+                    otherAlbums = uiState.albums.filter { it.id != albumId },
+                    onMovePhotos = { ids, target -> viewModel.movePhotos(ids, target) },
+                    onMovePhotosToNewAlbum = { ids, name -> viewModel.movePhotosToNewAlbum(ids, name) },
+                    onFolderPhotoLongPress = { viewModel.explainFolderPhotosStay() }
                 )
             }
         }
