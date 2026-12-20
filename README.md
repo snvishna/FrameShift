@@ -2,7 +2,7 @@
 
 # FrameShift
 
-**Rotate your Android home and lock screen wallpapers from a photo folder or Google Photos — on your schedule, without draining your battery.**
+**Turn the photos you love into ever-changing home and lock screen wallpapers. Share them from any app, link a folder or pick from Google Photos, and FrameShift rotates them on your schedule, sharp on your screen and light on your storage and battery.**
 
 [![CI](https://github.com/snvishna/FrameShift/actions/workflows/ci.yml/badge.svg)](https://github.com/snvishna/FrameShift/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/snvishna/FrameShift?sort=semver)](https://github.com/snvishna/FrameShift/releases/latest)
@@ -10,11 +10,12 @@
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-<img src="docs/screenshots/home.webp" width="19%" alt="Home: both screens side by side with Next and Pause" />
-<img src="docs/screenshots/lock-screen.webp" width="19%" alt="Lock screen page: its own album, timing, fit and dimming" />
-<img src="docs/screenshots/albums.webp" width="19%" alt="Albums: badges show which screen uses each album" />
-<img src="docs/screenshots/settings.webp" width="19%" alt="Settings: grouped toggles in one place" />
-<img src="docs/screenshots/setup.webp" width="19%" alt="Setup: one-tap permissions that keep changes on time" />
+<img src="docs/screenshots/home.webp" width="16%" alt="Home: both screens side by side with Next and Pause" />
+<img src="docs/screenshots/lock-screen.webp" width="16%" alt="Lock screen page: its own album, timing, fit and dimming" />
+<img src="docs/screenshots/albums.webp" width="16%" alt="Albums: badges show which screen uses each album" />
+<img src="docs/screenshots/storage.webp" width="16%" alt="Storage: usage, a storage limit and starred photos that are always kept" />
+<img src="docs/screenshots/settings.webp" width="16%" alt="Settings: grouped toggles in one place" />
+<img src="docs/screenshots/setup.webp" width="16%" alt="Setup: one-tap permissions that keep changes on time" />
 
 [**Download**](https://github.com/snvishna/FrameShift/releases/latest) · [Install guide](docs/INSTALL.md) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
 
@@ -23,7 +24,7 @@
 ## Features
 
 - **Two taps to start.** Choose a folder or pick photos, and your wallpaper starts changing right away. Tap a screen to change its album or how often it changes.
-- **Share to FrameShift.** Share photos from Gallery, Google Photos or Camera and pick the album they go to. Your top albums also appear directly in Android's share menu.
+- **Share to FrameShift.** Found a photo you love? Share it from Gallery, Google Photos, Camera or Files and pick the album it goes to. Your top albums appear right in Android's share menu, so it's one tap.
 - **Auto-syncing folders.** Link any folder on your phone; photos you add later join the rotation automatically. Photos are read where they are, so a linked folder takes almost no extra space. Uses the Storage Access Framework, so FrameShift never asks for broad storage permission.
 - **Google Photos.** Pick photos with Android's built-in photo picker, which includes Google Photos. No sign-in or setup.
 - **Separate home and lock screens.** Give each screen its own album, timing, fit and dimming (say, people on the home screen and scenery on the lock screen), keep them in step, or leave one untouched.
@@ -32,26 +33,39 @@
 - **Smart framing.** Landscape photos are shown whole over a blurred backdrop instead of being cropped into a portrait screen; portraits fill the screen, and on-device face detection keeps heads from being cut off.
 - **Theme aware.** Optionally softens highlights in dark mode and harmonizes with Material You colors on Android 12+.
 - **Battery conscious.** Pauses while the screen is off and under Battery Saver; intervals of 15 minutes or more run on WorkManager with no persistent service.
-- **Small on your phone, sharp on your screen.** Shared and picked photos are stored at your screen's resolution, usually a third of the original size or less, with no visible difference. Set a storage limit or leave it on Auto; the oldest photos make room, and starred photos are always kept.
+- **Small on your phone, sharp on your screen.** Shared and picked photos are stored at your screen's resolution, usually a third of the original size or less, with no visible difference. Each photo is stored once, however often you share it.
+- **You decide how much space it uses.** Leave storage on *Auto*, or set a limit from 200 MB to 5 GB. When space runs short the oldest photos make room; **star** the ones you always want to keep.
 - **Private by design.** No accounts, analytics or ads. Shared and picked photos are kept in app-private storage; originals are never modified.
 
 ## Install
 
 Download `FrameShift-vX.Y.Z.apk` from the [latest release](https://github.com/snvishna/FrameShift/releases/latest) on your phone and open it. See the [install guide](docs/INSTALL.md) for step-by-step instructions, checksum verification and troubleshooting.
 
+## Your photos and your storage
+
+| | Shared and picked photos | Photos in a linked folder |
+|---|---|---|
+| Where they live | A copy in FrameShift's private storage, sized for your screen | Where they already are; FrameShift reads them in place |
+| Delete the original from your gallery | FrameShift keeps its copy | It leaves FrameShift at the next sync |
+| Update FrameShift | Kept | Kept |
+| Uninstall FrameShift | Kept only if you tick **Keep app data** (Android 10+) | Stay in your folder; link it again |
+
+FrameShift's copies are for wallpapers, not archives: they are sized for your screen and drop camera details such as location. Keep your full-size originals in your gallery or Google Photos, or turn on **Settings → Storage → Keep original photos**. If you delete an original, star FrameShift's copy so the storage limit never removes it.
+
 ## How it works
 
 ```text
- Compose UI (Home · Albums · Settings)
-          │ StateFlow / events
-   FrameShiftViewModel
-          │
- ┌────────┴─────────────────────┐
- │ Data                         │ Wallpaper engine
- │  AlbumRepository (SAF, picker)│  RotationScheduler ── < 15 min ─▶ foreground timer service
- │  Room · DataStore            │                     └─ ≥ 15 min ─▶ WorkManager
- │                              │  WallpaperRotator (per-screen shuffle decks)
- └──────────────────────────────┘  WallpaperApplier (decode, frame, tone, apply)
+ Compose UI (Home · Albums · Settings)      Share sheet (ShareActivity, Direct Share)
+          │ StateFlow / events                        │ staged copy → ShareImportWorker
+   FrameShiftViewModel                                │
+          │                                           │
+ ┌────────┴──────────────────────────────┐            │
+ │ Data                                  │◀───────────┘
+ │  AlbumRepository (folders, picker)    │  Wallpaper engine
+ │  PhotoStore (screen-sized, deduped)   │   RotationScheduler ── < 15 min ─▶ foreground timer service
+ │  StorageBudget (limit, stars)         │                    └─ ≥ 15 min ─▶ WorkManager
+ │  Room · DataStore                     │   WallpaperRotator (per-screen shuffle decks)
+ └───────────────────────────────────────┘   WallpaperApplier (decode, frame, tone, apply)
 ```
 
 Details: [Architecture](docs/ARCHITECTURE.md) · [Specification](docs/SPEC.md) · [Security model](SECURITY.md)
@@ -71,7 +85,7 @@ Debug builds use the application ID `io.github.snvishna.frameshift.debug`, so th
 
 ## Releasing
 
-Push a `vX.Y.Z` tag matching `frameshift.versionName` in `gradle.properties`; GitHub Actions tests, builds, signs and publishes the release. See [Release process](docs/RELEASE_PROCESS.md), including the one-time signing setup.
+Bump `frameshift.versionName` in `gradle.properties`, merge to `main`, then run the **Release** workflow from the Actions tab (or push a matching `vX.Y.Z` tag). GitHub Actions tests, builds, signs and publishes the release. See [Release process](docs/RELEASE_PROCESS.md), including the one-time signing setup.
 
 ## Contributing
 

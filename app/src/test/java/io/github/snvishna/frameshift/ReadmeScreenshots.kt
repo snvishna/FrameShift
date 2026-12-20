@@ -4,11 +4,16 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.snvishna.frameshift.ui.components.StorageSection
+import io.github.snvishna.frameshift.ui.components.StorageUiState
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
@@ -136,6 +141,19 @@ class ReadmeScreenshots {
             onUpdateSystemThemeMode = {}, versionName = BuildConfig.VERSION_NAME,
             keepRunning = KeepRunningStatus(batteryUnrestricted = true, pauseIfUnusedOff = false),
         )
+    }
+
+    @Test
+    fun storage() = capture("storage") {
+        Column(Modifier.padding(16.dp)) {
+            StorageSection(
+                state = StorageUiState(
+                    ownedBytes = 412_000_000L, ownedCount = 318, favoriteCount = 24,
+                    favoriteBytes = 31_000_000L, limitMb = 500,
+                ),
+                onPreviewLimit = { 0 }, onSetLimit = {}, onToggleKeepOriginals = {},
+            )
+        }
     }
 
     @Test

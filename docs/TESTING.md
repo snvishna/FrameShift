@@ -37,7 +37,19 @@ HTML test reports are generated at:
 | `WallpaperEngineTest` | Robolectric (`SDK 36`) | Strict Lock-only (`FLAG_LOCK`) vs Home-only (`FLAG_SYSTEM`) target isolation, no-repeat Fisher-Yates shuffle bag, automatic insertion of newly synced photos into active shuffle queue, Smart Fit & System Theme bitmap composition for both landscape and portrait inputs. |
 | `FrameShiftUiTest` | Robolectric + Compose UI (`SDK 36`) | `HomeScreen` screen cards and first run, `ScreenSettingsScreen` lock modes, album choice, interval picker, framing and dimming, `SettingsScreen` toggles and theme, and album usage badges. |
 | `RotationConcurrencyTest` | Robolectric (`SDK 36`) | Concurrent `rotateOnce()` calls (timer service + WorkManager + UI) draw every photo in the deck exactly once and record every switch. Fails without the rotation `Mutex`. |
-| `ManifestPolicyTest` | Robolectric (`SDK 36`) | `app_name`, required wallpaper/FGS permissions, and the absence of broad storage permissions. |
+| `ManifestPolicyTest` | Robolectric (`SDK 36`) | `app_name`, required wallpaper/FGS permissions, the absence of broad storage permissions, only `MainActivity` and `ShareActivity` exported, the share filter matching images only, Auto Backup off and *Keep app data* offered on uninstall. |
+| `PerScreenRotationTest` | Robolectric (`SDK 36`) | Independent home and lock decks, lock modes, several albums per screen. |
+| `OnThisDayTest` | Robolectric (`SDK 36`) | Capture-date parsing, anniversary rotation, schema 1→2 migration. |
+| `AlbumFoldersTest` | Robolectric (`SDK 36`) | Several folders per album, unlinking, schema 2→3 migration. |
+| `ImportWorkersTest` | Robolectric (`SDK 36`) | Folder-link and photo-picker workers, including the same photo picked twice being stored once. |
+| `PhotoSizingTest` | Pure JVM Unit | Storage cover size (portrait, landscape, small photos never upscaled, 200 MP, EXIF rotation) and wallpaper decode size. |
+| `PhotoStorageTest` | Robolectric native graphics | WebP storage with source hash and capture date, duplicates, *Keep original photos*, linked folders read in place, unreadable references skipped, and the one-time storage migration. |
+| `ShareIntentsTest` | Robolectric (`SDK 36`) | `SEND` / `SEND_MULTIPLE` parsing, mixed types, `file://` refused, `ClipData` fallback, shortcut album ids. |
+| `ShareImportWorkerTest` | Robolectric (`SDK 36`) | Staging, new and existing albums, duplicates, recreating a deleted album, stale batch clean-up, path confinement. |
+| `ShareShortcutsTest` | Pure JVM Unit | Which albums become Direct Share targets, and in what order. |
+| `ShareSheetTest` | Robolectric + Compose UI | The album chooser and its progress state. |
+| `StorageBudgetTest` | Robolectric (`SDK 36`) | Eviction order, starred and on-screen photos kept, folder photos ignored, starred-over-limit, Auto mode, `preview()` = `enforce()`, shared files and album covers. |
+| `StorageSettingsUiTest` | Robolectric + Compose UI | *Settings → Storage* usage, limit confirmation dialog, Auto/Custom, stars on album tiles and Home cards. |
 | `ReadmeScreenshots` | Robolectric native graphics | Renders the README screenshots in `docs/screenshots/`. Skipped unless `-PscreenshotDir` is passed (see below). |
 
 ---

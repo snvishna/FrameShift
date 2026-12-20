@@ -27,7 +27,8 @@ Thanks for helping improve FrameShift.
 
 - **Kotlin & Jetpack Compose:** Use `ViewModel` + `StateFlow` + `collectAsStateWithLifecycle()`. Never perform I/O or bitmap decoding on the main thread.
 - **Permissions Minimization:** Never add broad storage permissions (`READ_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`). Always use Android Photo Picker or Storage Access Framework.
-- **Security Hygiene:** Never hardcode API keys or secrets, and confine local cache file operations inside `context.filesDir/albums/`.
+- **Security Hygiene:** Never hardcode API keys or secrets, and confine local file operations inside `context.filesDir/albums/` (or `noBackupFilesDir/share_staging/` for share batches).
+- **Storage:** Store photos only through `PhotoStore.storeOwned()` and run `StorageBudget.enforce()` after any new import path, so sizing, duplicates and the storage limit apply everywhere.
 - **Accessibility & Edge-to-Edge:** Preserve `enableEdgeToEdge()`, `WindowInsets.safeDrawing`, 48dp minimum touch targets, `contentDescription`s, and `Modifier.testTag()` identifiers.
 
 ## Commit Style

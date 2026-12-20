@@ -25,7 +25,8 @@ app/src/main/java/io/github/snvishna/frameshift/
 │   │   ├── PhotoOptimizer.kt        # Screen-sized WebP for photos larger than the screen
 │   │   ├── PhotoSizing.kt           # Pure sizing math (cover size, decode size)
 │   │   ├── StorageMigration.kt      # One-time optimization of photos stored by earlier versions
-│   │   └── StorageBudget.kt         # Keeps owned photos under the storage limit
+│   │   ├── StorageBudget.kt         # Keeps owned photos under the storage limit
+│   │   └── StorageNotifications.kt  # "Made room" notification after a clean-up
 │   ├── preferences/
 │   │   └── SettingsRepository.kt    # Jetpack DataStore Preferences for rotation state & config
 │   ├── repository/
@@ -51,10 +52,10 @@ app/src/main/java/io/github/snvishna/frameshift/
     ├── screens/
     │   ├── HomeScreen.kt            # Main screen: Home & Lock cards with Next, Pause, first-run card
     │   ├── ScreenSettingsScreen.kt  # One screen's album, timing, fit & dimming (lock: same/own/off)
-    │   ├── SettingsScreen.kt        # Grouped app-wide settings: keep running, photos, battery, colors
+    │   ├── SettingsScreen.kt        # Grouped app-wide settings: keep running, photos, storage, battery, colors
     │   ├── AlbumsScreen.kt          # Add photos sheet; Home/Lock badges; ⋮ for view/sync/delete
     │   └── AlbumDetailScreen.kt     # Cached photo grid with quick-apply & management
-    ├── components/                  # PhonePreview and shared settings controls
+    ├── components/                  # PhonePreview, shared settings controls, StorageSection (Settings → Storage)
     ├── share/
     │   ├── ShareActivity.kt         # Exported SEND/SEND_MULTIPLE image/* target, translucent sheet host
     │   ├── ShareSheet.kt            # "Add N photos to…" album chooser & progress (Compose)
@@ -79,6 +80,7 @@ app/src/main/java/io/github/snvishna/frameshift/
 - **Serialization of shared state:**
   - `WallpaperRotator` guards `rotateOnce()` / `applySpecificPhoto()` with a `Mutex`. Rotations can be requested concurrently by the timer service, WorkManager, the in-app button and the notification action; each one reads, draws from and rewrites the persisted shuffle deck, so they must not interleave (covered by `RotationConcurrencyTest`).
   - `AlbumRepository` guards local-folder sync with a `Mutex` so overlapping triggers (ContentObserver, resume, worker, rotator) cannot import the same new file twice.
+  - `StorageBudget.enforce()` is serialized with a `Mutex`, so imports finishing together (picker, share, folder link) never remove photos twice.
 - **Process-lifetime work:** `AppContainer.applicationScope` (`SupervisorJob` + logging `CoroutineExceptionHandler`) runs work that must outlive a component, e.g. persisting the notification's *Pause* action after the service is destroyed, or the boot receiver's `goAsync()` work.
 
 ---
@@ -170,6 +172,7 @@ Photos can be added from any app (Gallery, Google Photos, Camera, Files) with An
 - **Stars:** a star on every photo tile and in the photo dialog (`AlbumDetailScreen`), on each Home screen card for the photo shown there, and a *Keep* action on the rotation notification (stars the current home photo, or the lock photo when the home screen is not changed). `AlbumRepository.setFavorite()` writes `photos.isFavorite`.
 - **Settings → Storage** shows usage ("412 MB of 500 MB", or "412 MB used" in Auto), photo and starred counts, Auto/Custom with a stepped slider and an "≈ N photos" estimate (average owned photo size, 1.2 MB before any photo is stored), and *Keep original photos* (`keepOriginalPhotos`, applies to photos added from then on). State comes from `FrameShiftViewModel.storageState`.
 - `StorageBudgetTest` covers eviction order, protected photos, reference rows, the starred-over-limit case, Auto with a fake free-space provider, `preview()` = `enforce()`, shared files and covers; `StorageSettingsUiTest` covers the section and its confirmation dialog.
+
 ---
 
 ## 4. Wallpaper Composition & Target Isolation Pipeline
@@ -201,6 +204,8 @@ Photos can be added from any app (Gallery, Google Photos, Camera, Files) with An
 | `5s – 14m 59s` | `WallpaperRotationService` (`specialUse` FGS) | Suspends timer completely on `ACTION_SCREEN_OFF`; resumes on `ACTION_SCREEN_ON`/`ACTION_USER_PRESENT` with single catch-up shift; pauses during `isPowerSaveMode` or non-charging battery ≤ 15%; throttles inline folder scans to ≥10 min. |
 | `≥ 15m` | `WorkManager` (`WallpaperRotationWorker`) | No persistent service or notification; `RequiresBatteryNotLow` constraint; checks `isPowerSaveMode` before decoding. |
 | Local Folder Auto-Sync | `LocalFolderSyncWorker` (30m) + `ContentObserver` | Only runs background WorkManager sync when battery is not low; `ContentObserver` debounces file bursts. |
+| One-time storage optimization | `StorageOptimizationWorker` | Runs once after updating from 2.3 or earlier; `RequiresBatteryNotLow`, not expedited, resumable. |
+| Share imports | `ShareImportWorker` | Expedited foreground (`dataSync`) work, only while a shared batch is being added. |
 | Reboot / app update | `RotationRestoreReceiver` | `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED` re-arm an active rotation (WorkManager re-arms itself; the timer service would otherwise stay stopped). `onAppResumed()` also idempotently restarts the service if the system killed it. |
 
 ---
