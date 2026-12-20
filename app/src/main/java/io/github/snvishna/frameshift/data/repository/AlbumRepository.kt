@@ -490,4 +490,20 @@ class AlbumRepository(
         val targetCanonical = target.canonicalPath
         return targetCanonical.startsWith(rootCanonical + File.separator)
     }
+
+    // --- Stars and storage usage ------------------------------------------------------------------
+
+    /** Stars (or unstars) a photo. Starred photos are never removed to stay under the storage limit. */
+    suspend fun setFavorite(photoId: Long, favorite: Boolean) = albumDao.setFavorite(photoId, favorite)
+
+    /** Bytes used by photos FrameShift keeps a copy of. */
+    fun observeOwnedBytes(): Flow<Long> = albumDao.observeOwnedBytes()
+
+    /** How many photos FrameShift keeps a copy of. */
+    fun observeOwnedCount(): Flow<Int> = albumDao.observeOwnedCount()
+
+    fun observeFavoriteCount(): Flow<Int> = albumDao.observeFavoriteCount()
+
+    /** Bytes used by starred photos FrameShift keeps a copy of. */
+    fun observeFavoriteBytes(): Flow<Long> = albumDao.observeFavoriteBytes()
 }

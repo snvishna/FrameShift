@@ -346,4 +346,46 @@
         <item quantity="one">Using %1$d album · %2$d photos. Tick more to mix them in.</item>
         <item quantity="other">Using %1$d albums · %2$d photos, mixed together.</item>
     </plurals>
+
+    <!-- Storage limit and stars -->
+    <string name="section_storage">Storage</string>
+    <string name="storage_usage_of">%1$s of %2$s</string>
+    <string name="storage_usage_used">%1$s used</string>
+    <string name="storage_counts">%1$s · %2$s</string>
+    <plurals name="storage_photos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <plurals name="storage_starred">
+        <item quantity="one">%1$d starred</item>
+        <item quantity="other">%1$d starred</item>
+    </plurals>
+    <string name="storage_size_mb">%1$s MB</string>
+    <string name="storage_size_gb">%1$s GB</string>
+    <string name="storage_space_for_photos">Space for photos</string>
+    <string name="storage_auto">Auto</string>
+    <string name="storage_auto_desc">Removes your oldest photos only when your phone runs low on space</string>
+    <string name="storage_custom">Custom</string>
+    <string name="storage_custom_desc">Removes your oldest photos when they use more than this. Starred photos stay.</string>
+    <plurals name="storage_estimate">
+        <item quantity="one">≈ %1$d photo</item>
+        <item quantity="other">≈ %1$d photos</item>
+    </plurals>
+    <string name="storage_over_limit_favorites">Starred photos alone use more than this. Raise the limit or unstar some photos.</string>
+    <string name="storage_keep_originals">Keep original photos</string>
+    <string name="storage_keep_originals_desc">Store photos exactly as you add them. Uses more space.</string>
+    <string name="dialog_storage_limit_title">Limit photos to %1$s?</string>
+    <plurals name="dialog_storage_limit_body">
+        <item quantity="one">This removes your %1$d oldest photo. Starred photos stay.</item>
+        <item quantity="other">This removes your %1$d oldest photos. Starred photos stay.</item>
+    </plurals>
+    <string name="action_remove_photos">Remove photos</string>
+    <string name="storage_made_room_title">Made room for new photos</string>
+    <plurals name="storage_made_room">
+        <item quantity="one">Made room: removed %1$d oldest photo</item>
+        <item quantity="other">Made room: removed %1$d oldest photos</item>
+    </plurals>
+    <string name="cd_star_photo">Star photo, so it is never removed</string>
+    <string name="cd_unstar_photo">Unstar photo</string>
+    <string name="notif_action_keep">Keep</string>
 </resources>

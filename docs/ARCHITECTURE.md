@@ -113,6 +113,19 @@ An album's phone folders live in the `album_folders` table (`albumId`, `treeUri`
 ### 3.6 Several albums per screen
 Each screen stores a list of albums: `home_album_ids` and `lock_album_ids` (comma-separated) in DataStore, exposed as `RotationSettings.homeAlbumIds` / `lockAlbumIds` and `ScreenSettings.albumIds`. `active_album_id` / `lock_album_id` still hold the first album, so settings read by an older build keep one album; when a list key is missing (pre-2.3 settings) the single album is used. `WallpaperRotator` merges the photos of every album of a screen into one deck. Changing the albums resets that screen's deck. Deleting an album removes it from each screen; a screen left with none moves to another album.
 
+### 3.9 Storage limit and stars
+`StorageBudget` (`data/storage`) keeps the photos FrameShift owns a copy of under the user's limit. It runs after every import (picker, share, linked-folder link via `LocalFolderLinkWorker`) and whenever the limit changes in Settings.
+- **What counts:** only `PhotoStorage.OWNED` rows, by their `byteSize`. `REFERENCE` photos are read in place from a linked folder, use no app storage and are never removed. Sizes use SI units (1 MB = 1,000,000 bytes), as Android shows storage.
+- **Custom limit** (`storageLimitMb` > 0, chosen from 200 MB to 5 GB): owned, unstarred photos are removed oldest *added* first (`AlbumDao.getEvictionCandidates`) until the owned bytes fit.
+- **Auto** (`STORAGE_LIMIT_AUTO`, the default): no fixed limit. Only when the phone's free space (`StatFs` on `filesDir`) is below max(1 GB, 5% of total) are the oldest photos removed until it is back above that. If the volume size cannot be read, nothing is removed.
+- **Never removed:** starred photos (`photos.isFavorite`) and the photos on the home and lock screen right now (`currentHomePhotoId` / `currentLockPhotoId`). If starred photos alone exceed a custom limit, nothing is removed and `EvictionReport.overLimitByFavorites` is set; Settings shows a warning.
+- **Removing** a photo deletes its row, then `PhotoStore.deleteOwnedFile()` (kept while another row still uses the file), and moves an album cover that pointed at a deleted file to the album's first remaining photo. `PhotoDraw` already drops ids missing from a persisted shuffle deck, so removed photos are simply skipped.
+- `enforce()` is serialized with a `Mutex`. `preview(limitMb)` runs the same plan without removing anything; Settings uses it to confirm a lower limit ("This removes your 84 oldest photos. Starred photos stay.").
+- After a removal that the user did not just confirm, `StorageNotifications` posts one silent notification on the Photo Imports channel ("Made room: removed 12 oldest photos"), only when notifications are allowed.
+- **Stars:** a star on every photo tile and in the photo dialog (`AlbumDetailScreen`), on each Home screen card for the photo shown there, and a *Keep* action on the rotation notification (stars the current home photo, or the lock photo when the home screen is not changed). `AlbumRepository.setFavorite()` writes `photos.isFavorite`.
+- **Settings → Storage** shows usage ("412 MB of 500 MB", or "412 MB used" in Auto), photo and starred counts, Auto/Custom with a stepped slider and an "≈ N photos" estimate (average owned photo size, 1.2 MB before any photo is stored), and *Keep original photos* (`keepOriginalPhotos`, applies to photos added from then on). State comes from `FrameShiftViewModel.storageState`.
+- `StorageBudgetTest` covers eviction order, protected photos, reference rows, the starred-over-limit case, Auto with a fake free-space provider, `preview()` = `enforce()`, shared files and covers; `StorageSettingsUiTest` covers the section and its confirmation dialog.
+
 ---
 
 ## 4. Wallpaper Composition & Target Isolation Pipeline
