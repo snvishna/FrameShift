@@ -21,6 +21,9 @@ import io.github.snvishna.frameshift.data.repository.AlbumRepository
 import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.UiText
 import io.github.snvishna.frameshift.data.work.ImportWork
+import io.github.snvishna.frameshift.data.storage.EvictionReport
+import io.github.snvishna.frameshift.data.storage.StorageBudget
+import io.github.snvishna.frameshift.ui.components.StorageUiState
 import io.github.snvishna.frameshift.intervalText
 import io.github.snvishna.frameshift.data.work.ImportWorkScheduler
 import io.github.snvishna.frameshift.wallpaper.RotationScheduler
@@ -67,7 +70,9 @@ class FrameShiftViewModel(
     private val settingsRepository: SettingsRepository,
     private val wallpaperRotator: WallpaperRotator,
     private val rotationScheduler: RotationScheduler,
-    private val importWorkScheduler: ImportWorkScheduler
+    private val importWorkScheduler: ImportWorkScheduler,
+    /** Keeps owned photos under the storage limit; null in previews and tests that do not need it. */
+    private val storageBudget: StorageBudget? = null
 ) : ViewModel() {
 
     /** Progress text of an in-process (non-WorkManager) local import, or null when idle. */
@@ -656,6 +661,60 @@ class FrameShiftViewModel(
         }
     }
 
+    // --- Storage limit and stars ---
+
+    /** What the Storage section of Settings shows. */
+    val storageState: StateFlow<StorageUiState> = combine(
+        albumRepository.observeOwnedBytes(),
+        albumRepository.observeOwnedCount(),
+        albumRepository.observeFavoriteCount(),
+        albumRepository.observeFavoriteBytes(),
+        settingsRepository.settingsFlow
+    ) { ownedBytes, ownedCount, favoriteCount, favoriteBytes, settings ->
+        StorageUiState(
+            ownedBytes = ownedBytes,
+            ownedCount = ownedCount,
+            favoriteCount = favoriteCount,
+            favoriteBytes = favoriteBytes,
+            limitMb = settings.storageLimitMb,
+            keepOriginalPhotos = settings.keepOriginalPhotos
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = StorageUiState()
+    )
+
+    /** Stars or unstars a photo; starred photos are never removed to make room. */
+    fun setFavorite(photoId: Long, favorite: Boolean) {
+        viewModelScope.launch { albumRepository.setFavorite(photoId, favorite) }
+    }
+
+    /** Store photos added from now on exactly as received (true) or optimized for the screen. */
+    fun setKeepOriginalPhotos(keep: Boolean) {
+        viewModelScope.launch { settingsRepository.setKeepOriginalPhotos(keep) }
+    }
+
+    /** What [limitMb] would remove right now, without removing anything. */
+    suspend fun previewStorageLimit(limitMb: Int): EvictionReport =
+        storageBudget?.preview(limitMb) ?: EvictionReport()
+
+    /**
+     * Sets the storage limit ([io.github.snvishna.frameshift.data.preferences.STORAGE_LIMIT_AUTO]
+     * for Auto) and applies it right away. The Settings screen confirms first when this removes photos.
+     */
+    fun setStorageLimit(limitMb: Int) {
+        viewModelScope.launch {
+            settingsRepository.setStorageLimitMb(limitMb)
+            val report = storageBudget?.enforce(notify = false) ?: return@launch
+            if (report.removedCount > 0) {
+                _events.tryEmit(
+                    UiEvent.ShowSnackbar(UiText.Plural(R.plurals.storage_made_room, report.removedCount, report.removedCount))
+                )
+            }
+        }
+    }
+
     companion object {
         /** [current] with [albumId] added or removed, or null when that would leave no album. */
         internal fun toggledAlbums(current: List<Long>, albumId: Long): List<Long>? = when {
@@ -680,7 +739,8 @@ class FrameShiftViewModel(
                         settingsRepository = container.settingsRepository,
                         wallpaperRotator = container.wallpaperRotator,
                         rotationScheduler = container.rotationScheduler,
-                        importWorkScheduler = container.importWorkScheduler
+                        importWorkScheduler = container.importWorkScheduler,
+                        storageBudget = container.storageBudget
                     ) as T
                 }
             }

@@ -43,6 +43,7 @@ class LocalFolderLinkWorker(
                     app.container.rotationScheduler.ensurePeriodicLocalFolderSync()
                 }
                 settingsRepository.setActiveAlbumIfNone(sync.albumId)
+                app.container.storageBudget.enforce()
                 Result.success(
                     workDataOf(
                         ImportWork.KEY_ALBUM_ID to sync.albumId,

@@ -32,13 +32,16 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -88,7 +91,8 @@ fun AlbumDetailScreen(
     modifier: Modifier = Modifier,
     folders: List<AlbumFolderEntity> = emptyList(),
     onLinkFolder: () -> Unit = {},
-    onUnlinkFolder: (treeUri: String) -> Unit = {}
+    onUnlinkFolder: (treeUri: String) -> Unit = {},
+    onToggleFavorite: (PhotoEntity) -> Unit = {}
 ) {
     var inspectedPhoto by remember { mutableStateOf<PhotoEntity?>(null) }
     var folderToUnlink by remember { mutableStateOf<AlbumFolderEntity?>(null) }
@@ -206,6 +210,13 @@ fun AlbumDetailScreen(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
+                        FavoriteToggle(
+                            starred = photo.isFavorite,
+                            onToggle = { onToggleFavorite(photo) },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .testTag("star_photo_${photo.id}")
+                        )
                         if (isCurrent) {
                             Surface(
                                 modifier = Modifier
@@ -250,7 +261,9 @@ fun AlbumDetailScreen(
     }
 
     // Photo Inspect & Quick Apply Dialog
-    inspectedPhoto?.let { photo ->
+    inspectedPhoto?.let { inspected ->
+        // The live row, so starring from the dialog shows straight away.
+        val photo = photos.firstOrNull { it.id == inspected.id } ?: inspected
         AlertDialog(
             onDismissRequest = { inspectedPhoto = null },
             title = {
@@ -295,6 +308,12 @@ fun AlbumDetailScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(stringResource(R.string.action_apply_now))
                         }
+                        FavoriteToggle(
+                            starred = photo.isFavorite,
+                            onToggle = { onToggleFavorite(photo) },
+                            onImage = false,
+                            modifier = Modifier.testTag("star_single_photo_button")
+                        )
                         OutlinedButton(
                             onClick = {
                                 onRemovePhoto(photo)
@@ -410,6 +429,42 @@ private fun AlbumSources(
         }
     }
 }
+
+/**
+ * Stars a photo so it is never removed to make room. On a photo tile it sits on a dark scrim, so
+ * it reads on any picture; a starred photo shows a filled star.
+ */
+@Composable
+internal fun FavoriteToggle(
+    starred: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    onImage: Boolean = true
+) {
+    IconToggleButton(checked = starred, onCheckedChange = { onToggle() }, modifier = modifier) {
+        val icon = if (starred) Icons.Filled.Star else Icons.Outlined.StarBorder
+        val description = stringResource(if (starred) R.string.cd_unstar_photo else R.string.cd_star_photo)
+        if (onImage) {
+            Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.45f)) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = description,
+                    tint = if (starred) StarColor else Color.White,
+                    modifier = Modifier.padding(4.dp).size(16.dp)
+                )
+            }
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = description,
+                tint = if (starred) StarColor else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/** Gold, for starred photos on any background. */
+internal val StarColor = Color(0xFFFFC107)
 
 /** A readable name for a linked folder, e.g. "Pictures/Wallpapers". */
 internal fun folderLabel(treeUri: String): String {

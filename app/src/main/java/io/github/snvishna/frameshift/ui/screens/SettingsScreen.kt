@@ -35,6 +35,8 @@ import io.github.snvishna.frameshift.ui.components.BackTitleBar
 import io.github.snvishna.frameshift.ui.components.ChoiceRow
 import io.github.snvishna.frameshift.ui.components.SettingsSection
 import io.github.snvishna.frameshift.ui.components.SettingsToggleRow
+import io.github.snvishna.frameshift.ui.components.StorageSection
+import io.github.snvishna.frameshift.ui.components.StorageUiState
 
 /** Settings that apply to both screens, grouped by what they are about. */
 @Composable
@@ -52,7 +54,11 @@ fun SettingsScreen(
     keepRunning: KeepRunningStatus? = null,
     onOpenBatterySettings: () -> Unit = {},
     onOpenPauseIfUnusedSettings: () -> Unit = {},
-    onRunSetup: (() -> Unit)? = null
+    onRunSetup: (() -> Unit)? = null,
+    storage: StorageUiState? = null,
+    onPreviewStorageLimit: suspend (Int) -> Int = { 0 },
+    onSetStorageLimit: (Int) -> Unit = {},
+    onToggleKeepOriginalPhotos: (Boolean) -> Unit = {}
 ) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -99,6 +105,15 @@ fun SettingsScreen(
                     checked = settings.autoSyncLocalFolders,
                     onCheckedChange = onToggleAutoSyncLocalFolders,
                     testTag = "toggle_auto_sync_folders"
+                )
+            }
+
+            if (storage != null) {
+                StorageSection(
+                    state = storage,
+                    onPreviewLimit = onPreviewStorageLimit,
+                    onSetLimit = onSetStorageLimit,
+                    onToggleKeepOriginals = onToggleKeepOriginalPhotos
                 )
             }
 

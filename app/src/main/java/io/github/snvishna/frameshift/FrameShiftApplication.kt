@@ -7,6 +7,7 @@ import io.github.snvishna.frameshift.data.preferences.SettingsRepository
 import io.github.snvishna.frameshift.data.repository.AlbumRepository
 import io.github.snvishna.frameshift.data.storage.PhotoStore
 import io.github.snvishna.frameshift.data.storage.StorageBudget
+import io.github.snvishna.frameshift.data.storage.StorageNotifications
 import io.github.snvishna.frameshift.data.work.ImportWorkScheduler
 import io.github.snvishna.frameshift.data.work.StorageOptimizationWorker
 import io.github.snvishna.frameshift.wallpaper.RotationScheduler
@@ -46,7 +47,13 @@ class AppContainer(application: Application) {
         )
     )
     /** Keeps owned photos under the storage limit; run after every import. */
-    val storageBudget: StorageBudget = StorageBudget()
+    val storageBudget: StorageBudget = StorageBudget(
+        context = application,
+        albumDao = database.albumDao(),
+        photoStore = albumRepository.photoStore,
+        settingsRepository = settingsRepository,
+        onEvicted = StorageNotifications(application)::showMadeRoom
+    )
     val importWorkScheduler = ImportWorkScheduler(application)
     val wallpaperApplier = WallpaperApplier(application)
     val wallpaperRotator = WallpaperRotator(

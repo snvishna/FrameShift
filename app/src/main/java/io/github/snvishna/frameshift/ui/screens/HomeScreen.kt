@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.snvishna.frameshift.R
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
+import io.github.snvishna.frameshift.data.local.PhotoEntity
 import io.github.snvishna.frameshift.data.photos.pixelLocation
 import io.github.snvishna.frameshift.data.preferences.LockMode
 import io.github.snvishna.frameshift.data.preferences.RotationSettings
@@ -89,7 +90,8 @@ fun HomeScreen(
     keepRunning: KeepRunningStatus? = null,
     onOpenBatterySettings: () -> Unit = {},
     onOpenPauseIfUnusedSettings: () -> Unit = {},
-    onDismissKeepRunning: () -> Unit = {}
+    onDismissKeepRunning: () -> Unit = {},
+    onToggleFavorite: (PhotoEntity) -> Unit = {}
 ) {
     val settings = uiState.settings
 
@@ -136,6 +138,7 @@ fun HomeScreen(
                             nowMillis = nowMillis,
                             onOpen = { onOpenScreen(screen) },
                             onChangeNow = { onChangeNow(screen) },
+                            onToggleFavorite = onToggleFavorite,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -227,9 +230,19 @@ private fun ScreenCard(
     nowMillis: Long,
     onOpen: () -> Unit,
     onChangeNow: () -> Unit,
+    onToggleFavorite: (PhotoEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val settings = uiState.settings
+    // The photo on this screen now, which the star keeps from being removed to make room.
+    val shownPhoto = when (screen) {
+        Screen.HOME -> uiState.currentHomePhoto.takeIf { settings.homeEnabled }
+        Screen.LOCK -> when (settings.lockMode) {
+            LockMode.OFF -> null
+            LockMode.SAME_AS_HOME -> uiState.currentLockPhoto ?: uiState.currentHomePhoto
+            else -> uiState.currentLockPhoto
+        }
+    }
     val model = cardModel(screen, uiState)
     val config = if (model.followsHome) settings.home else settings.screen(screen)
     val tag = screen.name.lowercase()
@@ -259,6 +272,14 @@ private fun ScreenCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (shownPhoto != null) {
+                    FavoriteToggle(
+                        starred = shownPhoto.isFavorite,
+                        onToggle = { onToggleFavorite(shownPhoto) },
+                        onImage = false,
+                        modifier = Modifier.size(32.dp).testTag("keep_photo_$tag")
+                    )
+                }
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
