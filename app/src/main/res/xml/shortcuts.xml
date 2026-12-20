@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Direct Share: albums published by ui/share/ShareShortcuts appear in Android's share sheet. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <share-target android:targetClass="io.github.snvishna.frameshift.ui.share.ShareActivity">
+        <data android:mimeType="image/*" />
+        <category android:name="io.github.snvishna.frameshift.category.SHARE_TO_ALBUM" />
+    </share-target>
+</shortcuts>

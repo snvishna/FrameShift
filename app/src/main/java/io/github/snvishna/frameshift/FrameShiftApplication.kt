@@ -9,6 +9,7 @@ import io.github.snvishna.frameshift.data.storage.PhotoStore
 import io.github.snvishna.frameshift.data.storage.StorageBudget
 import io.github.snvishna.frameshift.data.storage.StorageNotifications
 import io.github.snvishna.frameshift.data.work.ImportWorkScheduler
+import io.github.snvishna.frameshift.ui.share.ShareShortcuts
 import io.github.snvishna.frameshift.data.work.StorageOptimizationWorker
 import io.github.snvishna.frameshift.wallpaper.RotationScheduler
 import io.github.snvishna.frameshift.wallpaper.WallpaperApplier
@@ -77,6 +78,7 @@ class FrameShiftApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        ShareShortcuts(this, container.albumRepository, container.settingsRepository).start(container.applicationScope)
         // One-time: shrink photos stored by earlier versions and drop linked-folder copies.
         container.applicationScope.launch {
             if (!container.settingsRepository.getCurrentSettings().storageOptimized) {

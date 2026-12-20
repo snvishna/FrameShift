@@ -387,4 +387,23 @@
     <string name="cd_star_photo">Star photo, so it is never removed</string>
     <string name="cd_unstar_photo">Unstar photo</string>
     <string name="notif_action_keep">Keep</string>
+    <!-- Share to FrameShift -->
+    <plurals name="share_title">
+        <item quantity="one">Add %1$d photo to…</item>
+        <item quantity="other">Add %1$d photos to…</item>
+    </plurals>
+    <string name="share_new_album">New album</string>
+    <string name="share_new_album_name_label">Album name</string>
+    <string name="share_new_album_create">Add</string>
+    <!-- %1$s is today's date, e.g. "Dec 20" -->
+    <string name="share_new_album_default_name">Shared %1$s</string>
+    <string name="share_default_album_name">Shared</string>
+    <string name="share_preparing_title">Adding to %1$s…</string>
+    <string name="share_preparing_body">Getting photos ready · %1$d of %2$d</string>
+    <plurals name="share_adding_toast">
+        <item quantity="one">Adding %1$d photo to %2$s</item>
+        <item quantity="other">Adding %1$d photos to %2$s</item>
+    </plurals>
+    <string name="share_no_photos">No photos to add</string>
+    <string name="share_failed">Couldn\'t read these photos. Try sharing them again.</string>
 </resources>
