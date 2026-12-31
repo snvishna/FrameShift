@@ -13,11 +13,13 @@ import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.local.AppDatabase
 import io.github.snvishna.frameshift.data.local.PhotoEntity
 import io.github.snvishna.frameshift.data.photos.CaptureDates
+import io.github.snvishna.frameshift.data.preferences.Screen
 import io.github.snvishna.frameshift.data.preferences.SettingsRepository
 import io.github.snvishna.frameshift.data.preferences.SystemThemeMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
 import io.github.snvishna.frameshift.data.preferences.WallpaperTarget
 import io.github.snvishna.frameshift.data.repository.AlbumRepository
+import io.github.snvishna.frameshift.wallpaper.PhotoUnreadableException
 import io.github.snvishna.frameshift.wallpaper.WallpaperApplier
 import io.github.snvishna.frameshift.wallpaper.WallpaperRotator
 import kotlinx.coroutines.test.runTest
@@ -33,6 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.util.GregorianCalendar
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -52,7 +55,7 @@ class OnThisDayTest {
     private lateinit var applier: RecordingApplier
 
     private class RecordingApplier(context: Context) : WallpaperApplier(context) {
-        val appliedPaths = mutableListOf<String>()
+        val unreadable = mutableSetOf<String>()
         override suspend fun applyPhotoFile(
             filePath: String,
             flags: Int,
@@ -61,8 +64,7 @@ class OnThisDayTest {
             dimAmount: Float,
             fillAmount: Float
         ): Result<Unit> {
-            appliedPaths += filePath
-            return Result.success(Unit)
+            return if (filePath in unreadable) Result.failure(PhotoUnreadableException("gone")) else Result.success(Unit)
         }
     }
 
@@ -142,7 +144,7 @@ class OnThisDayTest {
     // --- Rotation ---------------------------------------------------------------------------------
 
     @Test
-    fun memoriesTakeOverRotationOnTheirAnniversaryAndCycle() = runTest {
+    fun eachMemoryIsShownOnceThenNormalRotationResumes() = runTest {
         val albumId = createAlbum()
         val ordinary = (1..4).map { insertPhoto(albumId, "IMG_2024060${it}_000000.jpg") }
         val memoryA = insertPhoto(albumId, "IMG_20191213_090000.jpg")
@@ -150,20 +152,56 @@ class OnThisDayTest {
         settingsRepository.setActiveAlbum(albumId)
         settingsRepository.setWallpaperTarget(WallpaperTarget.BOTH)
 
-        val rotator = WallpaperRotator(albumRepository, settingsRepository, applier, todayKey = { 20261213 })
+        val rotator = rotatorOn(2026, 12, 13)
+        val outcomes = (1..6).map { rotator.rotateOnce(scheduleNext = false) }
 
-        val first = rotator.rotateOnce(scheduleNext = false)
-        val second = rotator.rotateOnce(scheduleNext = false)
-        val third = rotator.rotateOnce(scheduleNext = false)
-
-        val shown = listOf(first, second, third).map { it.homePhoto!!.localFilePath }
+        val shown = outcomes.map { it.homePhoto!!.localFilePath }
         assertEquals(setOf(memoryA, memoryB), shown.take(2).toSet())
-        assertTrue("Memories cycle instead of falling back to ordinary photos", shown[2] in setOf(memoryA, memoryB))
-        assertTrue(shown.none { it in ordinary })
+        assertEquals("The rest of the album follows, each photo once", ordinary.toSet(), shown.drop(2).toSet())
         assertEquals(
             UiText.Plural(R.plurals.rotation_on_this_day, 7, 7),
-            listOf(first, second).first { it.homePhoto!!.localFilePath == memoryA }.message
+            outcomes.first { it.homePhoto!!.localFilePath == memoryA }.message
         )
+        assertEquals(UiText.Resource(R.string.rotation_updated_both), outcomes[2].message)
+    }
+
+    @Test
+    fun singleMemoryDoesNotFreezeTheLockScreen() = runTest {
+        val homeAlbum = createAlbum()
+        repeat(4) { insertPhoto(homeAlbum, "IMG_2024050${it + 1}_000000.jpg") }
+        val lockAlbum = createAlbum()
+        repeat(4) { insertPhoto(lockAlbum, "IMG_2024060${it + 1}_000000.jpg") }
+        val memory = insertPhoto(lockAlbum, "IMG_20191213_090000.jpg")
+        settingsRepository.setWallpaperTarget(WallpaperTarget.INDEPENDENT_BOTH)
+        settingsRepository.setScreenAlbum(Screen.HOME, homeAlbum)
+        settingsRepository.setScreenAlbum(Screen.LOCK, lockAlbum)
+
+        val rotator = rotatorOn(2026, 12, 13)
+        val shown = (1..5).map { rotator.rotateOnce(scheduleNext = false).lockPhoto!!.localFilePath }
+        assertEquals(memory, shown.first())
+        assertEquals("Every photo in the album gets its turn", 5, shown.toSet().size)
+
+        // Choosing the album again deals a new deck; the memory must not take over again.
+        settingsRepository.setScreenAlbum(Screen.LOCK, lockAlbum)
+        val again = (1..5).map { rotator.rotateOnce(scheduleNext = false).lockPhoto!!.localFilePath }
+        assertEquals(5, again.toSet().size)
+
+        // It leads again on its next anniversary.
+        val nextYear = rotatorOn(2027, 12, 13).rotateOnce(scheduleNext = false)
+        assertEquals(memory, nextYear.lockPhoto!!.localFilePath)
+    }
+
+    @Test
+    fun unreadableMemoriesDoNotBlockRotation() = runTest {
+        val albumId = createAlbum()
+        val ordinary = insertPhoto(albumId, "IMG_20240601_000000.jpg")
+        (1..6).forEach { applier.unreadable += insertPhoto(albumId, "IMG_201${it}1213_090000.jpg") }
+        settingsRepository.setActiveAlbum(albumId)
+        settingsRepository.setShuffleEnabled(false)
+
+        val outcome = rotatorOn(2026, 12, 13).rotateOnce(scheduleNext = false)
+        assertTrue(outcome.success)
+        assertEquals(ordinary, outcome.homePhoto!!.localFilePath)
     }
 
     @Test
@@ -174,12 +212,12 @@ class OnThisDayTest {
         settingsRepository.setActiveAlbum(albumId)
         settingsRepository.setOnThisDayEnabled(false)
 
-        val rotator = WallpaperRotator(albumRepository, settingsRepository, applier, todayKey = { 20261213 })
+        val rotator = rotatorOn(2026, 12, 13)
         val shown = (1..4).map { rotator.rotateOnce(scheduleNext = false).homePhoto!!.localFilePath }
         assertEquals("The normal shuffle deck shows every photo once", (others + memory).toSet(), shown.toSet())
 
         settingsRepository.setOnThisDayEnabled(true)
-        val otherDay = WallpaperRotator(albumRepository, settingsRepository, applier, todayKey = { 20260101 })
+        val otherDay = rotatorOn(2026, 1, 1)
         val outcome = otherDay.rotateOnce(scheduleNext = false)
         assertEquals(UiText.Resource(R.string.rotation_updated_both), outcome.message)
     }
@@ -214,6 +252,12 @@ class OnThisDayTest {
     }
 
     // --- Helpers ----------------------------------------------------------------------------------
+
+    /** A rotator whose clock says noon on the given day. */
+    private fun rotatorOn(year: Int, month: Int, day: Int): WallpaperRotator {
+        val noon = GregorianCalendar(year, month - 1, day, 12, 0).timeInMillis
+        return WallpaperRotator(albumRepository, settingsRepository, applier, clock = { noon })
+    }
 
     private suspend fun createAlbum(): Long =
         database.albumDao().insertAlbum(AlbumEntity(name = "Memories", sourceType = AlbumSourceType.CLOUD_PHOTO_PICKER.name))

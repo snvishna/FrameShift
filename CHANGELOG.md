@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **A screen could be stuck on one photo all day.** When an album had a photo taken on today's date in an earlier year, *On This Day* showed only that photo until midnight, even after *Change now* or choosing the album again. Each memory is now shown once on its day, then the normal shuffle carries on.
+
 ## [2.5.0] - 2026-12-20
 
 ### Added

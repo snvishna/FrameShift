@@ -28,7 +28,7 @@ class WallpaperRotator(
     private val albumRepository: AlbumRepository,
     private val settingsRepository: SettingsRepository,
     private val wallpaperApplier: WallpaperApplier,
-    private val todayKey: () -> Int = { CaptureDates.todayKey() }
+    private val clock: () -> Long = System::currentTimeMillis
 ) {
 
     /**
@@ -78,7 +78,7 @@ class WallpaperRotator(
             return RotationOutcome(false, UiText.Resource(R.string.rotation_select_album_first))
         }
 
-        val now = System.currentTimeMillis()
+        val now = clock()
         val albumIds = targets.flatMap { settings.screen(it).albumIds }.distinct()
         syncFoldersIfDue(settings, albumIds, now, forceFolderSync)
         if (settings.onThisDayEnabled) {
@@ -142,7 +142,7 @@ class WallpaperRotator(
             sequentialIndex = config.sequentialIndex,
             shuffle = settings.shuffleEnabled,
             onScreenNow = setOfNotNull(settings.currentHomePhotoId, settings.currentLockPhotoId),
-            today = todayKey(),
+            today = CaptureDates.dayKeyOf(now),
             onThisDay = settings.onThisDayEnabled
         )
         val avoid = setOfNotNull(config.currentPhotoId, shownOnOtherScreen).toMutableSet()
@@ -234,7 +234,7 @@ class WallpaperRotator(
         // One call for both screens when they share a look, so the system crops and themes once.
         val together = home && lock && (settings.lockFollowsHome || screens == null && settings.lockMode != LockMode.OWN)
 
-        val now = System.currentTimeMillis()
+        val now = clock()
         var homeOk = false
         var lockOk = false
         var error: UiText? = null
@@ -310,8 +310,9 @@ class WallpaperRotator(
 }
 
 /**
- * Draws photos for one screen from its album: On This Day memories first, then the shuffle deck
- * (or the album in order when shuffle is off). Photos added since the deck was dealt are woven in.
+ * Draws photos for one screen from its album: each On This Day memory once on its day, then the
+ * shuffle deck (or the album in order when shuffle is off). Photos added since the deck was dealt
+ * are woven in.
  */
 internal class PhotoDraw(
     private val photos: List<PhotoEntity>,
@@ -329,11 +330,19 @@ internal class PhotoDraw(
     var sequentialIndex: Int = sequentialIndex
         private set
 
+    /**
+     * Memories still to be shown today. One that was already shown today is left to the normal
+     * rotation: an album with a single memory would otherwise show that photo all day long.
+     */
     private val memories: List<PhotoEntity> = if (onThisDay) {
-        photos.filter { photo -> photo.captureDate?.let { CaptureDates.isAnniversary(it, today) } == true }
+        photos.filter { photo ->
+            photo.captureDate?.let { CaptureDates.isAnniversary(it, today) } == true &&
+                CaptureDates.dayKeyOf(photo.lastShownAt) != today
+        }.shuffled()
     } else {
         emptyList()
     }
+    private var memoriesDrawn = 0
 
     init {
         val existing = queue.filter { it in photoMap }
@@ -347,11 +356,16 @@ internal class PhotoDraw(
     }
 
     fun next(avoid: Set<Long>): PhotoEntity {
-        if (memories.isNotEmpty()) {
-            return memories
-                .filter { it.id !in avoid }
-                .ifEmpty { memories }
-                .minWith(compareBy<PhotoEntity>({ it.lastShownAt }, { it.id }))
+        // Unreadable memories must not use up every attempt of a rotation, or the screen never changes.
+        val memory = if (memoriesDrawn < MAX_MEMORY_DRAWS) memories.firstOrNull { it.id !in avoid } else null
+        if (memory != null) {
+            memoriesDrawn++
+            // Shown now, so it does not come up again in this round of the deck.
+            if (shuffle) {
+                dealIfEmpty()
+                remainingQueue = remainingQueue - memory.id
+            }
+            return memory
         }
 
         if (!shuffle) {
@@ -360,13 +374,15 @@ internal class PhotoDraw(
             return photos[idx]
         }
 
-        if (remainingQueue.isEmpty()) {
-            remainingQueue = photos.map { it.id }.shuffled()
-        }
+        dealIfEmpty()
         // Skip a photo that is already showing, when there is anything else left to show.
         val pick = remainingQueue.firstOrNull { it !in avoid } ?: remainingQueue.first()
         remainingQueue = remainingQueue - pick
         return photoMap[pick] ?: photos.first()
+    }
+
+    private fun dealIfEmpty() {
+        if (remainingQueue.isEmpty()) remainingQueue = photos.map { it.id }.shuffled()
     }
 
     /** Names the memory being shown instead of the generic message, e.g. "On this day, 3 years ago". */
@@ -375,5 +391,10 @@ internal class PhotoDraw(
         if (memories.isEmpty() || date == null || photo !in memories) return null
         val years = CaptureDates.yearsAgo(date, today)
         return UiText.Plural(R.plurals.rotation_on_this_day, years, years)
+    }
+
+    private companion object {
+        /** How many memories one rotation tries before it goes on with the normal deck. */
+        const val MAX_MEMORY_DRAWS = 3
     }
 }
