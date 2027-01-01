@@ -31,7 +31,9 @@
 - **Separate home and lock screens.** Give each screen its own album, timing, fit and dimming (say, people on the home screen and scenery on the lock screen), keep them in step, or leave one untouched.
 - **Any interval** from 5 seconds to a week, with one-tap picks like 1 hour, 12 hours, 1 day and 1 week, with a no-repeat shuffle that shows every photo once before reshuffling.
 - **On This Day.** On anniversaries, the rotation starts with photos taken on today's date in earlier years, using the date stored in each photo. Each one is shown once, then normal rotation carries on.
-- **Smart framing.** Landscape photos are shown whole over a blurred backdrop instead of being cropped into a portrait screen; portraits fill the screen, and on-device face detection keeps heads from being cut off.
+- **Smart framing.** FrameShift looks at where the detail and the faces are. A photo fills the screen when nothing important is lost; otherwise you see all of it, blending into a soft blur.
+- **Previous and Next** for each screen, and *Apply now* to put any photo on the home screen, the lock screen or both.
+- **Find the original.** Copy a photo's file name, or open the day it was taken in Google Photos.
 - **Theme aware.** Optionally softens highlights in dark mode and harmonizes with Material You colors on Android 12+.
 - **Battery conscious.** Pauses while the screen is off and under Battery Saver; intervals of 15 minutes or more run on WorkManager with no persistent service.
 - **Small on your phone, sharp on your screen.** Shared and picked photos are stored at your screen's resolution, usually a third of the original size or less, with no visible difference. Each photo is stored once, however often you share it.

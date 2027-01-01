@@ -6,7 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Previous.** Each screen on Home has *Previous* next to *Next*, like a music player. Go back up to 50 photos; *Next* then replays the ones you stepped back from before showing new ones.
+- **Choose where a photo goes.** *Apply now* asks: home screen, lock screen, or both.
+- **Copy a photo's file name.** Tap the name in a photo's preview, or select several photos and tap the copy icon.
+- **Find more from the same day.** A photo's preview shows when it was taken, and *See that day in Google Photos* searches for that date (the date is copied too, for other apps).
+
+### Changed
+- **Smart Fit cuts off far less.** It now measures where the detail in a photo is. A photo fills the screen only when the crop keeps at least 85% of that detail; otherwise it is shown whole or nearly whole. Crops follow the subject instead of always using the middle. The *Whole photo ↔ Fill screen* slider still goes all the way to filling the screen.
+- **The blurred backdrop continues the photo.** Sky goes on as sky and ground as ground, with no visible seam.
+
 ### Fixed
+- The *Apply now* button in a photo's preview was squeezed into a tall, narrow shape.
 - **A screen could be stuck on one photo all day.** When an album had a photo taken on today's date in an earlier year, *On This Day* showed only that photo until midnight, even after *Change now* or choosing the album again. Each memory is now shown once on its day, then the normal shuffle carries on.
 
 ## [2.5.0] - 2026-12-20

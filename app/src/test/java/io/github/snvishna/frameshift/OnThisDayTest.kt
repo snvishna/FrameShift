@@ -22,6 +22,7 @@ import io.github.snvishna.frameshift.data.repository.AlbumRepository
 import io.github.snvishna.frameshift.wallpaper.PhotoUnreadableException
 import io.github.snvishna.frameshift.wallpaper.WallpaperApplier
 import io.github.snvishna.frameshift.wallpaper.WallpaperRotator
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -79,6 +80,7 @@ class OnThisDayTest {
             albumDao = database.albumDao()
         )
         settingsRepository = SettingsRepository(context)
+        runBlocking { settingsRepository.clear() }
         applier = RecordingApplier(context)
         tempDir = File(context.cacheDir, "on_this_day_test").apply { deleteRecursively(); mkdirs() }
     }
@@ -186,8 +188,10 @@ class OnThisDayTest {
         val again = (1..5).map { rotator.rotateOnce(scheduleNext = false).lockPhoto!!.localFilePath }
         assertEquals(5, again.toSet().size)
 
-        // It leads again on its next anniversary.
-        val nextYear = rotatorOn(2027, 12, 13).rotateOnce(scheduleNext = false)
+        // It leads again on its next anniversary, unless it happens to be on screen already.
+        val nextYearRotator = rotatorOn(2027, 12, 13)
+        if (again.last() == memory) nextYearRotator.rotateOnce(scheduleNext = false)
+        val nextYear = nextYearRotator.rotateOnce(scheduleNext = false)
         assertEquals(memory, nextYear.lockPhoto!!.localFilePath)
     }
 

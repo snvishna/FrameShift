@@ -105,10 +105,16 @@ object FaceAwareCrop {
      * Returns the source rectangle with aspect ratio [targetRatio] (width / height) to draw.
      *
      * With faces, the crop is placed so every prominent face, with room for hair and chin, stays in
-     * frame. If they cannot all fit, it keeps the largest face. Without faces it keeps the
-     * horizontal centre or the upper-middle band.
+     * frame. If they cannot all fit, it keeps the largest face. Without faces it follows [detail],
+     * or keeps the horizontal centre or the upper-middle band when there is none.
      */
-    fun computeCropRect(srcW: Int, srcH: Int, targetRatio: Float, faces: List<Rect>): Rect {
+    fun computeCropRect(
+        srcW: Int,
+        srcH: Int,
+        targetRatio: Float,
+        faces: List<Rect>,
+        detail: DetailMap? = null
+    ): Rect {
         val srcRatio = srcW.toFloat() / srcH.coerceAtLeast(1).toFloat()
         val candidates = subjectCandidates(faces, srcW, srcH)
 
@@ -117,7 +123,7 @@ object FaceAwareCrop {
             val subject = candidates.firstOrNull { it.width() * (1f + 2f * SIDE_ROOM) <= cropW }
                 ?: candidates.lastOrNull()
             val left = if (subject == null) {
-                (srcW - cropW) / 2
+                startOf(detail, horizontal = true, cropSize = cropW, srcSize = srcW, default = (srcW - cropW) / 2)
             } else {
                 place(
                     start = subject.left - subject.width() * SIDE_ROOM,
@@ -134,7 +140,10 @@ object FaceAwareCrop {
             val subject = candidates.firstOrNull { it.height() * (1f + HEADROOM + CHIN_ROOM) <= cropH }
                 ?: candidates.lastOrNull()
             val top = if (subject == null) {
-                ((srcH - cropH).coerceAtLeast(0) * DEFAULT_VERTICAL_FOCUS).roundToInt()
+                startOf(
+                    detail, horizontal = false, cropSize = cropH, srcSize = srcH,
+                    default = ((srcH - cropH).coerceAtLeast(0) * DEFAULT_VERTICAL_FOCUS).roundToInt()
+                )
             } else {
                 place(
                     start = subject.top - subject.height() * HEADROOM,
@@ -147,6 +156,12 @@ object FaceAwareCrop {
             }
             Rect(0, top, srcW, top + cropH)
         }
+    }
+
+    private fun startOf(detail: DetailMap?, horizontal: Boolean, cropSize: Int, srcSize: Int, default: Int): Int {
+        if (detail == null) return default
+        val start = detail.bestStart(horizontal, cropSize.toFloat() / srcSize, default.toFloat() / srcSize)
+        return (start * srcSize).roundToInt().coerceIn(0, (srcSize - cropSize).coerceAtLeast(0))
     }
 
     /**

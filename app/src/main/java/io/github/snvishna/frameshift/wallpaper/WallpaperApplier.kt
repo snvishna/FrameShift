@@ -41,6 +41,9 @@ import kotlin.math.roundToInt
 /** How far framed photos fade into the backdrop, as a share of the screen. */
 private const val EDGE_FADE_SHARE = 0.07f
 
+/** The strip along each edge that the blurred backdrop continues, as a share of the photo. */
+private const val MIRRORED_SHARE = 0.2f
+
 /**
  * The photo could not be read or decoded (an owned file is missing, or a linked folder's file was
  * deleted or its access revoked). Rotation skips to another photo instead of failing.
@@ -137,11 +140,9 @@ open class WallpaperApplier(
         val decoded = decodeScaledBitmap(model, targetWidth, targetHeight) ?: return null
         try {
             val targetRatio = targetWidth.toFloat() / targetHeight.coerceAtLeast(1)
-            val faces = if (FitGeometry.needsFaces(scaleMode, decoded.width, decoded.height, targetRatio, fillAmount)) {
-                faceLocator.locateFaces(decoded)
-            } else {
-                emptyList()
-            }
+            val mayCrop = FitGeometry.mayCrop(scaleMode, decoded.width, decoded.height, targetRatio, fillAmount)
+            val faces = if (mayCrop) faceLocator.locateFaces(decoded) else emptyList()
+            val detail = if (mayCrop) DetailMap.of(decoded, faces) else null
             return composeWallpaperBitmap(
                 source = decoded,
                 targetWidth = targetWidth,
@@ -151,7 +152,8 @@ open class WallpaperApplier(
                 systemThemeMode = systemThemeMode,
                 isSystemDark = isSystemDark,
                 dimAmount = dimAmount,
-                faces = faces
+                faces = faces,
+                detail = detail
             )
         } finally {
             decoded.recycle()
@@ -198,7 +200,8 @@ open class WallpaperApplier(
         systemThemeMode: SystemThemeMode,
         isSystemDark: Boolean,
         dimAmount: Float,
-        faces: List<Rect>
+        faces: List<Rect>,
+        detail: DetailMap?
     ): Bitmap {
         val output = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
@@ -209,17 +212,17 @@ open class WallpaperApplier(
             colorFilter = themeColorFilter
         }
 
-        if (FitGeometry.fillsScreen(scaleMode, source.width, source.height, targetRatio, faces)) {
-            // Fill the screen, keeping detected faces (or, without faces, the upper-middle band) in frame
-            val srcRect = FaceAwareCrop.computeCropRect(source.width, source.height, targetRatio, faces)
+        if (FitGeometry.fillsScreen(scaleMode, source.width, source.height, targetRatio, faces, detail)) {
+            // Fill the screen, keeping detected faces (or, without faces, the most detailed part) in frame
+            val srcRect = FaceAwareCrop.computeCropRect(source.width, source.height, targetRatio, faces, detail)
             canvas.drawBitmap(source, srcRect, Rect(0, 0, targetWidth, targetHeight), photoPaint)
         } else {
+            val framed = FitGeometry.framedLayout(source.width, source.height, targetWidth, targetHeight, fillAmount, faces, detail)
             if (scaleMode == WallpaperScaleMode.FIT_SOLID) {
                 canvas.drawColor(resolveSolidBackdropColor(systemThemeMode, isSystemDark))
             } else {
-                drawBlurredBackdrop(canvas, source, targetWidth, targetHeight, systemThemeMode, isSystemDark)
+                drawBlurredBackdrop(canvas, source, framed, targetWidth, targetHeight, systemThemeMode, isSystemDark)
             }
-            val framed = FitGeometry.framedLayout(source.width, source.height, targetWidth, targetHeight, fillAmount, faces)
             drawWithSoftEdges(canvas, source, framed, targetWidth, targetHeight, photoPaint)
         }
 
@@ -264,7 +267,8 @@ open class WallpaperApplier(
         photoPaint: Paint
     ) {
         val dst = framed.dst
-        val layer = canvas.saveLayer(dst, null)
+        // The masks reach past the photo's edge, or a faint line of it would be left along the seam.
+        val layer = canvas.saveLayer(dst.left - 2f, dst.top - 2f, dst.right + 2f, dst.bottom + 2f, null)
         canvas.drawBitmap(source, framed.src, dst, photoPaint)
 
         val fadeMask = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
@@ -273,23 +277,28 @@ open class WallpaperApplier(
         if (dst.top > 1f) {
             val fade = min(targetHeight * EDGE_FADE_SHARE, dst.height() * 0.25f)
             fadeMask.shader = LinearGradient(0f, dst.top, 0f, dst.top + fade, clear, opaque, Shader.TileMode.CLAMP)
-            canvas.drawRect(dst.left, dst.top, dst.right, dst.top + fade, fadeMask)
+            canvas.drawRect(dst.left - 2f, dst.top - 2f, dst.right + 2f, dst.top + fade, fadeMask)
             fadeMask.shader = LinearGradient(0f, dst.bottom - fade, 0f, dst.bottom, opaque, clear, Shader.TileMode.CLAMP)
-            canvas.drawRect(dst.left, dst.bottom - fade, dst.right, dst.bottom, fadeMask)
+            canvas.drawRect(dst.left - 2f, dst.bottom - fade, dst.right + 2f, dst.bottom + 2f, fadeMask)
         }
         if (dst.left > 1f) {
             val fade = min(targetWidth * EDGE_FADE_SHARE, dst.width() * 0.25f)
             fadeMask.shader = LinearGradient(dst.left, 0f, dst.left + fade, 0f, clear, opaque, Shader.TileMode.CLAMP)
-            canvas.drawRect(dst.left, dst.top, dst.left + fade, dst.bottom, fadeMask)
+            canvas.drawRect(dst.left - 2f, dst.top - 2f, dst.left + fade, dst.bottom + 2f, fadeMask)
             fadeMask.shader = LinearGradient(dst.right - fade, 0f, dst.right, 0f, opaque, clear, Shader.TileMode.CLAMP)
-            canvas.drawRect(dst.right - fade, dst.top, dst.right, dst.bottom, fadeMask)
+            canvas.drawRect(dst.right - fade, dst.top - 2f, dst.right + 2f, dst.bottom + 2f, fadeMask)
         }
         canvas.restoreToCount(layer)
     }
 
+    /**
+     * Continues the photo past its edges: the part next to each edge is mirrored outward and
+     * blurred, so sky goes on as sky and ground as ground and the seam does not show.
+     */
     private fun drawBlurredBackdrop(
         canvas: Canvas,
         source: Bitmap,
+        framed: FitGeometry.Framed,
         targetWidth: Int,
         targetHeight: Int,
         systemThemeMode: SystemThemeMode,
@@ -298,10 +307,30 @@ open class WallpaperApplier(
         // Downscale sharply to ~48px wide, apply fast multi-pass box blur, then scale smoothly up
         val tinyW = 48
         val tinyH = ((targetHeight.toFloat() / targetWidth.toFloat()) * tinyW).roundToInt().coerceIn(48, 128)
-        // Crop to the screen's shape first, so the backdrop is not stretched.
-        val coverRect = FaceAwareCrop.computeCropRect(source.width, source.height, targetWidth.toFloat() / targetHeight, emptyList())
         val tiny = createBitmap(tinyW, tinyH).also { bmp ->
-            Canvas(bmp).drawBitmap(source, coverRect, Rect(0, 0, tinyW, tinyH), Paint(Paint.FILTER_BITMAP_FLAG))
+            val tinyCanvas = Canvas(bmp)
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+            tinyCanvas.scale(tinyW.toFloat() / targetWidth, tinyH.toFloat() / targetHeight)
+            val dst = framed.dst
+            tinyCanvas.drawBitmap(source, framed.src, dst, paint)
+            // Only the strip next to the edge is reflected, stretched to fill the band: sky must not
+            // run into the ground from the far side of the photo.
+            fun mirror(scaleX: Float, scaleY: Float, pivotX: Float, pivotY: Float) {
+                val saved = tinyCanvas.save()
+                tinyCanvas.scale(scaleX, scaleY, pivotX, pivotY)
+                tinyCanvas.drawBitmap(source, framed.src, dst, paint)
+                tinyCanvas.restoreToCount(saved)
+            }
+            if (dst.top > 1f) {
+                val stretch = max(1f, dst.top / (dst.height() * MIRRORED_SHARE))
+                mirror(1f, -stretch, 0f, dst.top)
+                mirror(1f, -stretch, 0f, dst.bottom)
+            }
+            if (dst.left > 1f) {
+                val stretch = max(1f, dst.left / (dst.width() * MIRRORED_SHARE))
+                mirror(-stretch, 1f, dst.left, 0f)
+                mirror(-stretch, 1f, dst.right, 0f)
+            }
         }
         val blurred = fastBoxBlur(tiny, radius = 4)
         if (blurred !== tiny) tiny.recycle()

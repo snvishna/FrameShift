@@ -169,7 +169,7 @@ class StorageSettingsUiTest {
             FrameShiftTheme {
                 AlbumDetailScreen(
                     album = null, photos = photos, currentHomePhotoId = null, currentLockPhotoId = null,
-                    onBack = {}, onApplyPhotoNow = {}, onRemovePhoto = {}, onAddPhotos = {},
+                    onBack = {}, onApplyPhotoNow = { _, _ -> }, onRemovePhoto = {}, onAddPhotos = {},
                     onSyncFolders = {}, onRenameAlbum = {},
                     onToggleFavorite = { toggled += it.id }
                 )

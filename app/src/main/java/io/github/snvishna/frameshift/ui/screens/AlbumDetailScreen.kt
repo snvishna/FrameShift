@@ -1,6 +1,5 @@
 package io.github.snvishna.frameshift.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -32,14 +31,13 @@ import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -49,7 +47,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -58,6 +55,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -79,7 +78,10 @@ import android.provider.DocumentsContract
 import io.github.snvishna.frameshift.data.local.AlbumFolderEntity
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.local.PhotoStorage
+import io.github.snvishna.frameshift.data.preferences.Screen
 import io.github.snvishna.frameshift.ui.components.MovePhotosDialog
+import io.github.snvishna.frameshift.ui.components.PhotoDialog
+import io.github.snvishna.frameshift.ui.components.copyText
 import io.github.snvishna.frameshift.data.local.PhotoEntity
 import io.github.snvishna.frameshift.data.photos.imageModel
 
@@ -91,7 +93,7 @@ fun AlbumDetailScreen(
     currentHomePhotoId: Long?,
     currentLockPhotoId: Long?,
     onBack: () -> Unit,
-    onApplyPhotoNow: (PhotoEntity) -> Unit,
+    onApplyPhotoNow: (PhotoEntity, Set<Screen>) -> Unit,
     onRemovePhoto: (PhotoEntity) -> Unit,
     onAddPhotos: () -> Unit,
     onSyncFolders: () -> Unit,
@@ -106,10 +108,13 @@ fun AlbumDetailScreen(
     onMovePhotos: (photoIds: List<Long>, targetAlbumId: Long) -> Unit = { _, _ -> },
     onMovePhotosToNewAlbum: (photoIds: List<Long>, name: String) -> Unit = { _, _ -> },
     /** A linked-folder photo was long-pressed; it cannot be moved. */
-    onFolderPhotoLongPress: () -> Unit = {}
+    onFolderPhotoLongPress: () -> Unit = {},
+    /** A photo's dialog opened; its capture date is wanted. */
+    onInspectPhoto: () -> Unit = {}
 ) {
     // Long-press starts selecting; photos from linked folders cannot be selected (they belong
     // to their folder, whose next sync would bring them back).
+    val context = LocalContext.current
     var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
     // Drop ids of photos that left (moved, removed) while selected.
     val liveSelection = selectedIds.filterTo(LinkedHashSet()) { id -> photos.any { it.id == id } }
@@ -181,6 +186,15 @@ fun AlbumDetailScreen(
                             ) {
                                 Icon(Icons.Filled.SelectAll, contentDescription = stringResource(R.string.action_select_all))
                             }
+                        }
+                        IconButton(
+                            onClick = {
+                                val names = photos.filter { it.id in liveSelection }.joinToString("\n") { it.fileName }
+                                copyText(context, names, R.string.toast_file_name_copied)
+                            },
+                            modifier = Modifier.testTag("copy_selected_names_button")
+                        ) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.action_copy_file_name))
                         }
                         TextButton(
                             onClick = { photosToMove = liveSelection.toList() },
@@ -357,91 +371,30 @@ fun AlbumDetailScreen(
         )
     }
 
-    // Photo Inspect & Quick Apply Dialog
     inspectedPhoto?.let { inspected ->
+        LaunchedEffect(inspected.id) { onInspectPhoto() }
         // The live row, so starring from the dialog shows straight away.
         val photo = photos.firstOrNull { it.id == inspected.id } ?: inspected
-        AlertDialog(
-            onDismissRequest = { inspectedPhoto = null },
-            title = {
-                Text(
-                    text = photo.fileName,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+        PhotoDialog(
+            photo = photo,
+            onApply = { screens ->
+                onApplyPhotoNow(photo, screens)
+                inspectedPhoto = null
             },
-            text = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        AsyncImage(
-                            model = photo.imageModel(),
-                            contentDescription = stringResource(R.string.cd_photo_thumbnail),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(3f / 4f)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                onApplyPhotoNow(photo)
-                                inspectedPhoto = null
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("apply_single_photo_button")
-                        ) {
-                            Icon(Icons.Filled.Wallpaper, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.action_apply_now))
-                        }
-                        FavoriteToggle(
-                            starred = photo.isFavorite,
-                            onToggle = { onToggleFavorite(photo) },
-                            onImage = false,
-                            modifier = Modifier.testTag("star_single_photo_button")
-                        )
-                        if (photo.isMovable) {
-                            IconButton(
-                                onClick = {
-                                    photosToMove = listOf(photo.id)
-                                    inspectedPhoto = null
-                                },
-                                modifier = Modifier.testTag("move_single_photo_button")
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.DriveFileMove,
-                                    contentDescription = stringResource(R.string.action_move_to_album)
-                                )
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                onRemovePhoto(photo)
-                                inspectedPhoto = null
-                            },
-                            modifier = Modifier.testTag("remove_single_photo_button")
-                        ) {
-                            Icon(Icons.Filled.DeleteOutline, contentDescription = stringResource(R.string.cd_remove_photo), modifier = Modifier.size(18.dp))
-                        }
-                    }
+            onToggleFavorite = { onToggleFavorite(photo) },
+            onMove = if (photo.isMovable) {
+                {
+                    photosToMove = listOf(photo.id)
+                    inspectedPhoto = null
                 }
+            } else {
+                null
             },
-            confirmButton = {
-                TextButton(onClick = { inspectedPhoto = null }) {
-                    Text(stringResource(R.string.action_close))
-                }
-            }
+            onRemove = {
+                onRemovePhoto(photo)
+                inspectedPhoto = null
+            },
+            onDismiss = { inspectedPhoto = null }
         )
     }
 
