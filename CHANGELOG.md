@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.6.1] - 2027-01-01
+
+### Changed
+- **Getting ready for Google Play.** The app works exactly as in 2.6.0. Google Play needs a new version number after a change of signing key, so GitHub and Play both move to 2.6.1. The key that signs FrameShift on GitHub is the same as before, and this version installs over 2.6.0 as usual.
+
 ## [2.6.0] - 2027-01-01
 
 ### Added

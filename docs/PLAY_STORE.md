@@ -16,8 +16,8 @@ Everything needed for the store is in this repository. This page has the answers
 ## 1. Before the first upload
 
 1. Create a [Play Console](https://play.google.com/console) account (one-time fee and identity check).
-2. Create the app: *FrameShift: Photo Wallpapers*, English (United States), App, Free.
-3. **Use your own signing key.** Google creates one by default, and then people who installed from GitHub cannot update from Play without uninstalling first. After uploading the first bundle to internal testing, open **Play app signing**, choose **Change key** and provide a copy of the key that signs the GitHub releases (`frameshift-release.jks`, alias `upload`). This is only possible before the first open testing or production release.
+2. Create the app: *FrameShift: Wallpaper Changer*, English (United States), App, Free.
+3. **Use your own signing key.** Google creates one by default, and then people who installed from GitHub cannot update from Play without uninstalling first. After uploading the first bundle to internal testing, open **Play app signing**, choose **Change key → Provide a copy of your app signing key** and export the key that signs the GitHub releases (`frameshift-release.jks`, alias `upload`). This is only possible before the first open testing or production release. Play then drops the bundle you uploaded and will not accept its version number again, so release a new patch version on GitHub and upload that one.
 
 ## 2. App content
 
