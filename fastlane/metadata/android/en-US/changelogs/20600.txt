@@ -1,0 +1,6 @@
+• Go back to an earlier photo with Previous, on both screens
+• Apply a photo to your home screen, lock screen or both
+• Smart Fit now cuts off far less of your photos
+• Copy a photo's file name, and find more from the same day in Google Photos
+• New logo
+• Fixed: a screen could stay on one photo all day
