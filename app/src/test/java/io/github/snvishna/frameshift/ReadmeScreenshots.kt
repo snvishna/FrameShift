@@ -20,7 +20,10 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import io.github.snvishna.frameshift.data.local.AlbumSourceType
 import io.github.snvishna.frameshift.data.local.AlbumWithCount
 import io.github.snvishna.frameshift.data.local.PhotoEntity
+import io.github.snvishna.frameshift.data.preferences.DEFAULT_FILL_AMOUNT
 import io.github.snvishna.frameshift.data.preferences.IntervalUnit
+import io.github.snvishna.frameshift.data.preferences.SystemThemeMode
+import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
 import io.github.snvishna.frameshift.data.preferences.RotationSettings
 import io.github.snvishna.frameshift.data.preferences.LockMode
 import io.github.snvishna.frameshift.ui.FrameShiftUiState
@@ -34,6 +37,8 @@ import io.github.snvishna.frameshift.data.preferences.Screen
 import io.github.snvishna.frameshift.ui.screens.HomeScreen
 import io.github.snvishna.frameshift.ui.screens.OnboardingScreen
 import io.github.snvishna.frameshift.ui.theme.FrameShiftTheme
+import io.github.snvishna.frameshift.wallpaper.WallpaperApplier
+import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -217,5 +222,23 @@ class ReadmeScreenshots {
             onChooseFolder = {}, onPickPhotos = {}, onSetInterval = { _, _ -> }, onSetLockMode = {},
             onAllowNotifications = {}, onOpenBatterySettings = {}, onOpenPauseIfUnusedSettings = {}, onFinish = {},
         )
+    }
+
+    /** The website's wallpapers, drawn by the same code that sets them on a phone. */
+    @Test
+    fun wallpapers() {
+        assumeTrue("Set -PscreenshotDir to render the website's wallpapers", outputDir != null)
+        // ML Kit needs Play services, so faces are not looked for here; only the detail map is used.
+        val applier = WallpaperApplier(composeTestRule.activity) { emptyList() }
+        val dir = File(outputDir, "wallpapers").apply { mkdirs() }
+        listOf("puppy", "hiker", "lotus", "canal", "fjord", "yosemite", "jellyfish", "highlands", "stag").forEach { name ->
+            val wallpaper = runBlocking {
+                applier.renderPhoto(
+                    File(sample(name)), 540, 1200, WallpaperScaleMode.SMART_FIT, DEFAULT_FILL_AMOUNT,
+                    SystemThemeMode.ORIGINAL, 0f, false
+                )
+            }!!
+            File(dir, "$name.webp").outputStream().use { wallpaper.compress(Bitmap.CompressFormat.WEBP_LOSSY, 82, it) }
+        }
     }
 }

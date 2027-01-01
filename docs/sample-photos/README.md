@@ -1,6 +1,6 @@
 # Sample photos
 
-Used only to render the screenshots in `docs/screenshots` and the store listing. They are not part of the app.
+Used only to render the screenshots in `docs/screenshots`, the store listing and the website. They are not part of the app.
 All are from Unsplash, under the [Unsplash License](https://unsplash.com/license), cropped and resized.
 
 | File | Photographer |
@@ -18,3 +18,4 @@ All are from Unsplash, under the [Unsplash License](https://unsplash.com/license
 | `hiker.webp` | [Danka & Peter](https://unsplash.com/photos/tvicgTdh7Fg) |
 | `lotus.webp` | [Schicka](https://unsplash.com/photos/6T7kfc3VitU) |
 | `balloon.webp` | [Austin Ban](https://unsplash.com/photos/0fjGQmYCRW8) |
+| `stag.webp` | [rebecca johnston](https://unsplash.com/photos/nuRYwOJryyk) |
