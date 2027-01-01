@@ -24,6 +24,8 @@ Regenerate the README screenshots after UI changes:
 ./gradlew :app:testDebugUnitTest --tests '*ReadmeScreenshots*' -PscreenshotDir="$PWD/docs/screenshots"
 ```
 
+The same command draws the wallpapers on the website. To preview the website, run `site/build.sh` and open `_site/index.html`. Merging to `main` publishes it through the *Website* workflow (once **Settings → Pages → Source** is set to *GitHub Actions*).
+
 HTML test reports are generated at:
 `app/build/reports/tests/testDebugUnitTest/index.html`
 

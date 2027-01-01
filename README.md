@@ -19,7 +19,7 @@
 <img src="docs/screenshots/settings.webp" width="16%" alt="Settings: grouped toggles in one place" />
 <img src="docs/screenshots/album.webp" width="16%" alt="Album: your photos, with the one on screen marked" />
 
-[**Download**](https://github.com/snvishna/FrameShift/releases/latest) · [Install guide](docs/INSTALL.md) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
+[**Website**](https://snvishna.github.io/FrameShift/) · [**Download**](https://github.com/snvishna/FrameShift/releases/latest) · [Install guide](docs/INSTALL.md) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
 
 </div>
 

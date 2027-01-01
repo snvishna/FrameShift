@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FrameShift: your photos as changing wallpapers</title>
+<meta name="description" content="An Android app that turns your own photos into home and lock screen wallpapers that change by themselves. Free, open source, no account, no ads.">
+<meta property="og:title" content="FrameShift">
+<meta property="og:description" content="Your own photos on your home and lock screens, always changing.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://snvishna.github.io/FrameShift/">
+<meta property="og:image" content="https://snvishna.github.io/FrameShift/img/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#14406B">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icon.png">
+<style>
+@font-face { font-family: Display; src: url(font/playfair_display.ttf); font-display: swap; }
+@font-face { font-family: Text; src: url(font/plus_jakarta_sans.ttf); font-display: swap; }
+:root { --ink: #1B2036; --cream: #FFF6EA; --rust: #C2501F; --peach: #FFCF9B; --paper: #fff; }
+* { box-sizing: border-box; min-width: 0; margin: 0; }
+html { scroll-behavior: auto; -webkit-text-size-adjust: 100%; }
+body { background: var(--ink); color: var(--cream); font: 1.0625rem/1.55 Text, system-ui, sans-serif; overflow-x: clip; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+h1, h2, h3 { font-family: Display, Georgia, serif; font-weight: 400; line-height: 1.08; text-wrap: balance; }
+h1 { font-size: clamp(2.6rem, 1.5rem + 4.2vw, 4.6rem); }
+h2 { font-size: clamp(2rem, 1.4rem + 2.4vw, 3.2rem); }
+h3 { font-size: 1.5rem; }
+p { text-wrap: pretty; max-width: 60ch; }
+.band { padding: clamp(56px, 8vw, 112px) max(5vw, 20px); }
+.wrap { max-width: 1180px; margin-inline: auto; }
+.rust { background: var(--rust); }
+.paper { background: var(--paper); color: var(--ink); }
+.peach { background: var(--peach); color: var(--ink); }
+
+/* Hero: the background takes the color of the photo on the lock screen. */
+.hero { --field: #14406B; background: var(--field); transition: background-color 1s; padding-top: 20px; overflow: clip; }
+nav { display: flex; align-items: center; gap: 12px; font-family: Display, Georgia, serif; font-size: 1.5rem; }
+nav img { width: 40px; }
+nav a { margin-left: auto; font: 1rem Text, system-ui, sans-serif; padding: 12px 0; }
+.lead { display: grid; grid-template-columns: 1.05fr 1fr; gap: clamp(32px, 5vw, 80px); align-items: center; margin-top: clamp(28px, 4vw, 56px); }
+.lead p { font-size: 1.25rem; margin: 24px 0 32px; max-width: 34ch; }
+.go { display: inline-block; background: var(--cream); color: var(--ink); text-decoration: none; padding: 16px 28px; border-radius: 999px; font-size: 1.125rem; }
+.go:hover { background: #fff; }
+.lead small { display: block; margin-top: 16px; font-size: .9375rem; }
+
+.demo { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(14px, 2vw, 28px); max-width: 440px; margin-inline: auto; width: 100%; }
+.demo > div:nth-child(2) { margin-top: 44px; }
+.screen { position: relative; aspect-ratio: 9 / 20; border: clamp(5px, .7vw, 8px) solid #0E1117; border-radius: clamp(24px, 3.2vw, 38px); overflow: hidden; background: #0E1117; box-shadow: 0 24px 60px #0006; }
+.screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .9s; }
+.screen img.on { opacity: 1; }
+.clock { position: absolute; inset: 12% 0 auto; text-align: center; font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.1; color: #fff; text-shadow: 0 1px 14px #0008; }
+.dock { position: absolute; inset: auto 8% 4%; display: flex; justify-content: space-between; padding: 7%; border-radius: 22px; background: #0005; }
+.dock i { width: 17%; aspect-ratio: 1; border-radius: 30%; background: #fffc; }
+.keys { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 14px; }
+button { font: inherit; color: inherit; background: #fff2; border: 0; border-radius: 999px; min-width: 48px; height: 48px; padding: 0 14px; cursor: pointer; display: inline-grid; place-items: center; }
+button:hover { background: #fff4; }
+button svg { width: 22px; fill: currentColor; }
+#auto { grid-column: 1 / -1; justify-self: center; padding-inline: 22px; }
+
+/* Framing */
+.frames { display: grid; grid-template-columns: 2.7fr 1fr 1fr; gap: clamp(16px, 3vw, 40px); margin-top: 48px; align-items: end; }
+figure img { width: 100%; border-radius: 20px; }
+figcaption { margin-top: 14px; min-height: 3.1em; }
+.cut { aspect-ratio: 9 / 20; object-fit: cover; }
+
+/* Screenshots */
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(28px, 5vw, 72px); margin-top: 56px; }
+.shots img { border: 8px solid #0E1117; border-radius: 34px; margin-bottom: 26px; }
+.shots p { margin-top: 10px; }
+
+dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px clamp(28px, 5vw, 72px); margin-top: 48px; }
+dt { font: 1.375rem/1.2 Display, Georgia, serif; }
+dd { margin: 8px 0 0; }
+
+.private { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 5vw, 80px); align-items: start; }
+.private p + p { margin-top: 18px; }
+ol { padding-left: 1.3em; margin: 24px 0 32px; }
+li { margin-bottom: 10px; padding-left: .3em; }
+.end { text-align: center; }
+.end img { margin: 0 auto 24px; }
+.end p, .end ol { margin-inline: auto; }
+.end ol { max-width: 34ch; text-align: left; }
+footer { padding: 28px max(5vw, 20px); display: flex; flex-wrap: wrap; gap: 4px 28px; font-size: .9375rem; }
+footer a { padding: 10px 0; }
+
+@media (max-width: 820px) {
+  .lead, .private { grid-template-columns: 1fr; }
+  .shots { grid-template-columns: 1fr; gap: 56px; }
+  .shots img { max-width: 300px; }
+  .frames { grid-template-columns: 1fr 1fr; }
+  .frames figure:first-child { grid-column: 1 / -1; }
+  dl { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 520px) { dl { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header class="band hero" id="hero">
+  <div class="wrap">
+    <nav aria-label="Main"><img src="img/mark.svg" width="40" height="40" alt="">FrameShift <a href="https://github.com/snvishna/FrameShift">GitHub</a></nav>
+    <div class="lead">
+      <div>
+        <h1>Your photos, on your home and lock screens</h1>
+        <p>FrameShift changes your Android wallpaper by itself, using photos you love.</p>
+        <a class="go" href="https://github.com/snvishna/FrameShift/releases/latest">Download for Android</a>
+        <small>Free and open source. Android 7 or newer.</small>
+      </div>
+      <div class="demo" role="group" aria-label="Demo: two screens, each with its own photos">
+        <div>
+          <div class="screen" id="home"><img class="on" src="img/puppy.webp" width="540" height="1200" alt="Home screen with a black puppy on a wooden floor" fetchpriority="high"><div class="dock" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+          <div class="keys" data-for="home">Home</div>
+        </div>
+        <div>
+          <div class="screen" id="lock"><img class="on" src="img/fjord.webp" width="540" height="1200" alt="Lock screen with a blue fjord between cliffs"><div class="clock" aria-hidden="true">9:41</div></div>
+          <div class="keys" data-for="lock">Lock</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="band rust">
+  <div class="wrap">
+    <h2>It keeps the important part</h2>
+    <p style="margin-top:20px">Most photos are wider than a phone. FrameShift looks for faces and detail, and fills the screen only when nothing that matters is lost.</p>
+    <div class="frames">
+      <figure><img src="img/stag-original.webp" width="1200" height="800" loading="lazy" alt="A stag standing left of a fallen tree at sunrise"><figcaption>The photo you took</figcaption></figure>
+      <figure><img class="cut" src="img/stag-original.webp" width="1200" height="800" loading="lazy" alt="The same photo cropped to a phone screen; the stag is almost gone"><figcaption>Cropped to fill a phone</figcaption></figure>
+      <figure><img src="img/stag.webp" width="540" height="1200" loading="lazy" alt="The same photo in FrameShift: the whole stag, with soft blurred sky and grass above and below"><figcaption>With FrameShift</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band paper">
+  <div class="wrap">
+    <h2>Made for the photos you already have</h2>
+    <div class="shots">
+      <article><img src="img/home.webp" width="1233" height="2673" loading="lazy" alt="FrameShift main page with the home and lock screens side by side, each with Previous and Next"><h3>Two screens, two albums</h3><p>Family on the home screen, travel on the lock screen. Each has its own timing, and Previous brings back a photo you liked.</p></article>
+      <article><img src="img/album.webp" width="1233" height="2673" loading="lazy" alt="An album with twelve landscape photos"><h3>Add photos your way</h3><p>Pick them from Google Photos, share them from any app, or link a folder so new photos join by themselves.</p></article>
+      <article><img src="img/photo.webp" width="1233" height="2673" loading="lazy" alt="A photo's preview with its file name, date taken and a link to that day in Google Photos"><h3>Back to that day</h3><p>See when a photo was taken, and open the rest of that day in Google Photos.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="band peach">
+  <div class="wrap">
+    <h2>Set it once</h2>
+    <dl>
+      <div><dt>Every few seconds to once a week</dt><dd>Choose how often each screen changes.</dd></div>
+      <div><dt>No repeats</dt><dd>Every photo is shown once before any comes back.</dd></div>
+      <div><dt>On this day</dt><dd>Photos from today's date in past years come first.</dd></div>
+      <div><dt>Light on storage</dt><dd>Photos are kept at your screen's size, up to a limit you set.</dd></div>
+      <div><dt>Light on battery</dt><dd>It waits while your screen is off or your battery is low.</dd></div>
+      <div><dt>Starred photos stay</dt><dd>The ones you star are never removed to make room.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap private">
+    <h2>Your photos stay on your phone</h2>
+    <div>
+      <p>FrameShift sees only the photos and folders you choose. There is no account, there are no ads, and your photos are never uploaded.</p>
+      <p>Finding faces happens on the phone with Google's ML Kit, which sends Google technical usage data but not your photos. The <a href="https://github.com/snvishna/FrameShift/blob/main/PRIVACY.md">privacy policy</a> has the details, and the <a href="https://github.com/snvishna/FrameShift">code is open</a> for anyone to check.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band rust end">
+  <div class="wrap">
+    <img src="img/icon.svg" width="104" height="104" alt="">
+    <h2>Get FrameShift</h2>
+    <ol>
+      <li>Open the latest release on your phone.</li>
+      <li>Download the file ending in <b>.apk</b>.</li>
+      <li>Open it and allow the install.</li>
+    </ol>
+    <a class="go" href="https://github.com/snvishna/FrameShift/releases/latest">Download for Android</a>
+    <p style="margin-top:20px"><a href="https://github.com/snvishna/FrameShift/blob/main/docs/INSTALL.md">Install guide</a></p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <a href="https://github.com/snvishna/FrameShift">GitHub</a>
+  <a href="https://github.com/snvishna/FrameShift/blob/main/PRIVACY.md">Privacy</a>
+  <a href="https://github.com/snvishna/FrameShift/blob/main/CHANGELOG.md">What's new</a>
+  <a href="https://github.com/snvishna/FrameShift/blob/main/docs/sample-photos/README.md">Photo credits</a>
+</footer>
+
+<script>
+{
+  // Each screen: photo, its description and, for the lock screen, the hero color that goes with it.
+  const screens = {
+    home: [['puppy', 'a black puppy on a wooden floor'], ['hiker', 'a hiker in golden mountain light'], ['lotus', 'a white water lily on dark water'], ['canal', 'old houses along a canal']],
+    lock: [['fjord', 'a blue fjord between cliffs', '#14406B'], ['yosemite', 'granite cliffs above a river', '#3F4B2A'], ['jellyfish', 'an orange jellyfish in blue water', '#123F94'], ['highlands', 'a road through green hills', '#2C4A3B']],
+  };
+  const icon = { prev: 'M6 5h3v14H6zM20 5v14L10 12z', next: 'M15 5h3v14h-3zM4 5v14l10-7z' };
+  const at = { home: 0, lock: 0 };
+
+  const show = async (name, step) => {
+    const list = screens[name];
+    const i = (at[name] + step + list.length) % list.length;
+    at[name] = i;
+    const [photo, text, color] = list[i];
+    const next = new Image(540, 1200);
+    next.src = `img/${photo}.webp`;
+    next.alt = `${name === 'home' ? 'Home' : 'Lock'} screen with ${text}`;
+    try { await next.decode(); } catch { return; }
+    if (at[name] !== i) return; // another tap came first
+    const screen = document.getElementById(name);
+    const old = [...screen.querySelectorAll('img')];
+    old.at(-1).after(next);
+    next.offsetWidth; // start the fade from transparent
+    next.className = 'on';
+    setTimeout(() => old.forEach((img) => img.remove()), 950);
+    if (color) hero.style.setProperty('--field', color);
+  };
+
+  const hero = document.getElementById('hero');
+  const button = (label, html, onclick) => Object.assign(document.createElement('button'), { type: 'button', ariaLabel: label, innerHTML: html, onclick });
+  for (const keys of document.querySelectorAll('.keys')) {
+    const name = keys.dataset.for;
+    const add = (dir, step) => button(`${step < 0 ? 'Previous' : 'Next'} ${name} screen photo`, `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon[dir]}"/></svg>`, () => { stop(); show(name, step); });
+    keys.prepend(add('prev', -1));
+    keys.append(add('next', 1));
+  }
+
+  // The screens take turns, until someone pauses or uses the buttons.
+  let timer, turn = 0;
+  const auto = button('', '', () => (timer ? stop() : start()));
+  auto.id = 'auto';
+  auto.removeAttribute('aria-label');
+  const start = () => { timer = setInterval(() => { if (!document.hidden) show(turn++ % 2 ? 'lock' : 'home', 1); }, 3500); auto.textContent = 'Pause'; };
+  const stop = () => { clearInterval(timer); timer = 0; auto.textContent = 'Play'; };
+  document.querySelector('.demo').append(auto);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) stop(); else start();
+}
+</script>
+</body>
+</html>
