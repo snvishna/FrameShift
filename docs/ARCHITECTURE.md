@@ -118,7 +118,7 @@ User-initiated imports can take minutes (a large pick copies hundreds of photos;
 - Photo-picker grants belong to the receiving activity, so if any selected URI cannot be persisted (e.g. a provider without persistable grants) that selection is copied in-process as before rather than risking unreadable URIs in the worker.
 
 ### 3.4 On This Day
-On a photo's anniversary (same month and day, earlier year), `WallpaperRotator` rotates only through that day's memories, least recently shown first, and leaves the persisted shuffle deck untouched so normal rotation resumes the next day.
+On a photo's anniversary (same month and day, earlier year), `WallpaperRotator` shows each of that day's memories once (judged by `lastShownAt`, so once across both screens), then goes on with the shuffle deck. A memory never repeats ahead of the deck, so an album with a single one does not get stuck on it. At most three memories are tried per rotation, so unreadable ones cannot block it.
 - **Capture dates** are read from EXIF (`DateTimeOriginal`, then `DateTimeDigitized`, then `DateTime`), falling back to a date in the file name (`IMG_20231213_…`, `PXL_…`, `Screenshot_2023-12-13…`). `PhotoStore` reads them from the source bytes *before* a photo is transcoded (WebP keeps no EXIF) and stores them with the new row; linked-folder photos are scanned once by `AlbumRepository.ensureCaptureDates()` through the content resolver.
 - They are stored in `photos.captureDate` as a `yyyyMMdd` integer, not an instant: EXIF has no reliable time zone and only the calendar day matters. `NULL` means not yet scanned, `0` means no date found.
 - 29 February photos appear on 28 February in common years. Dates in the future are ignored.

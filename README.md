@@ -30,7 +30,7 @@
 - **Google Photos.** Pick photos with Android's built-in photo picker, which includes Google Photos. No sign-in or setup.
 - **Separate home and lock screens.** Give each screen its own album, timing, fit and dimming (say, people on the home screen and scenery on the lock screen), keep them in step, or leave one untouched.
 - **Any interval** from 5 seconds to a week, with one-tap picks like 1 hour, 12 hours, 1 day and 1 week, with a no-repeat shuffle that shows every photo once before reshuffling.
-- **On This Day.** On anniversaries, the rotation switches to photos taken on today's date in earlier years, using the date stored in each photo. Normal rotation resumes the next day.
+- **On This Day.** On anniversaries, the rotation starts with photos taken on today's date in earlier years, using the date stored in each photo. Each one is shown once, then normal rotation carries on.
 - **Smart framing.** Landscape photos are shown whole over a blurred backdrop instead of being cropped into a portrait screen; portraits fill the screen, and on-device face detection keeps heads from being cut off.
 - **Theme aware.** Optionally softens highlights in dark mode and harmonizes with Material You colors on Android 12+.
 - **Battery conscious.** Pauses while the screen is off and under Battery Saver; intervals of 15 minutes or more run on WorkManager with no persistent service.

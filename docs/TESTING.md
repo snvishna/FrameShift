@@ -39,7 +39,7 @@ HTML test reports are generated at:
 | `RotationConcurrencyTest` | Robolectric (`SDK 36`) | Concurrent `rotateOnce()` calls (timer service + WorkManager + UI) draw every photo in the deck exactly once and record every switch. Fails without the rotation `Mutex`. |
 | `ManifestPolicyTest` | Robolectric (`SDK 36`) | `app_name`, required wallpaper/FGS permissions, the absence of broad storage permissions, only `MainActivity` and `ShareActivity` exported, the share filter matching images only, Auto Backup off and *Keep app data* offered on uninstall. |
 | `PerScreenRotationTest` | Robolectric (`SDK 36`) | Independent home and lock decks, lock modes, several albums per screen. |
-| `OnThisDayTest` | Robolectric (`SDK 36`) | Capture-date parsing, anniversary rotation, schema 1→2 migration. |
+| `OnThisDayTest` | Robolectric (`SDK 36`) | Capture-date parsing, anniversary rotation (each memory once, never stuck on one), schema 1→2 migration. |
 | `AlbumFoldersTest` | Robolectric (`SDK 36`) | Several folders per album, unlinking, schema 2→3 migration. |
 | `ImportWorkersTest` | Robolectric (`SDK 36`) | Folder-link and photo-picker workers, including the same photo picked twice being stored once. |
 | `PhotoSizingTest` | Pure JVM Unit | Storage cover size (portrait, landscape, small photos never upscaled, 200 MP, EXIF rotation) and wallpaper decode size. |

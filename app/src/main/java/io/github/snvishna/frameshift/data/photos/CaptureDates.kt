@@ -89,6 +89,9 @@ object CaptureDates {
             (calendar.get(Calendar.MONTH) + 1) * 100 +
             calendar.get(Calendar.DAY_OF_MONTH)
 
+    /** The local calendar day [millis] falls on. */
+    fun dayKeyOf(millis: Long): Int = todayKey(Calendar.getInstance().apply { timeInMillis = millis })
+
     private fun dateKeyOrNull(year: Int, month: Int, day: Int): Int? {
         if (year < 1900 || month !in 1..12 || day < 1) return null
         val maxDay = GregorianCalendar(year, month - 1, 1).getActualMaximum(Calendar.DAY_OF_MONTH)
