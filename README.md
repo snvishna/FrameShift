@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/brand/icon.svg" width="112" alt="" />
+
 # FrameShift
 
 **Turn the photos you love into ever-changing home and lock screen wallpapers. Share them from any app, link a folder or pick from Google Photos, and FrameShift rotates them on your schedule, sharp on your screen and light on your storage and battery.**
@@ -15,7 +17,7 @@
 <img src="docs/screenshots/albums.webp" width="16%" alt="Albums: badges show which screen uses each album" />
 <img src="docs/screenshots/storage.webp" width="16%" alt="Storage: usage, a storage limit and starred photos that are always kept" />
 <img src="docs/screenshots/settings.webp" width="16%" alt="Settings: grouped toggles in one place" />
-<img src="docs/screenshots/setup.webp" width="16%" alt="Setup: one-tap permissions that keep changes on time" />
+<img src="docs/screenshots/album.webp" width="16%" alt="Album: your photos, with the one on screen marked" />
 
 [**Download**](https://github.com/snvishna/FrameShift/releases/latest) · [Install guide](docs/INSTALL.md) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
 
@@ -38,7 +40,7 @@
 - **Battery conscious.** Pauses while the screen is off and under Battery Saver; intervals of 15 minutes or more run on WorkManager with no persistent service.
 - **Small on your phone, sharp on your screen.** Shared and picked photos are stored at your screen's resolution, usually a third of the original size or less, with no visible difference. Each photo is stored once, however often you share it.
 - **You decide how much space it uses.** Leave storage on *Auto*, or set a limit from 200 MB to 5 GB. When space runs short the oldest photos make room; **star** the ones you always want to keep.
-- **Private by design.** No accounts, analytics or ads. Shared and picked photos are kept in app-private storage; originals are never modified.
+- **Private by design.** No accounts or ads, and your photos never leave your phone. Shared and picked photos are kept in app-private storage; originals are never modified. See the [privacy policy](PRIVACY.md).
 
 ## Install
 

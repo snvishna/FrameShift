@@ -1,5 +1,8 @@
 package io.github.snvishna.frameshift
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -13,6 +16,7 @@ import io.github.snvishna.frameshift.data.preferences.RotationSettings
 import io.github.snvishna.frameshift.ui.FrameShiftUiState
 import io.github.snvishna.frameshift.ui.KeepRunningStatus
 import io.github.snvishna.frameshift.ui.screens.HomeScreen
+import io.github.snvishna.frameshift.ui.screens.SettingsScreen
 import io.github.snvishna.frameshift.ui.shouldShowKeepRunningCard
 import io.github.snvishna.frameshift.ui.theme.FrameShiftTheme
 import io.github.snvishna.frameshift.ui.unusedAppRestrictionsActive
@@ -85,5 +89,18 @@ class KeepRunningTest {
         composeTestRule.onNodeWithTag("keep_running_battery_open").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("keep_running_dismiss").performScrollTo().performClick()
         assertEquals(listOf("battery", "dismiss"), calls)
+    }
+
+    @Test
+    fun `settings link to the privacy policy`() {
+        val opened = mutableListOf<String>()
+        val uriHandler = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalUriHandler provides uriHandler) {
+                FrameShiftTheme { SettingsScreen(RotationSettings(), {}, {}, {}, {}, {}, {}, {}) }
+            }
+        }
+        composeTestRule.onNodeWithTag("open_privacy_policy").performScrollTo().performClick()
+        assertEquals(listOf("https://github.com/snvishna/FrameShift/blob/main/PRIVACY.md"), opened)
     }
 }

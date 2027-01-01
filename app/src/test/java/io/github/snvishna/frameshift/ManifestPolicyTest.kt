@@ -40,6 +40,9 @@ class ManifestPolicyTest {
         assertTrue(requested.contains(android.Manifest.permission.SET_WALLPAPER))
         assertTrue(requested.contains(android.Manifest.permission.FOREGROUND_SERVICE))
 
+        // Google Play allows this request only for a few kinds of apps; App info is opened instead
+        assertFalse(requested.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"))
+
         // Prohibited broad storage permissions must never be requested
         assertFalse(requested.contains("android.permission.READ_EXTERNAL_STORAGE"))
         assertFalse(requested.contains("android.permission.WRITE_EXTERNAL_STORAGE"))

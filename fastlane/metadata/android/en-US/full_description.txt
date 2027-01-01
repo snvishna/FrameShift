@@ -1,0 +1,28 @@
+Turn the photos you love into wallpapers that change on their own. Pick an album, choose how often, and FrameShift does the rest.
+
+TWO SCREENS, TWO ALBUMS
+Family on the home screen, travel on the lock screen. Give each screen its own album, timing, fit and dimming, or keep them in step. Previous and Next take you back to a photo you liked.
+
+NOTHING IMPORTANT CUT OFF
+FrameShift looks for faces and detail in each photo. If filling the screen would cut something off, it shows the photo whole and blends the edges into a soft blur.
+
+ADD PHOTOS YOUR WAY
+• Pick photos with Android's photo picker, including Google Photos
+• Share photos from any app straight to an album
+• Link a folder, and new photos join by themselves
+
+MADE FOR EVERY DAY
+• Change every few seconds, every hour, once a day or once a week
+• No repeats: every photo is shown once before any comes back
+• On This Day brings back photos from the same date in past years
+• Copy a photo's name, or open the day it was taken in Google Photos
+
+EASY ON YOUR PHONE
+• Photos are stored at your screen's size, and you can set a storage limit
+• Pauses while the screen is off and when the battery is low
+• Star the photos you always want to keep
+
+PRIVATE
+No account, no ads, and no access to your whole photo library. FrameShift sees only the photos and folders you choose, and your photos stay on your phone.
+
+FrameShift is open source: github.com/snvishna/FrameShift

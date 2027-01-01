@@ -81,7 +81,9 @@
 - Minimum `48.dp` interactive touch targets, meaningful `contentDescription`s, scalable `sp` typography, and deterministic `Modifier.testTag()` identifiers on primary controls.
 
 ### NFR-4: Google Play Policy Compliance
-- Compliant with Google Play Developer Program and Google Play Creator Program policies: zero advertising SDKs, zero prohibited permissions, zero dynamic code loading, explicit `android:foregroundServiceType="specialUse"` with `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`, and custom adaptive launcher icon across all densities.
+- Compliant with Google Play Developer Program and Google Play Creator Program policies: zero advertising SDKs, zero prohibited permissions (no `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`), a privacy policy linked in Settings, zero dynamic code loading, explicit `android:foregroundServiceType="specialUse"` with `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`, and custom adaptive launcher icon across all densities.
+
+- Store listing and Play Console answers: [PLAY_STORE.md](PLAY_STORE.md).
 
 ### NFR-5: Storage Efficiency
 - Unless *Keep original photos* is on, stored photos MUST NOT exceed the resolution needed to fill the screen. Linked folders MUST NOT be copied into app storage.

@@ -116,11 +116,16 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(R.drawable.ic_brand_mark),
+                    contentDescription = null,
+                    modifier = Modifier.size(32.dp)
+                )
                 Text(
                     text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.weight(1f).padding(start = 4.dp)
+                    modifier = Modifier.weight(1f).padding(start = 10.dp)
                 )
                 IconButton(onClick = onOpenAlbums, modifier = Modifier.testTag("open_albums")) {
                     Icon(Icons.Filled.PhotoLibrary, contentDescription = stringResource(R.string.albums_title))
@@ -198,7 +203,7 @@ private fun cardModel(screen: Screen, state: FrameShiftUiState): ScreenCardModel
     val albumsById = state.albums.associateBy { it.id }
     return when (screen) {
         Screen.HOME -> ScreenCardModel(
-            title = R.string.screen_home,
+            title = R.string.album_used_on_home,
             photoPath = state.currentHomePhoto?.pixelLocation ?: albumsById[s.activeAlbumId]?.coverFilePath,
             untouched = !s.homeEnabled,
             followsHome = false,
@@ -212,7 +217,7 @@ private fun cardModel(screen: Screen, state: FrameShiftUiState): ScreenCardModel
             val albumIds = if (followsHome) s.homeAlbumIds else s.lockAlbumIds
             val albumId = albumIds.firstOrNull()
             ScreenCardModel(
-                title = R.string.screen_lock,
+                title = R.string.album_used_on_lock,
                 photoPath = state.currentLockPhoto?.pixelLocation
                     ?: (if (followsHome) state.currentHomePhoto?.pixelLocation else null)
                     ?: albumsById[albumId]?.coverFilePath,

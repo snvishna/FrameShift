@@ -161,8 +161,7 @@ fun OnboardingScreen(
                             description = stringResource(R.string.keep_running_battery_desc),
                             done = keepRunning.batteryUnrestricted,
                             onOpen = onOpenBatterySettings,
-                            testTag = "onboarding_battery",
-                            actionLabel = stringResource(R.string.onboarding_allow)
+                            testTag = "onboarding_battery"
                         )
                         KeepRunningRow(
                             icon = Icons.Filled.HourglassDisabled,

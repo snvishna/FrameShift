@@ -37,6 +37,7 @@ HTML test reports are generated at:
 | `WallpaperEngineTest` | Robolectric (`SDK 36`) | Strict Lock-only (`FLAG_LOCK`) vs Home-only (`FLAG_SYSTEM`) target isolation, no-repeat Fisher-Yates shuffle bag, automatic insertion of newly synced photos into active shuffle queue, Smart Fit & System Theme bitmap composition for both landscape and portrait inputs. |
 | `FrameShiftUiTest` | Robolectric + Compose UI (`SDK 36`) | `HomeScreen` screen cards and first run, `ScreenSettingsScreen` lock modes, album choice, interval picker, framing and dimming, `SettingsScreen` toggles and theme, and album usage badges. |
 | `PhotoDialogTest` | Robolectric + Compose UI (`SDK 36`) | One-line *Apply now* button, choosing the screen, copying the file name, the Google Photos day search using the capture date. |
+| `StoreListingTest` | JVM | Google Play limits for the listing texts and graphics in `fastlane/`. |
 | `RotationConcurrencyTest` | Robolectric (`SDK 36`) | Concurrent `rotateOnce()` calls (timer service + WorkManager + UI) draw every photo in the deck exactly once and record every switch. Fails without the rotation `Mutex`. |
 | `ManifestPolicyTest` | Robolectric (`SDK 36`) | `app_name`, required wallpaper/FGS permissions, the absence of broad storage permissions, only `MainActivity` and `ShareActivity` exported, the share filter matching images only, Auto Backup off and *Keep app data* offered on uninstall. |
 | `PerScreenRotationTest` | Robolectric (`SDK 36`) | Independent home and lock decks, lock modes, several albums per screen. |
