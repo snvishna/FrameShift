@@ -1,8 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/ic_launcher_art"
-        android:gravity="center" />
-</layer-list>
+<!-- The FrameShift mark: the home and lock screens as two frames, one sun shifted between them. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFF6EA"
+        android:pathData="M38.5,31h8.5a5.5,5.5 0 0 1 5.5,5.5v29.0a5.5,5.5 0 0 1 -5.5,5.5h-8.5a5.5,5.5 0 0 1 -5.5,-5.5v-29.0a5.5,5.5 0 0 1 5.5,-5.5z" />
+    <path
+        android:fillColor="#E26A35"
+        android:pathData="M52.5,37.113a10,10 0 0 0 0,19.774z" />
+    <path
+        android:fillColor="#2B3352"
+        android:pathData="M33,58.5Q42,53.5 52.5,59.5v6a5.5,5.5 0 0 1 -5.5,5.5h-8.5a5.5,5.5 0 0 1 -5.5,-5.5z" />
+    <path
+        android:fillColor="#E26A35"
+        android:pathData="M61.0,37h8.5a5.5,5.5 0 0 1 5.5,5.5v29.0a5.5,5.5 0 0 1 -5.5,5.5h-8.5a5.5,5.5 0 0 1 -5.5,-5.5v-29.0a5.5,5.5 0 0 1 5.5,-5.5z" />
+    <path
+        android:fillColor="#FFF6EA"
+        android:pathData="M55.5,43.113a10,10 0 0 1 0,19.774z" />
+    <path
+        android:fillColor="#8E3413"
+        android:pathData="M55.5,67Q66,65.5 75,59.5v12a5.5,5.5 0 0 1 -5.5,5.5h-8.5a5.5,5.5 0 0 1 -5.5,-5.5z" />
+</vector>

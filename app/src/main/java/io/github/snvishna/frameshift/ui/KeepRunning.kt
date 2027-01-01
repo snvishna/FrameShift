@@ -1,6 +1,5 @@
 package io.github.snvishna.frameshift.ui
 
-import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -103,7 +102,6 @@ class KeepRunningState(
  * Reads the status on every resume, so returning from Android settings updates the checkmarks.
  * Until the first read finishes the status reads as all set, so nothing flashes on screen.
  */
-@SuppressLint("BatteryLife") // Sideloaded app; see openBatterySettings.
 @Composable
 fun rememberKeepRunningState(): KeepRunningState {
     val context = LocalContext.current
@@ -121,12 +119,10 @@ fun rememberKeepRunningState(): KeepRunningState {
     return KeepRunningState(
         status = status,
         openBatterySettings = {
-            // Android's own "Let app always run in background?" dialog: one tap on Allow. This
-            // app is sideloaded, not on Google Play, whose policy limits this request. Falls back
-            // to App info (Battery -> Unrestricted) on phones that do not offer the dialog.
-            val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null))
+            // App info, where Battery -> Unrestricted is. Android's one-tap dialog needs a permission
+            // that Google Play allows only for a few kinds of apps, and wallpapers are not one.
             val appInfo = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-            val opened = listOf(request, appInfo, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)).any { intent ->
+            val opened = listOf(appInfo, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)).any { intent ->
                 try {
                     context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     true
@@ -177,8 +173,7 @@ fun KeepRunningCard(
                 description = stringResource(R.string.keep_running_battery_desc),
                 done = status.batteryUnrestricted,
                 onOpen = onOpenBatterySettings,
-                testTag = "keep_running_battery",
-                actionLabel = stringResource(R.string.onboarding_allow)
+                testTag = "keep_running_battery"
             )
             KeepRunningRow(
                 icon = Icons.Filled.HourglassDisabled,

@@ -39,8 +39,8 @@
     <!-- Album Detail Screen -->
     <string name="album_detail_fallback_title">Album</string>
     <plurals name="album_detail_cached_photos">
-        <item quantity="one">%1$d cached photo</item>
-        <item quantity="other">%1$d cached photos</item>
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
     </plurals>
     <string name="album_detail_empty">This album has no photos yet</string>
     <string name="cd_active_wallpaper">Active wallpaper</string>
@@ -254,7 +254,7 @@
     <string name="keep_running_body">Allow these so changes happen on time.</string>
     <string name="keep_running_all_set">All set. Android won\'t slow down or pause FrameShift.</string>
     <string name="keep_running_battery_title">Unrestricted battery</string>
-    <string name="keep_running_battery_desc">So changes happen on time.</string>
+    <string name="keep_running_battery_desc">Tap Battery, then Unrestricted.</string>
     <string name="keep_running_unused_title">Don\'t pause if unused</string>
     <string name="keep_running_unused_desc">Turn off Pause app activity if unused.</string>
     <string name="keep_running_brand_tip">Some phones add their own battery limits. If changes stop, see dontkillmyapp.com.</string>
@@ -263,6 +263,8 @@
     <string name="keep_running_dismiss">Not now</string>
     <!-- Main screen, per-screen settings and Settings (2.2) -->
     <string name="settings_title">Settings</string>
+    <string name="settings_privacy">Privacy policy</string>
+    <string name="privacy_policy_url" translatable="false">https://github.com/snvishna/FrameShift/blob/main/PRIVACY.md</string>
     <string name="settings_version">FrameShift %1$s</string>
     <string name="screen_home">Home screen</string>
     <string name="screen_lock">Lock screen</string>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark beside the app name. Same drawing as ic_launcher_foreground, with a peach left frame so it shows on light and dark backgrounds. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <group
+        android:translateX="-30"
+        android:translateY="-30">
+        <path
+            android:fillColor="#FFCF9B"
+            android:pathData="M38.5,31h8.5a5.5,5.5 0 0 1 5.5,5.5v29.0a5.5,5.5 0 0 1 -5.5,5.5h-8.5a5.5,5.5 0 0 1 -5.5,-5.5v-29.0a5.5,5.5 0 0 1 5.5,-5.5z" />
+        <path
+            android:fillColor="#E26A35"
+            android:pathData="M52.5,37.113a10,10 0 0 0 0,19.774z" />
+        <path
+            android:fillColor="#3A456E"
+            android:pathData="M33,58.5Q42,53.5 52.5,59.5v6a5.5,5.5 0 0 1 -5.5,5.5h-8.5a5.5,5.5 0 0 1 -5.5,-5.5z" />
+        <path
+            android:fillColor="#E26A35"
+            android:pathData="M61.0,37h8.5a5.5,5.5 0 0 1 5.5,5.5v29.0a5.5,5.5 0 0 1 -5.5,5.5h-8.5a5.5,5.5 0 0 1 -5.5,-5.5v-29.0a5.5,5.5 0 0 1 5.5,-5.5z" />
+        <path
+            android:fillColor="#FFF6EA"
+            android:pathData="M55.5,43.113a10,10 0 0 1 0,19.774z" />
+        <path
+            android:fillColor="#8E3413"
+            android:pathData="M55.5,67Q66,65.5 75,59.5v12a5.5,5.5 0 0 1 -5.5,5.5h-8.5a5.5,5.5 0 0 1 -5.5,-5.5z" />
+    </group>
+</vector>

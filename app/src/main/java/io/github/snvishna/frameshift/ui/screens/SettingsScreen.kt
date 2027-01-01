@@ -23,6 +23,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -156,6 +157,15 @@ fun SettingsScreen(
                 TextButton(onClick = onRunSetup, modifier = Modifier.testTag("run_setup_again")) {
                     Text(stringResource(R.string.settings_run_setup))
                 }
+            }
+            val uriHandler = LocalUriHandler.current
+            val privacyUrl = stringResource(R.string.privacy_policy_url)
+            TextButton(
+                // No browser installed: nothing to open it with.
+                onClick = { runCatching { uriHandler.openUri(privacyUrl) } },
+                modifier = Modifier.testTag("open_privacy_policy")
+            ) {
+                Text(stringResource(R.string.settings_privacy))
             }
             if (versionName.isNotBlank()) {
                 Text(

@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 - **Smart Fit cuts off far less.** It now measures where the detail in a photo is. A photo fills the screen only when the crop keeps at least 85% of that detail; otherwise it is shown whole or nearly whole. Crops follow the subject instead of always using the middle. The *Whole photo ↔ Fill screen* slider still goes all the way to filling the screen.
+- **New logo.** Your home and lock screens as two frames, with one sun shifted between them. It also follows your theme colors on Android 13+ and appears in notifications.
+- **Battery setup opens App info.** Tap *Battery*, then *Unrestricted*. Google Play does not allow wallpaper apps to use the one-tap dialog.
+- The **privacy policy** is linked in Settings.
 - **The blurred backdrop continues the photo.** Sky goes on as sky and ground as ground, with no visible seam.
 
 ### Fixed
