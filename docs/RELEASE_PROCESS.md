@@ -65,4 +65,4 @@ Never re-use or move a published tag; devices may already have that build. Ship 
 
 ## Distributing through Google Play (optional)
 
-Upload `FrameShift-vX.Y.Z.aab` from the GitHub release. [PLAY_STORE.md](PLAY_STORE.md) covers the signing key choice, every Play Console form and the testing requirement.
+After the GitHub release, run the **Google Play** workflow. [PLAY_STORE.md](PLAY_STORE.md) covers the one-time setup, every Play Console form and the testing requirement.
