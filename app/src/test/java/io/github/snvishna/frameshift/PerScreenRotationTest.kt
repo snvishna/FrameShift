@@ -25,6 +25,7 @@ import io.github.snvishna.frameshift.data.preferences.toRotationSettings
 import io.github.snvishna.frameshift.data.repository.AlbumRepository
 import io.github.snvishna.frameshift.wallpaper.WallpaperApplier
 import io.github.snvishna.frameshift.wallpaper.WallpaperRotator
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -77,6 +78,7 @@ class PerScreenRotationTest {
             albumDao = database.albumDao()
         )
         settingsRepository = SettingsRepository(context)
+        runBlocking { settingsRepository.clear() }
         tempDir = File(context.cacheDir, "per_screen_${System.nanoTime()}").apply { mkdirs() }
     }
 

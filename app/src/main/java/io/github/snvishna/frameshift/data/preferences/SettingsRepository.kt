@@ -2,6 +2,7 @@ package io.github.snvishna.frameshift.data.preferences
 
 import android.content.Context
 import androidx.datastore.core.DataMigration
+import androidx.annotation.VisibleForTesting
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -491,6 +492,12 @@ class SettingsRepository(private val context: Context) {
     }
 
     val settingsFlow: Flow<RotationSettings> = context.dataStore.data.map { it.toRotationSettings() }
+
+    /** Back to a fresh install. Tests in one process share the store, so each starts with this. */
+    @VisibleForTesting
+    internal suspend fun clear() {
+        context.dataStore.edit { it.clear() }
+    }
 
     suspend fun getCurrentSettings(): RotationSettings = settingsFlow.first()
 
