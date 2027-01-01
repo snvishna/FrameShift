@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.6.0] - 2027-01-01
+
 ### Added
 - **Previous.** Each screen on Home has *Previous* next to *Next*, like a music player. Go back up to 50 photos; *Next* then replays the ones you stepped back from before showing new ones.
 - **Choose where a photo goes.** *Apply now* asks: home screen, lock screen, or both.
