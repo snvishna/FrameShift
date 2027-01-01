@@ -83,7 +83,11 @@ data class ScreenSettings(
     val shuffleQueueIds: List<Long>,
     val sequentialIndex: Int,
     val lastRotatedAtMillis: Long,
-    val nextRotationAtMillis: Long
+    val nextRotationAtMillis: Long,
+    /** Photos shown before the current one, oldest first, for *Previous*. */
+    val pastPhotoIds: List<Long> = emptyList(),
+    /** Photos stepped back from, soonest first; *Next* and the timer replay them before drawing a new one. */
+    val upcomingPhotoIds: List<Long> = emptyList()
 ) {
     /** The first chosen album, used where one album stands for the screen (cover, name). */
     val albumId: Long? get() = albumIds.firstOrNull()
@@ -141,6 +145,10 @@ data class RotationSettings(
     val sequentialIndex: Int = 0,
     val lockShuffleQueueIds: List<Long> = emptyList(),
     val lockSequentialIndex: Int = 0,
+    val pastPhotoIds: List<Long> = emptyList(),
+    val upcomingPhotoIds: List<Long> = emptyList(),
+    val lockPastPhotoIds: List<Long> = emptyList(),
+    val lockUpcomingPhotoIds: List<Long> = emptyList(),
     /** Store photos exactly as received instead of optimizing them to screen size. */
     val keepOriginalPhotos: Boolean = false,
     /** Storage limit for photos FrameShift keeps a copy of, in MB. [STORAGE_LIMIT_AUTO] = Auto. */
@@ -176,7 +184,9 @@ data class RotationSettings(
             shuffleQueueIds = shuffleQueueIds,
             sequentialIndex = sequentialIndex,
             lastRotatedAtMillis = lastRotatedAtMillis,
-            nextRotationAtMillis = nextRotationAtMillis
+            nextRotationAtMillis = nextRotationAtMillis,
+            pastPhotoIds = pastPhotoIds,
+            upcomingPhotoIds = upcomingPhotoIds
         )
 
     val lock: ScreenSettings
@@ -192,7 +202,9 @@ data class RotationSettings(
             shuffleQueueIds = lockShuffleQueueIds,
             sequentialIndex = lockSequentialIndex,
             lastRotatedAtMillis = lockLastRotatedAtMillis,
-            nextRotationAtMillis = lockNextRotationAtMillis
+            nextRotationAtMillis = lockNextRotationAtMillis,
+            pastPhotoIds = lockPastPhotoIds,
+            upcomingPhotoIds = lockUpcomingPhotoIds
         )
 
     fun screen(screen: Screen): ScreenSettings = when (screen) {
@@ -295,6 +307,10 @@ internal object SettingsKeys {
     val SEQUENTIAL_INDEX = intPreferencesKey("sequential_index")
     val LOCK_SHUFFLE_QUEUE = stringPreferencesKey("lock_shuffle_queue")
     val LOCK_SEQUENTIAL_INDEX = intPreferencesKey("lock_sequential_index")
+    val PAST_PHOTOS = stringPreferencesKey("past_photos")
+    val UPCOMING_PHOTOS = stringPreferencesKey("upcoming_photos")
+    val LOCK_PAST_PHOTOS = stringPreferencesKey("lock_past_photos")
+    val LOCK_UPCOMING_PHOTOS = stringPreferencesKey("lock_upcoming_photos")
 }
 
 /**
@@ -403,6 +419,10 @@ internal fun Preferences.toRotationSettings(): RotationSettings {
         sequentialIndex = this[k.SEQUENTIAL_INDEX] ?: 0,
         lockShuffleQueueIds = parseQueue(this[k.LOCK_SHUFFLE_QUEUE]),
         lockSequentialIndex = this[k.LOCK_SEQUENTIAL_INDEX] ?: 0,
+        pastPhotoIds = parseQueue(this[k.PAST_PHOTOS]),
+        upcomingPhotoIds = parseQueue(this[k.UPCOMING_PHOTOS]),
+        lockPastPhotoIds = parseQueue(this[k.LOCK_PAST_PHOTOS]),
+        lockUpcomingPhotoIds = parseQueue(this[k.LOCK_UPCOMING_PHOTOS]),
         keepOriginalPhotos = this[k.KEEP_ORIGINAL_PHOTOS] ?: false,
         storageLimitMb = (this[k.STORAGE_LIMIT_MB] ?: STORAGE_LIMIT_AUTO).coerceAtLeast(STORAGE_LIMIT_AUTO),
         storageOptimized = this[k.STORAGE_OPTIMIZED] ?: false,
@@ -450,7 +470,9 @@ class SettingsRepository(private val context: Context) {
         val nextRotationAt: Preferences.Key<Long>,
         val shuffleQueue: Preferences.Key<String>,
         val sequentialIndex: Preferences.Key<Int>,
-        val currentPhotoId: Preferences.Key<Long>
+        val currentPhotoId: Preferences.Key<Long>,
+        val pastPhotos: Preferences.Key<String>,
+        val upcomingPhotos: Preferences.Key<String>
     )
 
     private fun keysFor(screen: Screen): ScreenKeys = when (screen) {
@@ -458,13 +480,13 @@ class SettingsRepository(private val context: Context) {
             SettingsKeys.ACTIVE_ALBUM_ID, SettingsKeys.HOME_ALBUM_IDS, SettingsKeys.INTERVAL_VALUE, SettingsKeys.INTERVAL_UNIT,
             SettingsKeys.SCALE_MODE, SettingsKeys.DIM_AMOUNT, SettingsKeys.LAST_ROTATED_AT,
             SettingsKeys.NEXT_ROTATION_AT, SettingsKeys.SHUFFLE_QUEUE, SettingsKeys.SEQUENTIAL_INDEX,
-            SettingsKeys.CURRENT_HOME_PHOTO_ID
+            SettingsKeys.CURRENT_HOME_PHOTO_ID, SettingsKeys.PAST_PHOTOS, SettingsKeys.UPCOMING_PHOTOS
         )
         Screen.LOCK -> ScreenKeys(
             SettingsKeys.LOCK_ALBUM_ID, SettingsKeys.LOCK_ALBUM_IDS, SettingsKeys.LOCK_INTERVAL_VALUE, SettingsKeys.LOCK_INTERVAL_UNIT,
             SettingsKeys.LOCK_SCALE_MODE, SettingsKeys.LOCK_DIM_AMOUNT, SettingsKeys.LOCK_LAST_ROTATED_AT,
             SettingsKeys.LOCK_NEXT_ROTATION_AT, SettingsKeys.LOCK_SHUFFLE_QUEUE, SettingsKeys.LOCK_SEQUENTIAL_INDEX,
-            SettingsKeys.CURRENT_LOCK_PHOTO_ID
+            SettingsKeys.CURRENT_LOCK_PHOTO_ID, SettingsKeys.LOCK_PAST_PHOTOS, SettingsKeys.LOCK_UPCOMING_PHOTOS
         )
     }
 
@@ -511,7 +533,7 @@ class SettingsRepository(private val context: Context) {
 
     /**
      * Sets every album [screen] rotates through. Their photos are mixed into one deck, so the
-     * deck starts over.
+     * deck and the *Previous* history start over.
      */
     suspend fun setScreenAlbums(screen: Screen, albumIds: List<Long>) {
         val keys = keysFor(screen)
@@ -522,6 +544,8 @@ class SettingsRepository(private val context: Context) {
             if (first == null) prefs.remove(keys.albumId) else prefs[keys.albumId] = first
             prefs[keys.shuffleQueue] = ""
             prefs[keys.sequentialIndex] = 0
+            prefs[keys.pastPhotos] = ""
+            prefs[keys.upcomingPhotos] = ""
             if (!prefs.toRotationSettings().hasSomethingToRotate) {
                 prefs[Keys.IS_ENABLED] = false
                 prefs[SettingsKeys.NEXT_ROTATION_AT] = 0L
@@ -670,7 +694,8 @@ class SettingsRepository(private val context: Context) {
 
     /**
      * Records that [screen] now shows [photoId]. With [alsoLock] the photo went on the lock screen
-     * too (the lock screen follows the home screen).
+     * too (the lock screen follows the home screen). [steppedBack] says *Previous* was used, so the
+     * photo it replaces comes up again on *Next*.
      */
     suspend fun recordScreenRotation(
         screen: Screen,
@@ -679,12 +704,17 @@ class SettingsRepository(private val context: Context) {
         nextRotationAtMillis: Long,
         remainingShuffleQueue: List<Long>,
         nextSequentialIndex: Int,
-        alsoLock: Boolean = false
+        alsoLock: Boolean = false,
+        steppedBack: Boolean = false
     ) {
         val keys = keysFor(screen)
         context.dataStore.edit { prefs ->
+            prefs.updateHistory(keys, photoId, steppedBack)
             prefs[keys.currentPhotoId] = photoId
-            if (alsoLock) prefs[Keys.CURRENT_LOCK_PHOTO_ID] = photoId
+            if (alsoLock) {
+                prefs.updateHistory(keysFor(Screen.LOCK), photoId, steppedBack)
+                prefs[Keys.CURRENT_LOCK_PHOTO_ID] = photoId
+            }
             prefs[keys.lastRotatedAt] = rotatedAtMillis
             prefs[keys.nextRotationAt] = nextRotationAtMillis
             prefs[keys.shuffleQueue] = remainingShuffleQueue.joinToString(",")
@@ -693,10 +723,32 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    /** Moves the screen's place in its history to [photoId]; call before the current photo changes. */
+    private fun MutablePreferences.updateHistory(keys: ScreenKeys, photoId: Long, steppedBack: Boolean) {
+        val current = this[keys.currentPhotoId]?.takeIf { it > 0L && it != photoId }
+        val past = parseQueue(this[keys.pastPhotos])
+        val upcoming = parseQueue(this[keys.upcomingPhotos])
+        val backTo = if (steppedBack) past.lastIndexOf(photoId) else -1
+        if (backTo >= 0) {
+            this[keys.pastPhotos] = past.take(backTo).joinToString(",")
+            this[keys.upcomingPhotos] = (listOfNotNull(current) + upcoming).take(HISTORY_SIZE).joinToString(",")
+        } else {
+            this[keys.pastPhotos] = (past + listOfNotNull(current)).takeLast(HISTORY_SIZE).joinToString(",")
+            // Replaying a photo stepped back from keeps what comes after it; any other photo starts afresh.
+            val at = upcoming.indexOf(photoId)
+            this[keys.upcomingPhotos] = if (at >= 0) upcoming.drop(at + 1).joinToString(",") else ""
+        }
+    }
+
     /** Sets when [screen] changes next. */
     suspend fun updateNextRotationTimestamp(screen: Screen, nextAtMillis: Long) {
         context.dataStore.edit { prefs ->
             prefs[keysFor(screen).nextRotationAt] = nextAtMillis
         }
+    }
+
+    private companion object {
+        /** How many photos *Previous* can go back. */
+        const val HISTORY_SIZE = 50
     }
 }

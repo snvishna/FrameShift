@@ -28,12 +28,14 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -91,7 +93,8 @@ fun HomeScreen(
     onOpenBatterySettings: () -> Unit = {},
     onOpenPauseIfUnusedSettings: () -> Unit = {},
     onDismissKeepRunning: () -> Unit = {},
-    onToggleFavorite: (PhotoEntity) -> Unit = {}
+    onToggleFavorite: (PhotoEntity) -> Unit = {},
+    onShowPrevious: (Screen) -> Unit = {}
 ) {
     val settings = uiState.settings
 
@@ -138,6 +141,7 @@ fun HomeScreen(
                             nowMillis = nowMillis,
                             onOpen = { onOpenScreen(screen) },
                             onChangeNow = { onChangeNow(screen) },
+                            onShowPrevious = { onShowPrevious(screen) },
                             onToggleFavorite = onToggleFavorite,
                             modifier = Modifier.weight(1f)
                         )
@@ -230,6 +234,7 @@ private fun ScreenCard(
     nowMillis: Long,
     onOpen: () -> Unit,
     onChangeNow: () -> Unit,
+    onShowPrevious: () -> Unit,
     onToggleFavorite: (PhotoEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -325,19 +330,35 @@ private fun ScreenCard(
             }
 
             if (model.scheduled) {
-                FilledTonalButton(
-                    onClick = onChangeNow,
-                    enabled = !uiState.isRotatingNow,
-                    modifier = Modifier.fillMaxWidth().testTag("change_now_$tag"),
-                    contentPadding = PaddingValues(horizontal = 8.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    if (uiState.isRotatingNow) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    } else {
-                        Icon(Icons.Filled.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
+                    FilledTonalIconButton(
+                        onClick = onShowPrevious,
+                        enabled = !uiState.isRotatingNow && config.pastPhotoIds.isNotEmpty(),
+                        modifier = Modifier.testTag("show_previous_$tag")
+                    ) {
+                        Icon(
+                            Icons.Filled.SkipPrevious,
+                            contentDescription = stringResource(R.string.cd_previous_photo),
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_next_photo), maxLines = 1)
+                    FilledTonalButton(
+                        onClick = onChangeNow,
+                        enabled = !uiState.isRotatingNow,
+                        modifier = Modifier.weight(1f).testTag("change_now_$tag"),
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
+                        if (uiState.isRotatingNow) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Filled.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.action_next_photo), maxLines = 1)
+                    }
                 }
             }
         }

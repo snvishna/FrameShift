@@ -4,6 +4,7 @@ import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -91,6 +92,18 @@ class FrameShiftUiTest {
             listOf("open:LOCK", "next:HOME", "next:LOCK", "toggle", "settings", "albums"),
             calls
         )
+    }
+
+    @Test
+    fun `previous is offered on each screen once it has shown another photo`() {
+        val calls = mutableListOf<Screen>()
+        val state = twoScreenState(LockMode.OWN).let { it.copy(settings = it.settings.copy(lockPastPhotoIds = listOf(4L))) }
+        composeTestRule.setContent {
+            FrameShiftTheme { HomeScreen(state, {}, {}, {}, {}, {}, {}, {}, onShowPrevious = { calls += it }) }
+        }
+        composeTestRule.onNodeWithTag("show_previous_home").performScrollTo().assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("show_previous_lock").performScrollTo().performClick()
+        assertEquals(listOf(Screen.LOCK), calls)
     }
 
     @Test

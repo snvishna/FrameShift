@@ -17,7 +17,8 @@
 | FR-1.3 | Users can link one or more phone folders to any album. The album keeps its picked photos and gathers every folder's photos; unlinking a folder removes only that folder's photos. | Implemented (`album_folders`) |
 | FR-1.3a | When adding photos or a folder, users choose the album they go into (an existing one or a new one), so one album can grow over several picks. | Implemented |
 | FR-1.4 | Users can import photos from Google Photos albums via Android's built-in photo picker, without signing in. Picked photos are stored by FrameShift, so they rotate offline. | Implemented |
-| FR-1.5 | Users can manage multiple albums, browse their photos, apply any single photo immediately, rename albums, and delete albums without touching original files. | Implemented |
+| FR-1.5 | Users can manage multiple albums, browse their photos, apply any single photo immediately, rename albums, and delete albums without touching original files. Applying a photo asks for the home screen, the lock screen or both. | Implemented |
+| FR-1.5a | A photo's preview shows its file name (tap to copy) and capture date, and opens that day in Google Photos. Several selected photos' names can be copied at once. | Implemented (`PhotoDialog`) |
 | FR-1.6 | Users can share one or more photos from any app (Gallery, Google Photos, Camera, Files) to FrameShift and choose the album they go to, or create a new one, from a sheet shown over the sharing app. | Implemented (`ShareActivity`, `ShareImportWorker`) |
 | FR-1.7 | The most-used albums appear as Direct Share targets in Android's share menu (Android 10+); sharing to one skips the chooser. | Implemented (`ShareShortcuts`) |
 | FR-1.8 | A photo whose bytes an album already holds is not stored again, whether picked or shared. | Implemented (SHA-256 of the source bytes) |
@@ -30,6 +31,7 @@
 | FR-2.2 | No-repeat shuffle deck (Fisher-Yates) persisted across restarts so every photo cycles once before reshuffling; newly synced photos weave into the active deck. | Implemented |
 | FR-2.3 | Sequential playback mode toggleable as an alternative to shuffle. | Implemented |
 | FR-2.4 | Immediate manual **Next photo** action from both the Home screen and foreground timer notification. | Implemented |
+| FR-2.5 | **Previous** per screen, through up to 50 earlier photos. *Next* and the timer replay photos stepped back from before drawing new ones. Choosing other albums starts the history over. | Implemented (`past_photos` / `upcoming_photos`) |
 
 ### FR-3: Display Targeting
 | ID | Requirement | Status |
@@ -41,7 +43,7 @@
 ### FR-4: Smart Framing & System Theme Adaptation
 | ID | Requirement | Status |
 |---|---|---|
-| FR-4.1 | **Smart Fit** fills the screen whenever the crop keeps every face and most of the photo (face-aware, on-device ML Kit); wider shots are shown whole, fading softly into a blurred backdrop, with a per-screen *Whole photo ↔ Fill screen* zoom slider. The in-app preview uses the same renderer. | Implemented |
+| FR-4.1 | **Smart Fit** fills the screen whenever the crop keeps every face and at least 85% of the photo's detail (on-device ML Kit faces plus an edge and colour map); other photos are shown whole or nearly whole, fading softly into a blurred continuation of themselves, with a per-screen *Whole photo ↔ Fill screen* zoom slider. The in-app preview uses the same renderer. | Implemented |
 | FR-4.2 | Additional explicit framing options: **Fit + Blur**, **Fit + Theme Canvas**, and **Fill Crop**. | Implemented |
 | FR-4.3 | **System Theme Styling** automatically adapts wallpaper luminance/contrast to Android Dark vs Light theme, with optional **System Dynamic Accent Harmony** (Android 12+ Material You) and **Original** passthrough. | Implemented |
 | FR-4.4 | Continuous wallpaper dimming slider (`0%` – `45%`) for icon and lock-clock legibility. | Implemented |

@@ -28,6 +28,7 @@ import io.github.snvishna.frameshift.data.storage.StorageBudget
 import io.github.snvishna.frameshift.ui.components.StorageUiState
 import io.github.snvishna.frameshift.intervalText
 import io.github.snvishna.frameshift.data.work.ImportWorkScheduler
+import io.github.snvishna.frameshift.wallpaper.RotationOutcome
 import io.github.snvishna.frameshift.wallpaper.RotationScheduler
 import io.github.snvishna.frameshift.wallpaper.WallpaperRotator
 import kotlinx.coroutines.CancellationException
@@ -458,6 +459,11 @@ class FrameShiftViewModel(
         }
     }
 
+    /** Finds out when the album's photos were taken, for the photo dialog (each photo is read once). */
+    fun loadCaptureDates(albumId: Long) {
+        viewModelScope.launch { runCatching { albumRepository.ensureCaptureDates(albumId) } }
+    }
+
     fun removePhoto(photo: PhotoEntity) {
         viewModelScope.launch {
             albumRepository.removePhoto(photo)
@@ -588,13 +594,22 @@ class FrameShiftViewModel(
      * Shows the next photo on [screen] now. A lock screen that follows the home screen changes
      * with it, so asking for it changes the home screen.
      */
-    fun changeNow(screen: Screen) {
+    fun changeNow(screen: Screen) = step(screen) { target, scheduleNext ->
+        wallpaperRotator.rotateOnce(scheduleNext = scheduleNext, screens = setOf(target))
+    }
+
+    /** Goes back to the photo [screen] showed before, like *Previous* in a music player. */
+    fun showPrevious(screen: Screen) = step(screen) { target, scheduleNext ->
+        wallpaperRotator.showPrevious(target, scheduleNext = scheduleNext)
+    }
+
+    private fun step(screen: Screen, change: suspend (target: Screen, scheduleNext: Boolean) -> RotationOutcome) {
         viewModelScope.launch {
             val settings = settingsRepository.getCurrentSettings()
             val target = if (screen == Screen.LOCK && settings.lockFollowsHome) Screen.HOME else screen
             _isRotatingNow.value = true
             val outcome = try {
-                wallpaperRotator.rotateOnce(scheduleNext = settings.isRotationEnabled, screens = setOf(target))
+                change(target, settings.isRotationEnabled)
             } finally {
                 _isRotatingNow.value = false
             }
@@ -602,10 +617,11 @@ class FrameShiftViewModel(
         }
     }
 
-    fun applyPhotoNow(photo: PhotoEntity) {
+    /** Puts [photo] on exactly the [screens] the user chose. */
+    fun applyPhotoNow(photo: PhotoEntity, screens: Set<Screen>) {
         viewModelScope.launch {
             _isRotatingNow.value = true
-            val outcome = wallpaperRotator.applySpecificPhoto(photo)
+            val outcome = wallpaperRotator.applySpecificPhoto(photo, screens)
             _isRotatingNow.value = false
             _events.tryEmit(UiEvent.ShowSnackbar(outcome.message))
         }

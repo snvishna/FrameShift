@@ -206,7 +206,7 @@ class MovePhotosTest {
             FrameShiftTheme {
                 AlbumDetailScreen(
                     album = null, photos = photos, currentHomePhotoId = null, currentLockPhotoId = null,
-                    onBack = {}, onApplyPhotoNow = {}, onRemovePhoto = {}, onAddPhotos = {},
+                    onBack = {}, onApplyPhotoNow = { _, _ -> }, onRemovePhoto = {}, onAddPhotos = {},
                     onSyncFolders = {}, onRenameAlbum = {},
                     otherAlbums = otherAlbums,
                     onMovePhotos = { ids, target -> moves += ids to target },

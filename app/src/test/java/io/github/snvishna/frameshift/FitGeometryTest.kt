@@ -1,7 +1,11 @@
 package io.github.snvishna.frameshift
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Rect
 import io.github.snvishna.frameshift.data.preferences.WallpaperScaleMode
+import io.github.snvishna.frameshift.wallpaper.DetailMap
+import io.github.snvishna.frameshift.wallpaper.FaceAwareCrop
 import io.github.snvishna.frameshift.wallpaper.FitGeometry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -77,10 +81,63 @@ class FitGeometryTest {
 
     @Test
     fun `faces are looked for only when they can change the result`() {
-        assertFalse("photo already the screen's shape", FitGeometry.needsFaces(WallpaperScaleMode.SMART_FIT, 1080, 2400, phone, 0.3f))
-        assertFalse("whole photo, no zoom", FitGeometry.needsFaces(WallpaperScaleMode.FIT_BLUR, 4000, 3000, phone, 0f))
-        assertTrue(FitGeometry.needsFaces(WallpaperScaleMode.FIT_BLUR, 4000, 3000, phone, 0.4f))
-        assertTrue(FitGeometry.needsFaces(WallpaperScaleMode.SMART_FIT, 2000, 2000, phone, 0f))
-        assertTrue(FitGeometry.needsFaces(WallpaperScaleMode.FILL_CROP, 4000, 3000, phone, 0f))
+        assertFalse("photo already the screen's shape", FitGeometry.mayCrop(WallpaperScaleMode.SMART_FIT, 1080, 2400, phone, 0.3f))
+        assertFalse("whole photo, no zoom", FitGeometry.mayCrop(WallpaperScaleMode.FIT_BLUR, 4000, 3000, phone, 0f))
+        assertTrue(FitGeometry.mayCrop(WallpaperScaleMode.FIT_BLUR, 4000, 3000, phone, 0.4f))
+        assertTrue(FitGeometry.mayCrop(WallpaperScaleMode.SMART_FIT, 2000, 2000, phone, 0f))
+        assertTrue(FitGeometry.mayCrop(WallpaperScaleMode.FILL_CROP, 4000, 3000, phone, 0f))
+    }
+
+    // --- Detail-aware framing ---------------------------------------------------------------------
+
+    /** A plain grey photo with a busy checkerboard in [busy]. */
+    private fun photoWithDetail(w: Int, h: Int, busy: Rect): DetailMap {
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(120, 130, 140)) }
+        val cell = 20
+        for (y in busy.top until busy.bottom step cell) for (x in busy.left until busy.right step cell) {
+            val color = if ((x / cell + y / cell) % 2 == 0) Color.WHITE else Color.BLACK
+            for (dy in 0 until cell) for (dx in 0 until cell) bitmap.setPixel(x + dx, y + dy, color)
+        }
+        return DetailMap.of(bitmap)
+    }
+
+    @Test
+    fun `a 3x4 photo fills the screen only when the crop keeps its subject`() {
+        val centred = photoWithDetail(600, 800, Rect(220, 200, 380, 700))
+        assertTrue(FitGeometry.fillsScreen(WallpaperScaleMode.SMART_FIT, 600, 800, phone, emptyList(), centred))
+
+        val edgeToEdge = photoWithDetail(600, 800, Rect(0, 300, 600, 700))
+        assertFalse(
+            "filling would cut off both ends of the subject",
+            FitGeometry.fillsScreen(WallpaperScaleMode.SMART_FIT, 600, 800, phone, emptyList(), edgeToEdge)
+        )
+    }
+
+    @Test
+    fun `a crop without faces follows an off-centre subject`() {
+        val subject = Rect(560, 100, 740, 500)
+        val detail = photoWithDetail(800, 600, subject)
+        val crop = FaceAwareCrop.computeCropRect(800, 600, phone, emptyList(), detail)
+        assertTrue("crop $crop keeps $subject", crop.left <= subject.left && crop.right >= subject.right)
+    }
+
+    @Test
+    fun `the default zoom never cuts much detail, and the full slider still fills`() {
+        val detail = photoWithDetail(800, 600, Rect(0, 200, 800, 400))
+        val plain = FitGeometry.framedLayout(800, 600, 1080, 2400, 0.3f, emptyList())
+        val careful = FitGeometry.framedLayout(800, 600, 1080, 2400, 0.3f, emptyList(), detail)
+        assertTrue(careful.src.width() > plain.src.width())
+        assertTrue("keeps ${careful.src}", detail.kept(careful.src, 800, 600) >= 0.93f)
+
+        val full = FitGeometry.framedLayout(800, 600, 1080, 2400, 1f, emptyList(), detail)
+        assertEquals(2400f, full.dst.height(), 0.5f)
+    }
+
+    @Test
+    fun `faces outweigh everything else`() {
+        val bitmap = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GRAY) }
+        val detail = DetailMap.of(bitmap, listOf(Rect(0, 200, 100, 300)))
+        assertTrue(detail.kept(Rect(0, 0, 200, 600), 800, 600) > 0.6f)
+        assertTrue(detail.kept(Rect(200, 0, 800, 600), 800, 600) < 0.4f)
     }
 }

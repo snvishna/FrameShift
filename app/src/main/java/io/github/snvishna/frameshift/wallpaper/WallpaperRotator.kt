@@ -51,6 +51,13 @@ class WallpaperRotator(
     }
 
     /**
+     * Goes back to the photo [screen] showed before this one. The lock screen goes back too when it
+     * follows the home screen. Photos that are gone by now are skipped.
+     */
+    suspend fun showPrevious(screen: Screen, scheduleNext: Boolean = true): RotationOutcome =
+        rotationMutex.withLock { showPreviousLocked(screen, scheduleNext) }
+
+    /**
      * Puts [photo] on [screens] right away. By default that is every screen FrameShift manages: the
      * home screen if it is on, and the lock screen unless it is off.
      */
@@ -146,39 +153,24 @@ class WallpaperRotator(
             onThisDay = settings.onThisDayEnabled
         )
         val avoid = setOfNotNull(config.currentPhotoId, shownOnOtherScreen).toMutableSet()
-        var photo = draw.next(avoid)
+        // After *Previous*, the photos stepped back from come first, in the order they were shown.
+        val photosById = validPhotos.associateBy { it.id }
+        val replay = ArrayDeque(config.upcomingPhotoIds.mapNotNull { photosById[it] })
+        fun nextPhoto() = replay.removeFirstOrNull() ?: draw.next(avoid)
+        var photo = nextPhoto()
 
-        val flags = when {
-            alsoLock -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
-            screen == Screen.HOME -> WallpaperManager.FLAG_SYSTEM
-            else -> WallpaperManager.FLAG_LOCK
-        }
-        suspend fun apply(candidate: PhotoEntity) = wallpaperApplier.applyPhoto(
-            photo = candidate,
-            flags = flags,
-            scaleMode = config.scaleMode,
-            systemThemeMode = settings.systemThemeMode,
-            dimAmount = config.dimAmount,
-            fillAmount = config.fillAmount
-        )
+        suspend fun apply(candidate: PhotoEntity) = applyToScreen(candidate, settings, screen)
         var res = apply(photo)
         // A photo that cannot be read (deleted from its folder, access revoked) is skipped in
         // favour of the next one instead of failing the rotation.
         var attempts = 1
         while (res.exceptionOrNull() is PhotoUnreadableException && attempts < minOf(MAX_UNREADABLE_SKIPS, validPhotos.size)) {
             avoid += photo.id
-            photo = draw.next(avoid)
+            photo = nextPhoto()
             res = apply(photo)
             attempts++
         }
-        if (res.isFailure) {
-            val fallback = when {
-                alsoLock -> R.string.rotation_failed_wallpaper
-                screen == Screen.HOME -> R.string.rotation_failed_home
-                else -> R.string.rotation_failed_lock
-            }
-            return ScreenResult(screen, photo, alsoLock, res.errorText(fallback), null)
-        }
+        if (res.isFailure) return ScreenResult(screen, photo, alsoLock, res.errorText(failureText(screen, alsoLock)), null)
 
         albumRepository.markPhotoShown(photo.id, now)
         settingsRepository.recordScreenRotation(
@@ -191,6 +183,62 @@ class WallpaperRotator(
             alsoLock = alsoLock
         )
         return ScreenResult(screen, photo, alsoLock, null, draw.memoryMessage(photo))
+    }
+
+    /** Sets [photo] on [screen] with that screen's look (and on the lock screen when it follows home). */
+    private suspend fun applyToScreen(photo: PhotoEntity, settings: RotationSettings, screen: Screen): Result<Unit> {
+        val config = settings.screen(screen)
+        return wallpaperApplier.applyPhoto(
+            photo = photo,
+            flags = when {
+                screen == Screen.LOCK -> WallpaperManager.FLAG_LOCK
+                settings.lockFollowsHome -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
+                else -> WallpaperManager.FLAG_SYSTEM
+            },
+            scaleMode = config.scaleMode,
+            systemThemeMode = settings.systemThemeMode,
+            dimAmount = config.dimAmount,
+            fillAmount = config.fillAmount
+        )
+    }
+
+    @StringRes
+    private fun failureText(screen: Screen, alsoLock: Boolean): Int = when {
+        alsoLock -> R.string.rotation_failed_wallpaper
+        screen == Screen.HOME -> R.string.rotation_failed_home
+        else -> R.string.rotation_failed_lock
+    }
+
+    private suspend fun showPreviousLocked(screen: Screen, scheduleNext: Boolean): RotationOutcome {
+        val settings = settingsRepository.getCurrentSettings()
+        val config = settings.screen(screen)
+        val alsoLock = screen == Screen.HOME && settings.lockFollowsHome
+        var attempts = 0
+        for (id in config.pastPhotoIds.asReversed()) {
+            if (id == config.currentPhotoId) continue
+            val photo = albumRepository.getPhotoById(id) ?: continue
+            val res = applyToScreen(photo, settings, screen)
+            if (res.exceptionOrNull() is PhotoUnreadableException) {
+                if (++attempts >= MAX_UNREADABLE_SKIPS) break
+                continue
+            }
+            if (res.isFailure) return RotationOutcome(false, res.errorText(failureText(screen, alsoLock)))
+
+            val now = clock()
+            albumRepository.markPhotoShown(photo.id, now)
+            settingsRepository.recordScreenRotation(
+                screen = screen,
+                photoId = photo.id,
+                rotatedAtMillis = now,
+                nextRotationAtMillis = if (scheduleNext && settings.isRotationEnabled) now + config.intervalMillis else 0L,
+                remainingShuffleQueue = config.shuffleQueueIds,
+                nextSequentialIndex = config.sequentialIndex,
+                alsoLock = alsoLock,
+                steppedBack = true
+            )
+            return combine(listOf(ScreenResult(screen, photo, alsoLock, null, null)))
+        }
+        return RotationOutcome(false, UiText.Resource(R.string.rotation_no_previous_photo))
     }
 
     private fun combine(results: List<ScreenResult>): RotationOutcome {

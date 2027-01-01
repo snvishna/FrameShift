@@ -203,6 +203,66 @@ class PerScreenRotationTest {
     }
 
     @Test
+    fun `previous and next walk each screen's own history`() = runTest {
+        val (people, _) = albumWith("people3", 6)
+        val (scenery, _) = albumWith("scenery3", 6)
+        settingsRepository.setScreenAlbum(Screen.HOME, people)
+        settingsRepository.setLockMode(LockMode.OWN)
+        settingsRepository.setScreenAlbum(Screen.LOCK, scenery)
+        val rotator = WallpaperRotator(albumRepository, settingsRepository, RecordingApplier(context))
+        suspend fun next(screen: Screen) = rotator.rotateOnce(scheduleNext = false, screens = setOf(screen))
+            .let { if (screen == Screen.HOME) it.homePhoto else it.lockPhoto }!!.id
+
+        assertFalse("nothing to go back to yet", rotator.showPrevious(Screen.LOCK).success)
+        val lock = (1..3).map { next(Screen.LOCK) }
+        val home = (1..2).map { next(Screen.HOME) }
+
+        assertEquals(lock[1], rotator.showPrevious(Screen.LOCK).lockPhoto!!.id)
+        assertEquals(lock[0], rotator.showPrevious(Screen.LOCK).lockPhoto!!.id)
+        assertEquals("the home screen did not move", home[1], settingsRepository.getCurrentSettings().currentHomePhotoId)
+
+        assertEquals("next replays what was stepped back from", lock[1], next(Screen.LOCK))
+        assertEquals(lock[2], next(Screen.LOCK))
+        assertTrue("then draws new photos", next(Screen.LOCK) !in lock)
+        assertEquals(home[0], rotator.showPrevious(Screen.HOME).homePhoto!!.id)
+    }
+
+    @Test
+    fun `previous skips photos that were removed`() = runTest {
+        val (album, _) = albumWith("gone", 4)
+        settingsRepository.setScreenAlbum(Screen.HOME, album)
+        settingsRepository.setLockMode(LockMode.SAME_AS_HOME)
+        val rotator = WallpaperRotator(albumRepository, settingsRepository, RecordingApplier(context))
+        val shown = (1..3).map { rotator.rotateOnce(scheduleNext = false).homePhoto!!.id }
+        database.albumDao().deletePhotoById(shown[1])
+
+        assertEquals(shown[0], rotator.showPrevious(Screen.HOME).homePhoto!!.id)
+        assertEquals("the lock screen follows", shown[0], settingsRepository.getCurrentSettings().currentLockPhotoId)
+    }
+
+    @Test
+    fun `a photo goes only on the screen it is applied to`() = runTest {
+        val (album, _) = albumWith("apply", 2)
+        settingsRepository.setScreenAlbum(Screen.HOME, album)
+        settingsRepository.setLockMode(LockMode.SAME_AS_HOME)
+        val applier = RecordingApplier(context)
+        val rotator = WallpaperRotator(albumRepository, settingsRepository, applier)
+        val photo = albumRepository.getPhotosInAlbum(album).first()
+
+        rotator.applySpecificPhoto(photo, setOf(Screen.LOCK))
+        rotator.applySpecificPhoto(photo, setOf(Screen.HOME))
+        rotator.applySpecificPhoto(photo, setOf(Screen.HOME, Screen.LOCK))
+        assertEquals(
+            listOf(
+                WallpaperManager.FLAG_LOCK,
+                WallpaperManager.FLAG_SYSTEM,
+                WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
+            ),
+            applier.calls.map { it.flags }
+        )
+    }
+
+    @Test
     fun `each screen keeps its own schedule`() {
         val settings = RotationSettings(
             homeAlbumIds = listOf(1L),

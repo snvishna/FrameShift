@@ -44,7 +44,7 @@
     </plurals>
     <string name="album_detail_empty">This album has no photos yet</string>
     <string name="cd_active_wallpaper">Active wallpaper</string>
-    <string name="action_apply_now">Apply Now</string>
+    <string name="action_apply_now">Apply now</string>
     <string name="action_close">Close</string>
     <string name="dialog_rename_album_title">Rename Album</string>
     <string name="action_save">Save</string>
@@ -86,7 +86,7 @@
     <string name="engine_live_timer_note">Under 15 minutes, FrameShift shows a small notification while it runs, and pauses while the screen is off.</string>
     <string name="section_framing">Photo fit</string>
     <string name="scale_smart_fit">Smart Fit (Recommended)</string>
-    <string name="scale_smart_fit_desc">Fills the screen when faces and most of the photo fit. Wider shots are shown whole and fade into a soft blur.</string>
+    <string name="scale_smart_fit_desc">Fills the screen when nothing important is cut off. Other photos are shown whole and fade into a soft blur.</string>
     <string name="scale_fit_blur">Fit Entire Photo (Blur Backdrop)</string>
     <string name="scale_fit_blur_desc">The whole photo, fading into a soft blur of itself.</string>
     <string name="scale_fit_solid">Fit Entire Photo (Theme Canvas)</string>
@@ -431,4 +431,22 @@
     </plurals>
     <string name="snackbar_folder_photos_stay">Photos from a linked folder stay in that folder\'s album.</string>
     <string name="snackbar_move_failed">Couldn\'t move those photos.</string>
+
+    <!-- Previous photo -->
+    <string name="cd_previous_photo">Previous photo</string>
+    <string name="rotation_no_previous_photo">No earlier photo to go back to.</string>
+
+    <!-- Photo dialog -->
+    <string name="apply_to_title">Apply to</string>
+    <string name="apply_to_both">Home and lock screens</string>
+    <string name="action_copy_file_name">Copy file name</string>
+    <string name="toast_file_name_copied">File name copied</string>
+    <string name="photo_taken_on">Taken %1$s</string>
+    <string name="action_find_same_day">See that day in Google Photos</string>
+    <string name="toast_date_copied">Date copied, in case you need to paste it into search</string>
+    <string name="toast_no_app_for_link">No app can open Google Photos</string>
+    <string name="photo_action_star">Star</string>
+    <string name="photo_action_starred">Starred</string>
+    <string name="photo_action_move">Move</string>
+    <string name="photo_action_remove">Remove</string>
 </resources>
