@@ -1,0 +1,85 @@
+name: Google Play
+
+# Sends the latest GitHub release to Google Play. Only ever started by hand:
+# Actions -> Google Play -> Run workflow (on main).
+#
+# One-time setup and the first release in Play Console: docs/PLAY_STORE.md
+
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: Where to publish. Each step moves on the version from the step before it.
+        type: choice
+        options: [internal, closed, production]
+        default: internal
+      listing:
+        description: Also update the store text and pictures
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: google-play
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to ${{ inputs.track }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - name: Install fastlane
+        run: gem install fastlane --version 2.243.1 --no-document
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUPPLY_JSON_KEY_DATA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          TRACK: ${{ inputs.track }}
+          LISTING: ${{ inputs.listing }}
+          FASTLANE_SKIP_UPDATE_CHECK: '1'
+          FASTLANE_OPT_OUT_USAGE: '1'
+        run: |
+          if [ -z "$SUPPLY_JSON_KEY_DATA" ]; then
+            echo "::error::The PLAY_SERVICE_ACCOUNT_JSON secret is missing. See docs/PLAY_STORE.md."
+            exit 1
+          fi
+          tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          # Same formula as app/build.gradle.kts
+          IFS=. read -r major minor patch <<< "${tag#v}"
+          code=$((major * 10000 + minor * 100 + patch))
+          if [ ! -f "fastlane/metadata/android/en-US/changelogs/$code.txt" ]; then
+            echo "::error::Add release notes for $tag in fastlane/metadata/android/en-US/changelogs/$code.txt"
+            exit 1
+          fi
+
+          args=(--package_name io.github.snvishna.frameshift --skip_upload_apk true)
+          if [ "$LISTING" != true ]; then
+            args+=(--skip_upload_metadata true --skip_upload_images true --skip_upload_screenshots true)
+          fi
+          case "$TRACK" in
+            internal)
+              # The exact files people download from GitHub, checked against their checksums
+              gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir dist
+              (cd dist && sha256sum --check SHA256SUMS.txt)
+              args+=(--track internal --aab "dist/FrameShift-$tag.aab" --mapping "dist/FrameShift-$tag-r8-mapping.txt")
+              ;;
+            closed)
+              args+=(--track internal --track_promote_to alpha --version_code "$code" --skip_upload_aab true)
+              ;;
+            production)
+              args+=(--track alpha --track_promote_to production --version_code "$code" --skip_upload_aab true)
+              ;;
+          esac
+          fastlane supply "${args[@]}"
+          echo "Sent $tag ($code) to $TRACK on Google Play." >> "$GITHUB_STEP_SUMMARY"
