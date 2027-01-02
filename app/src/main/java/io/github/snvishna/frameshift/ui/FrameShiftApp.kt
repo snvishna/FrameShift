@@ -3,6 +3,7 @@ package io.github.snvishna.frameshift.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -72,6 +73,8 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
 
     val defaultSelectionAlbumName = stringResource(R.string.default_album_name_google_selection)
     val keepRunning = rememberKeepRunningState()
+    val installedFromPlay = remember { isInstalledFromPlay(context) }
+    val installedAt = remember { installedAtMillis(context) }
     var pendingSystemPickerAlbumName by rememberSaveable { mutableStateOf(defaultSelectionAlbumName) }
     var pendingSystemPickerAlbumId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pendingLocalFolderName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -167,6 +170,12 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
         pendingSystemPickerAlbumName = albumName
         pendingSystemPickerAlbumId = existingAlbumId
         systemPhotoPickerLauncher.launch(Unit)
+        // Google Photos has no limit of its own, but freezes on about 190 photos from one folder:
+        // the list is then too large to pass between its own screens. FrameShift cannot catch that.
+        if (PickPhotosContract.googlePhotosIntent(context) != null) {
+            val max = PickPhotosContract.SYSTEM_PICKER_MAX
+            Toast.makeText(context, resources.getString(R.string.toast_pick_limit, max), Toast.LENGTH_LONG).show()
+        }
     }
 
     fun launchLocalFolderSync(customName: String?, existingAlbumId: Long? = null) {
@@ -239,6 +248,14 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                     onOpenBatterySettings = keepRunning.openBatterySettings,
                     onOpenPauseIfUnusedSettings = keepRunning.openPauseIfUnusedSettings,
                     onDismissKeepRunning = { viewModel.dismissKeepRunningTip() },
+                    askForReview = shouldAskForReview(
+                        uiState.settings, installedFromPlay, installedAt, System.currentTimeMillis()
+                    ),
+                    onReview = {
+                        viewModel.markReviewAsked()
+                        openPlayListing(context)
+                    },
+                    onDismissReview = { viewModel.markReviewAsked() },
                     onToggleFavorite = { photo -> viewModel.setFavorite(photo.id, !photo.isFavorite) }
                 )
             }
@@ -280,6 +297,7 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                     onOpenBatterySettings = keepRunning.openBatterySettings,
                     onOpenPauseIfUnusedSettings = keepRunning.openPauseIfUnusedSettings,
                     onRunSetup = { navController.navigate(FrameShiftRoutes.ONBOARDING) },
+                    onReview = if (installedFromPlay) ({ openPlayListing(context) }) else null,
                     storage = storageState,
                     onPreviewStorageLimit = { mb -> viewModel.previewStorageLimit(mb).removedCount },
                     onSetStorageLimit = { mb -> viewModel.setStorageLimit(mb) },

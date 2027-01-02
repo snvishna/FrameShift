@@ -55,8 +55,8 @@ class ImportWorkScheduler(private val context: Context) {
         workManager.getWorkInfosForUniqueWorkFlow(uniqueWorkName)
 
     /**
-     * Copies photo-picker [uris] in the background. The caller must already hold persistable read
-     * access to every URI. Additional picks queue behind a running one (APPEND_OR_REPLACE).
+     * Copies photo-picker [uris] in the background. The caller must already have
+     * kept read access to them (AlbumRepository.keepReadAccess). Additional picks queue behind a running one (APPEND_OR_REPLACE).
      */
     fun enqueueSystemPickerImport(uris: List<Uri>, targetAlbumId: Long?, newAlbumName: String): UUID {
         val dir = ImportWork.pendingImportsDir(context).apply { mkdirs() }

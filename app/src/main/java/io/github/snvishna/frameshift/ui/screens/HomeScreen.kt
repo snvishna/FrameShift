@@ -69,6 +69,7 @@ import io.github.snvishna.frameshift.intervalText
 import io.github.snvishna.frameshift.ui.FrameShiftUiState
 import io.github.snvishna.frameshift.ui.KeepRunningCard
 import io.github.snvishna.frameshift.ui.KeepRunningStatus
+import io.github.snvishna.frameshift.ui.ReviewCard
 import io.github.snvishna.frameshift.ui.components.PhonePreview
 import io.github.snvishna.frameshift.ui.shouldShowKeepRunningCard
 import kotlinx.coroutines.delay
@@ -93,6 +94,9 @@ fun HomeScreen(
     onOpenBatterySettings: () -> Unit = {},
     onOpenPauseIfUnusedSettings: () -> Unit = {},
     onDismissKeepRunning: () -> Unit = {},
+    askForReview: Boolean = false,
+    onReview: () -> Unit = {},
+    onDismissReview: () -> Unit = {},
     onToggleFavorite: (PhotoEntity) -> Unit = {},
     onShowPrevious: (Screen) -> Unit = {}
 ) {
@@ -170,6 +174,9 @@ fun HomeScreen(
                     onDismiss = onDismissKeepRunning,
                     modifier = Modifier.testTag("keep_running_card")
                 )
+            } else if (askForReview) {
+                // Never next to the card above: one request at a time.
+                ReviewCard(onReview = onReview, onDismiss = onDismissReview, modifier = Modifier.testTag("review_card"))
             }
 
             Spacer(modifier = Modifier.height(8.dp))

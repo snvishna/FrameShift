@@ -12,9 +12,9 @@ import kotlinx.coroutines.CancellationException
 import java.io.File
 
 /**
- * Copies photos chosen in the Android photo picker into app storage. The ViewModel only enqueues
- * this after taking persistable read access to every URI (so they remain readable without the
- * activity); the grants are released again once the copy has finished.
+ * Copies photos chosen in Google Photos or Android's photo picker into app storage. The ViewModel
+ * calls [AlbumRepository.keepReadAccess] first, so they remain readable without the activity; the
+ * access is released again once the copy has finished.
  */
 class SystemPickerImportWorker(
     appContext: Context,
@@ -62,7 +62,7 @@ class SystemPickerImportWorker(
     }
 
     private fun cleanUp(repository: AlbumRepository, uris: List<Uri>, listFile: File) {
-        repository.releasePersistableReadAccess(uris)
+        repository.releaseReadAccess(uris)
         listFile.delete()
     }
 }

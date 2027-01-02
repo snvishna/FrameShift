@@ -46,6 +46,8 @@ HTML test reports are generated at:
 | `OnThisDayTest` | Robolectric (`SDK 36`) | Capture-date parsing, anniversary rotation (each memory once, never stuck on one), schema 1→2 migration. |
 | `AlbumFoldersTest` | Robolectric (`SDK 36`) | Several folders per album, unlinking, schema 2→3 migration. |
 | `ImportWorkersTest` | Robolectric (`SDK 36`) | Folder-link and photo-picker workers, including the same photo picked twice being stored once. |
+| `ReviewRequestTest` | Robolectric + Compose UI (`SDK 36`) | The review request waits for a week of use, appears only for Google Play installs, and never returns after an answer. |
+| `PickedPhotosAccessTest` | Robolectric (`SDK 36`) | Picked photos stay readable for the background import, and the access is given back afterwards. |
 | `PhotoSizingTest` | Pure JVM Unit | Storage cover size (portrait, landscape, small photos never upscaled, 200 MP, EXIF rotation) and wallpaper decode size. |
 | `PhotoStorageTest` | Robolectric native graphics | WebP storage with source hash and capture date, duplicates, *Keep original photos*, linked folders read in place, unreadable references skipped, and the one-time storage migration. |
 | `ShareIntentsTest` | Robolectric (`SDK 36`) | `SEND` / `SEND_MULTIPLE` parsing, mixed types, `file://` refused, `ClipData` fallback, shortcut album ids. |

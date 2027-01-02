@@ -108,6 +108,8 @@ abstract class ImportWorker(
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
+            // Android otherwise waits 10 seconds before showing it.
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openPending)
             .build()
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

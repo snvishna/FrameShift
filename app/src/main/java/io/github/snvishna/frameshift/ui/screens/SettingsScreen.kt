@@ -56,6 +56,8 @@ fun SettingsScreen(
     onOpenBatterySettings: () -> Unit = {},
     onOpenPauseIfUnusedSettings: () -> Unit = {},
     onRunSetup: (() -> Unit)? = null,
+    /** Opens FrameShift on Google Play; null when it was not installed from there. */
+    onReview: (() -> Unit)? = null,
     storage: StorageUiState? = null,
     onPreviewStorageLimit: suspend (Int) -> Int = { 0 },
     onSetStorageLimit: (Int) -> Unit = {},
@@ -156,6 +158,11 @@ fun SettingsScreen(
             if (onRunSetup != null) {
                 TextButton(onClick = onRunSetup, modifier = Modifier.testTag("run_setup_again")) {
                     Text(stringResource(R.string.settings_run_setup))
+                }
+            }
+            if (onReview != null) {
+                TextButton(onClick = onReview, modifier = Modifier.testTag("rate_on_play")) {
+                    Text(stringResource(R.string.review_open))
                 }
             }
             val uriHandler = LocalUriHandler.current

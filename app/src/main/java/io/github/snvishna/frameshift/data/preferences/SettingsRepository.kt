@@ -132,6 +132,8 @@ data class RotationSettings(
     val onThisDayEnabled: Boolean = true,
     /** The user closed the "Keep your wallpaper changing" card on Home. */
     val keepRunningTipDismissed: Boolean = false,
+    /** Home asked for a Google Play review and the user answered; it never asks again. */
+    val reviewAsked: Boolean = false,
     /** The first-run setup was finished or skipped. Existing installs that already had photos count as done. */
     val onboardingDone: Boolean = false,
     val currentHomePhotoId: Long? = null,
@@ -291,6 +293,7 @@ internal object SettingsKeys {
     val AUTO_SYNC_LOCAL_FOLDERS = booleanPreferencesKey("auto_sync_local_folders")
     val ON_THIS_DAY_ENABLED = booleanPreferencesKey("on_this_day_enabled")
     val KEEP_RUNNING_TIP_DISMISSED = booleanPreferencesKey("keep_running_tip_dismissed")
+    val REVIEW_ASKED = booleanPreferencesKey("review_asked")
     val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
     val KEEP_ORIGINAL_PHOTOS = booleanPreferencesKey("keep_original_photos")
     val STORAGE_LIMIT_MB = intPreferencesKey("storage_limit_mb")
@@ -406,6 +409,7 @@ internal fun Preferences.toRotationSettings(): RotationSettings {
         autoSyncLocalFolders = this[k.AUTO_SYNC_LOCAL_FOLDERS] ?: true,
         onThisDayEnabled = this[k.ON_THIS_DAY_ENABLED] ?: true,
         keepRunningTipDismissed = this[k.KEEP_RUNNING_TIP_DISMISSED] ?: false,
+        reviewAsked = this[k.REVIEW_ASKED] ?: false,
         onboardingDone = this[k.ONBOARDING_DONE]
             ?: ((this[k.TOTAL_SWITCHES] ?: 0) > 0 || (this[k.ACTIVE_ALBUM_ID] ?: 0L) > 0L),
         currentHomePhotoId = this[k.CURRENT_HOME_PHOTO_ID]?.takeIf { it > 0L },
@@ -452,6 +456,7 @@ class SettingsRepository(private val context: Context) {
         val AUTO_SYNC_LOCAL_FOLDERS = SettingsKeys.AUTO_SYNC_LOCAL_FOLDERS
         val ON_THIS_DAY_ENABLED = SettingsKeys.ON_THIS_DAY_ENABLED
         val KEEP_RUNNING_TIP_DISMISSED = SettingsKeys.KEEP_RUNNING_TIP_DISMISSED
+        val REVIEW_ASKED = SettingsKeys.REVIEW_ASKED
         val ONBOARDING_DONE = SettingsKeys.ONBOARDING_DONE
         val CURRENT_HOME_PHOTO_ID = SettingsKeys.CURRENT_HOME_PHOTO_ID
         val CURRENT_LOCK_PHOTO_ID = SettingsKeys.CURRENT_LOCK_PHOTO_ID
@@ -684,6 +689,12 @@ class SettingsRepository(private val context: Context) {
             val current = parseQueue(prefs[SettingsKeys.RECENT_SHARE_ALBUM_IDS])
             val updated = (listOf(albumId) + current.filter { it != albumId }).take(8)
             prefs[SettingsKeys.RECENT_SHARE_ALBUM_IDS] = updated.joinToString(",")
+        }
+    }
+
+    suspend fun setReviewAsked() {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.REVIEW_ASKED] = true
         }
     }
 

@@ -1,0 +1,4 @@
+• Photos picked in Google Photos keep importing when you leave the app
+• Import progress shows in a notification right away
+• Clearer battery setup hints for newer Android versions
+• A reminder to pick up to 100 photos at a time

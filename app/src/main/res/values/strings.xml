@@ -233,6 +233,7 @@
     <string name="progress_importing_photos">Importing photos…</string>
     <string name="error_import_selection_unavailable">Failed to import photos: selection is no longer available.</string>
     <string name="error_app_not_initialized">FrameShift is not initialized.</string>
+    <string name="toast_pick_limit">Pick up to %1$d photos at a time</string>
     <string name="error_import_failed">Import failed.</string>
     <string name="error_folder_access_not_kept">Could not keep access to that folder. Please choose it again.</string>
     <!-- Add photos sheet & album menu -->
@@ -242,7 +243,7 @@
     <string name="add_option_folder_desc">Photos you add to this folder later join automatically. Best for a Wallpapers or Camera folder.</string>
     <string name="add_option_pick">Pick photos</string>
     <string name="add_option_pick_desc">From Google Photos, including your albums, or from your phone.</string>
-    <string name="add_sheet_album_tip">Tip: in an album, press and drag to select many photos at once. For an album that stays in sync, download it in Google Photos, then use Choose a folder.</string>
+    <string name="add_sheet_album_tip">Tip: in an album, press and drag to select many photos at once (up to 100). For an album that stays in sync, download it in Google Photos, then use Choose a folder.</string>
     <string name="action_add_more_photos">Add more photos</string>
     <string name="cd_album_options">Options for %1$s</string>
     <string name="action_view_photos">View photos</string>
@@ -254,13 +255,17 @@
     <string name="keep_running_body">Allow these so changes happen on time.</string>
     <string name="keep_running_all_set">All set. Android won\'t slow down or pause FrameShift.</string>
     <string name="keep_running_battery_title">Unrestricted battery</string>
-    <string name="keep_running_battery_desc">Tap Battery, then Unrestricted.</string>
+    <string name="keep_running_battery_desc">In Battery (or App battery usage), choose Unrestricted. On newer phones, tap Allow background usage first.</string>
     <string name="keep_running_unused_title">Don\'t pause if unused</string>
-    <string name="keep_running_unused_desc">Turn off Pause app activity if unused.</string>
+    <string name="keep_running_unused_desc">Turn off Manage app if unused (or Pause app activity if unused).</string>
     <string name="keep_running_brand_tip">Some phones add their own battery limits. If changes stop, see dontkillmyapp.com.</string>
     <string name="keep_running_open">Open</string>
     <string name="keep_running_done">Done</string>
     <string name="keep_running_dismiss">Not now</string>
+    <string name="review_title">Enjoying FrameShift?</string>
+    <string name="review_body">Leave a review on Google Play. It helps other people find the app, and tells me what to improve.</string>
+    <string name="review_open">Review on Google Play</string>
+    <string name="review_dismiss">No thanks</string>
     <!-- Main screen, per-screen settings and Settings (2.2) -->
     <string name="settings_title">Settings</string>
     <string name="settings_privacy">Privacy policy</string>
