@@ -68,6 +68,7 @@ Google's publishing tools only work once the app exists and its first releases a
 2. Finish every form under **App content** and the store listing.
 3. **Closed testing** (the built-in *Alpha* track): choose countries, add testers and release the same version. Personal accounts created after November 13, 2023 need at least **12 testers opted in for 14 days in a row**.
 4. On the Dashboard, **Apply for production**.
+5. Once FrameShift is public on Play, change `data-play="soon"` to `data-play="live"` at the top of [`site/index.html`](../site/index.html). The website then shows *Get it on Google Play*.
 
 ## 4. Connect GitHub to Play (once)
 

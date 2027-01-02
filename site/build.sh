@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 rm -rf _site
 mkdir -p _site/img _site/font
 cp site/index.html _site/
+cp -R site/video _site/
 cp docs/screenshots/{home,lock-screen,album,photo}.webp docs/screenshots/wallpapers/*.webp _site/img/
 cp docs/sample-photos/stag.webp _site/img/stag-original.webp
 cp docs/brand/{icon,mark}.svg fastlane/metadata/android/en-US/images/icon.png _site/img/
