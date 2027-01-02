@@ -487,6 +487,31 @@ class AlbumRepository(
         return true
     }
 
+    /**
+     * Keeps picked [uris] readable after the activity that received them is gone, for a background
+     * import. Android's photo picker offers persistable grants. Google Photos does not, and its
+     * grants end with the activity, so those are granted again to FrameShift itself: such a grant
+     * lasts until it is revoked or the phone restarts.
+     *
+     * Best effort: a photo that cannot be kept is still readable while the activity exists.
+     */
+    fun keepReadAccess(uris: List<Uri>) {
+        if (takePersistableReadAccess(uris)) return
+        uris.forEach { uri ->
+            runCatching {
+                context.grantUriPermission(context.packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
+    }
+
+    /** Gives back the access taken by [keepReadAccess]. */
+    fun releaseReadAccess(uris: List<Uri>) {
+        releasePersistableReadAccess(uris)
+        uris.forEach { uri ->
+            runCatching { context.revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
+    }
+
     /** Gives back the persisted grant for a folder no album uses any more (the grant count is capped). */
     private suspend fun releaseFolderAccessIfUnused(treeUri: String) {
         if (albumDao.getFoldersByTreeUri(treeUri).isNotEmpty()) return

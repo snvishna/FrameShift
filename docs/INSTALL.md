@@ -49,8 +49,8 @@ On Android 10 and later, Android asks whether to **Keep app data** when you unin
 
 FrameShift changes your wallpaper in the background, often for months without being opened. Two Android settings decide whether that keeps working. Once your wallpaper starts changing, the app shows a card on **Home** with a button for each, and both stay available under **Settings → Keep it running**:
 
-1. **Unrestricted battery:** App info → **Battery** (or *App battery usage*) → **Unrestricted**. Without it, Android may postpone changes, especially overnight or if you rarely open the app.
-2. **Don't pause if unused:** App info → turn off **Pause app activity if unused** (called *Manage app if unused* on some phones). Without it, Android stops the app after a few months without it being opened.
+1. **Unrestricted battery:** App info → **Battery** (or *App battery usage*) → **Unrestricted**. On newer phones, tap **Allow background usage** first. Without it, Android may postpone changes, especially overnight or if you rarely open the app.
+2. **Don't pause if unused:** App info → turn off **Manage app if unused** (called *Pause app activity if unused* on older versions). Without it, Android stops the app after a few months without it being opened.
 
 Some phone makers (Samsung, Xiaomi, OnePlus, Huawei and others) add their own battery limits on top of Android's. If changes still stop, look up your phone on [dontkillmyapp.com](https://dontkillmyapp.com).
 

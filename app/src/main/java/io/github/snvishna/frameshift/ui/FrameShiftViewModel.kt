@@ -274,15 +274,13 @@ class FrameShiftViewModel(
     ) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
-            // Picker URIs are only guaranteed readable while the receiving activity holds its
-            // temporary grant. Hand the copy to WorkManager only if every URI could be persisted;
-            // otherwise copy in-process as before.
+            // Copy in a worker, which keeps running (with a progress notification) when the user
+            // leaves the app. In-process is only the fallback if the work cannot be enqueued.
             val workId = withContext(Dispatchers.IO) {
-                if (!albumRepository.takePersistableReadAccess(uris)) return@withContext null
+                albumRepository.keepReadAccess(uris)
                 runCatching {
                     importWorkScheduler.enqueueSystemPickerImport(uris, targetAlbumId, newAlbumName)
                 }.getOrElse {
-                    albumRepository.releasePersistableReadAccess(uris)
                     null
                 }
             }
@@ -291,6 +289,7 @@ class FrameShiftViewModel(
                 _systemPickerWorkText.value = UiText.Resource(R.string.progress_importing, 0, uris.size)
             } else {
                 importFromSystemPickerInProcess(uris, targetAlbumId, newAlbumName)
+                withContext(Dispatchers.IO) { albumRepository.releaseReadAccess(uris) }
             }
         }
     }

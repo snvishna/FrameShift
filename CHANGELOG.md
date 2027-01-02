@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.6.2] - 2027-01-02
+
+### Fixed
+- **Photos picked in Google Photos keep importing when you leave the app.** The import now runs in the background with a progress notification, even if you swipe FrameShift away. Before, it paused until you came back.
+- **The import notification appears right away** instead of after up to 10 seconds.
+- **The battery hints match newer Android versions**, where the settings are called *App battery usage* and *Manage app if unused*.
+
+### Changed
+- **A reminder to pick up to 100 photos at a time.** Google Photos can freeze when about 190 or more are picked from one folder. For more, pick again, or use *Choose a folder*.
+
 ## [2.6.1] - 2027-01-01
 
 ### Changed
