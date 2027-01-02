@@ -705,6 +705,11 @@ class FrameShiftViewModel(
         }
     }
 
+    /** The user answered the review request, either way. */
+    fun markReviewAsked() {
+        viewModelScope.launch { settingsRepository.setReviewAsked() }
+    }
+
     fun dismissKeepRunningTip() {
         viewModelScope.launch {
             settingsRepository.setKeepRunningTipDismissed(true)

@@ -73,6 +73,8 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
 
     val defaultSelectionAlbumName = stringResource(R.string.default_album_name_google_selection)
     val keepRunning = rememberKeepRunningState()
+    val installedFromPlay = remember { isInstalledFromPlay(context) }
+    val installedAt = remember { installedAtMillis(context) }
     var pendingSystemPickerAlbumName by rememberSaveable { mutableStateOf(defaultSelectionAlbumName) }
     var pendingSystemPickerAlbumId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pendingLocalFolderName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -246,6 +248,14 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                     onOpenBatterySettings = keepRunning.openBatterySettings,
                     onOpenPauseIfUnusedSettings = keepRunning.openPauseIfUnusedSettings,
                     onDismissKeepRunning = { viewModel.dismissKeepRunningTip() },
+                    askForReview = shouldAskForReview(
+                        uiState.settings, installedFromPlay, installedAt, System.currentTimeMillis()
+                    ),
+                    onReview = {
+                        viewModel.markReviewAsked()
+                        openPlayListing(context)
+                    },
+                    onDismissReview = { viewModel.markReviewAsked() },
                     onToggleFavorite = { photo -> viewModel.setFavorite(photo.id, !photo.isFavorite) }
                 )
             }
@@ -287,6 +297,7 @@ fun FrameShiftApp(viewModel: FrameShiftViewModel) {
                     onOpenBatterySettings = keepRunning.openBatterySettings,
                     onOpenPauseIfUnusedSettings = keepRunning.openPauseIfUnusedSettings,
                     onRunSetup = { navController.navigate(FrameShiftRoutes.ONBOARDING) },
+                    onReview = if (installedFromPlay) ({ openPlayListing(context) }) else null,
                     storage = storageState,
                     onPreviewStorageLimit = { mb -> viewModel.previewStorageLimit(mb).removedCount },
                     onSetStorageLimit = { mb -> viewModel.setStorageLimit(mb) },

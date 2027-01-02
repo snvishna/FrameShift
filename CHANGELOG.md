@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [2.6.2] - 2027-01-02
 
+### Added
+- **Review on Google Play.** If you installed from Google Play, Home asks once for a review after a week of use, and never again after you answer. There is also a link in Settings.
+
 ### Fixed
 - **Photos picked in Google Photos keep importing when you leave the app.** The import now runs in the background with a progress notification, even if you swipe FrameShift away. Before, it paused until you came back.
 - **The import notification appears right away** instead of after up to 10 seconds.

@@ -262,6 +262,10 @@
     <string name="keep_running_open">Open</string>
     <string name="keep_running_done">Done</string>
     <string name="keep_running_dismiss">Not now</string>
+    <string name="review_title">Enjoying FrameShift?</string>
+    <string name="review_body">Leave a review on Google Play. It helps other people find the app, and tells me what to improve.</string>
+    <string name="review_open">Review on Google Play</string>
+    <string name="review_dismiss">No thanks</string>
     <!-- Main screen, per-screen settings and Settings (2.2) -->
     <string name="settings_title">Settings</string>
     <string name="settings_privacy">Privacy policy</string>
